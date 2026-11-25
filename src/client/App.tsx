@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import { DrawingPrototype, PrototypeSwitcher } from "./prototype-drawing";
 import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -105,6 +106,7 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
 
   return (
     <main className="page editor">
+      {(import.meta.env.DEV || new URLSearchParams(location.search).has("variant")) && <PrototypeSwitcher />}
       <div className="row between no-print">
         <button className="link" onClick={onBack}>← All FWs</button>
         <div className="row">
@@ -148,7 +150,7 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
             <div className="drawing">
               {data.slings.map((s, i) => (
                 <div key={i} className="sling">
-                  <div className="placeholder">Drawing area: guided and freehand drawing come in the next build</div>
+                  <DrawingPrototype qty={s.quantity} onQty={(q) => setSling(i, "quantity", q)} />
                   <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
                   <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
                   {data.slings.length > 1 && (
