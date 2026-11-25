@@ -92,8 +92,10 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
     setData((d) => ({ ...d, [k]: v }));
     setDirty(true);
   };
-  const setSling = (i: number, k: "description" | "quantity", v: string) =>
-    set("slings", data.slings.map((s, j) => (j === i ? { ...s, [k]: v } : s)));
+  const setSling = (i: number, k: "description" | "quantity", v: string) => {
+    setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? { ...s, [k]: v } : s)) }));
+    setDirty(true);
+  };
 
   const canSave = dirty && data.doNo.trim() !== "" && data.customer.trim() !== "";
   const run = async (fn: () => Promise<FwDetail>) => {
@@ -177,7 +179,7 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
             <div className="drawing">
               {data.slings.map((s, i) => (
                 <div key={i} className="sling">
-                  <DrawingPrototype label={`Sling ${String.fromCharCode(65 + i)}`} qty={s.quantity} onQty={(q) => setSling(i, "quantity", q)} />
+                  <DrawingPrototype label={`Sling ${String.fromCharCode(65 + i)}`} qty={s.quantity} onQty={(q) => setSling(i, "quantity", q)} onDescribe={(t) => setSling(i, "description", t)} />
                   <label className="desc">
                     <span className="desc__label no-print">Description <span className="muted">(prints on the FW)</span></span>
                     <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />

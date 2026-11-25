@@ -122,9 +122,10 @@ type Props = {
   svgProps?: React.SVGProps<SVGSVGElement>;
   children?: ReactNode;
   empty?: ReactNode;
+  viewBox?: string;
 };
 
-export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, svgProps, children, empty }: Props) {
+export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, svgProps, children, empty, viewBox }: Props) {
   // Read-only drawings crop to what is drawn so the sling fills its space; the editable canvas keeps fixed coordinates.
   const fit = !onItemDown;
   const content = useRef<SVGGElement>(null);
@@ -132,13 +133,17 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
   useLayoutEffect(() => {
     if (!fit || !content.current) return;
     const b = content.current.getBBox();
-    const next = b.width && b.height ? `${Math.floor(b.x - 20)} ${Math.floor(b.y - 16)} ${Math.ceil(b.width + 40)} ${Math.ceil(b.height + 32)}` : null;
+    let w = b.width + 40, h = b.height + 32;
+    // a steady shape (between 6:5 and 2:1) so the drawing doesn't jump in size as parts are added
+    if (w / h < 1.2) w = h * 1.2; else if (w / h > 2) h = w / 2;
+    const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    const next = b.width && b.height ? `${Math.floor(cx - w / 2)} ${Math.floor(cy - h / 2)} ${Math.ceil(w)} ${Math.ceil(h)}` : null;
     if (next !== box) setBox(next);
   });
   const isSel = (t: Target) => !!selected && selected.type === t.type && selected.id === t.id && (t.type !== "end" || (selected.type === "end" && selected.which === t.which));
   const legLabelSeen = new Set<string>();
   return (
-    <svg ref={svgRef} className="pd-svg" viewBox={(fit && box) || `0 0 600 ${height + 30}`} role="img" aria-label="Sling drawing" {...svgProps}>
+    <svg ref={svgRef} className="pd-svg" viewBox={viewBox ?? ((fit && box) || `0 0 600 ${height + 30}`)} role="img" aria-label="Sling drawing" {...svgProps}>
       <g ref={content}>
       {graph.nodes.length === 0 && graph.legs.length === 0 && empty}
       {graph.nodes.map((n) => (
@@ -188,7 +193,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
               const p = w === "a" ? A : B;
               return <circle key={w} cx={p.x} cy={p.y} r={13} className="pd-hit pd-endhit" onPointerDown={(e) => onItemDown(e, { type: "end", id: l.id, which: w })} />;
             })}
-            <text x={mid.x + nx * 18 * side} y={mid.y + ny * 18 * side + 5} textAnchor="middle" className="pd-len">{l.length ? `${l.length} m` : "? m"}</text>
+            <text x={mid.x + nx * 24 * side} y={mid.y + ny * 24 * side + 5} textAnchor="middle" className="pd-len">{l.length ? `${l.length} m` : "? m"}</text>
             {showRope && <text x={mid.x - nx * 18 * side} y={mid.y - ny * 18 * side + 5} textAnchor="middle" className="pd-label pd-label--quiet">{rt}</text>}
             {labB && <EndText x={B.x + ux * 10} y={B.y + uy * 10 + (Math.abs(uy) > 0.5 ? 14 + (graph.legs.length > 2 && li % 2 ? 30 : 0) : 4)} anchor={Math.abs(uy) > 0.5 ? "middle" : "start"} text={labB} />}
             {labA && !fromNode && <EndText x={A.x - ux * 10} y={A.y - uy * 10 + 4} anchor="end" text={labA} />}

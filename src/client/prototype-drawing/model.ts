@@ -196,3 +196,23 @@ export const SAMPLES: { name: string; spec: Spec }[] = [
 
 /** "2 sets", "1 set", "4 lengths", "1 length". */
 export const qtyText = (s: { qty: string; unit: string }) => `${s.qty} ${s.qty.trim() === "1" ? s.unit.replace(/s$/, "") : s.unit}`;
+
+/** The FW's description line for a guided spec, e.g. "4-leg 24mm 6x36 IWRC galv, 45mm masterlink Gunnebo PO, thimble eyes, 6 m / 8.5 m". */
+export function describe(sp: Spec): string {
+  const r = sp.rope;
+  const num = (v: string) => (/^\d+(\.\d+)?$/.test(v) ? `${v}mm` : v);
+  const parts: string[] = [];
+  const legs = sp.legs > 1 ? `${sp.legs}-leg ` : "";
+  parts.push(r.material === "chain" ? `${legs}${r.size}mm ${r.grade} chain`.trim() : `${legs}${r.size}mm ${r.construction} ${r.finish}`.trim());
+  if (sp.head !== "none") parts.push(`${sp.headSize ? num(sp.headSize) + " " : ""}${sp.head === "assembly" ? "masterlink assembly" : "masterlink"}${sp.headCode ? " " + sp.headCode : ""}`);
+  if (r.material === "chain" && sp.top.fitting !== "none") parts.push(`${num(sp.top.fittingSize)} ${FITTING_LABEL[sp.top.fitting].toLowerCase()}${sp.top.fittingCode ? " " + sp.top.fittingCode : ""}`.trim());
+  if (r.material === "wire") {
+    const ends = [...new Set([sp.top.term, ...sp.bottoms.map((b) => b.term)])].filter((t) => t !== "none");
+    parts.push(ends.map((t) => TERM_LABEL[t].toLowerCase()).join(" / ") + (ends.length === 1 && ends[0] !== "plain" ? "s" : ""));
+  }
+  const fits = [...new Set(sp.bottoms.filter((b) => b.fitting !== "none").map((b) => `${num(b.fittingSize)} ${FITTING_LABEL[b.fitting].toLowerCase()}${b.fittingCode ? " " + b.fittingCode : ""}`.trim()))];
+  parts.push(...fits);
+  const lens = [...new Set(sp.lengths.filter(Boolean))];
+  if (lens.length) parts.push(lens.map((m) => `${m} m`).join(" / "));
+  return parts.join(", ");
+}

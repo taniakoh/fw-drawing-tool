@@ -165,7 +165,7 @@ table.list tbody tr:hover { background: var(--wash); }
     transition: background 0.15s ease-out, border-color 0.15s ease-out, color 0.15s ease-out;
   }
   button:hover:not(:disabled) { border-color: var(--cc-blue); background: var(--cc-pale); }
-  button:disabled { opacity: 1; color: #6f7b8b; border-color: var(--cc-line); background: #eef2f7; cursor: not-allowed; }
+  button:disabled { opacity: 1; color: #56616f; border-color: var(--cc-line); background: #eef2f7; cursor: not-allowed; }
   button.primary { background: var(--cc-blue); border-color: var(--cc-blue); color: #fff; }
   button.primary:hover:not(:disabled) { background: var(--cc-blue-deep); border-color: var(--cc-blue-deep); }
   button.link { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--cc-blue); font-weight: 500; text-underline-offset: 3px; }

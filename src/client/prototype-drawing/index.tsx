@@ -37,7 +37,7 @@ export function useVariant(): [string, (v: string) => void] {
 }
 
 /** The sling's ID tag: what has been decided so far, stamped in as each answer lands. */
-function TagHead({ label, state, qty }: { label: string; state: ProtoState; qty: string }) {
+function TagHead({ label, state, qty, focus, onFocus }: { label: string; state: ProtoState; qty: string; focus: boolean; onFocus: () => void }) {
   const legs = state.graph.legs;
   const first = legs[0];
   const stamps: string[] = [];
@@ -57,19 +57,37 @@ function TagHead({ label, state, qty }: { label: string; state: ProtoState; qty:
       <span className="pd-tag__specs">
         {stamps.length === 0 ? <span className="pd-tag__empty">Not drawn yet</span> : stamps.map((s) => <span key={s} className="pd-tag__stamp">{s}</span>)}
       </span>
+      <button type="button" className="pd-tag__focus" onClick={onFocus} aria-pressed={focus}>
+        {focus
+          ? <><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3v5H3M12 3v5h5M8 17v-5H3M12 17v-5h5" /></svg>Done</>
+          : <><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" /></svg>Full screen</>}
+      </button>
     </div>
   );
 }
 
-export function DrawingPrototype({ label, qty, onQty }: { label: string; qty: string; onQty: (q: string) => void }) {
+export function DrawingPrototype({ label, qty, onQty, onDescribe }: { label: string; qty: string; onQty: (q: string) => void; onDescribe: (text: string) => void }) {
   const [variant] = useVariant();
   const [state, setState] = useState<ProtoState>(() => { const spec = blankSpec(); return { spec, graph: toGraph(spec), source: null }; });
   const setSpec = (spec: Spec) => setState({ spec, graph: toGraph(spec), source: "guided" });
   const setGraph = (graph: Graph) => setState((s) => ({ ...s, graph, source: "freehand" }));
-  const props = { state, setSpec, setGraph, qty, onQty };
+  const [focus, setFocus] = useState(false);
+  // Esc leaves full screen, unless it is cancelling a part that is being placed.
+  useEffect(() => {
+    if (!focus) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector(".pd-svg--edit.is-placing")) return;
+      const el = document.activeElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA")) return;
+      setFocus(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focus]);
+  const props = { state, setSpec, setGraph, qty, onQty, focus, onDescribe };
   return (
-    <div className="pd" data-variant={variant}>
-      <TagHead label={label} state={state} qty={qty} />
+    <div className={`pd${focus ? " is-focus" : ""}`} data-variant={variant} role={focus ? "dialog" : undefined} aria-modal={focus || undefined} aria-label={focus ? `${label} drawing` : undefined}>
+      <TagHead label={label} state={state} qty={qty} focus={focus} onFocus={() => setFocus(!focus)} />
       {variant === "A" && <VariantA key="A" {...props} />}
       {variant === "B" && <VariantB key="B" {...props} />}
       {variant === "C" && <VariantC key="C" {...props} />}

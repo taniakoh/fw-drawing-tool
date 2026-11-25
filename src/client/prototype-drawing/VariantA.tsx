@@ -1,5 +1,5 @@
 // PROTOTYPE (ticket #6). Variant A: choose guided or freehand up front; guided asks one question at a time.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EndFields, MaterialsPanel, RopeFields, SampleLoader } from "./common";
 import { FreehandEditor } from "./Freehand";
 import {
@@ -8,7 +8,7 @@ import {
 } from "./model";
 import { FittingGlyph, NodeGlyph, SlingSvg, TermGlyph } from "./SlingSvg";
 import type { VariantProps } from "./types";
-import { qtyText } from "./model";
+import { describe, qtyText } from "./model";
 
 type StepId = "legs" | "item" | "size" | "top" | "ends" | "addons" | "length" | "qty";
 
@@ -32,13 +32,17 @@ function YesNo({ value, onChange, yes, no }: { value: boolean; onChange: (v: boo
 
 const chainBottoms: FittingKind[] = ["clevis-hook", "grab-hook", "eye-hook", "shackle", "none"];
 
-export function VariantA({ state, setSpec, setGraph, qty, onQty }: VariantProps) {
+export function VariantA({ state, setSpec, setGraph, qty, onQty, focus, onDescribe }: VariantProps) {
   const { spec, graph, source } = state;
   const [mode, setMode] = useState<"choose" | "guided" | "freehand" | "done">(source === "freehand" ? "freehand" : source === "guided" ? "done" : "choose");
   const [step, setStep] = useState(0);
   const [sameBottom, setSameBottom] = useState(true);
   const [sameLen, setSameLen] = useState(true);
   const chain = spec.rope.material === "chain";
+  const here = useRef<HTMLDivElement>(null);
+  // Opening Custom brings the sling to the top of the screen so the drawing area is in view.
+  useEffect(() => { if (mode === "freehand" && !focus) here.current?.closest(".sling")?.scrollIntoView({ block: "start" }); }, [mode]);
+  const loseCustom = (what: string) => source !== "freehand" || confirm(`${what} redraws the sling and drops your Custom changes. Continue?`);
 
   const steps: StepId[] = ["legs", "item", "size", ...(spec.legs > 1 ? (["top"] as const) : []), "ends", ...(!chain ? (["addons"] as const) : []), "length", "qty"];
   const cur = steps[Math.min(step, steps.length - 1)]!;
@@ -61,17 +65,17 @@ export function VariantA({ state, setSpec, setGraph, qty, onQty }: VariantProps)
             <span>Drag parts onto a blank drawing. For shapes the questions don't cover.</span>
           </button>
         </div>
-        <SampleLoader onLoad={(s) => { set(s); setSameBottom(s.bottoms.every((b) => JSON.stringify(b) === JSON.stringify(s.bottoms[0]))); setSameLen(new Set(s.lengths).size === 1); onQty(qtyText(s)); setMode("done"); }} />
+        <SampleLoader onLoad={(s) => { set(s); setSameBottom(s.bottoms.every((b) => JSON.stringify(b) === JSON.stringify(s.bottoms[0]))); setSameLen(new Set(s.lengths).size === 1); onQty(qtyText(s)); onDescribe(describe(s)); setMode("done"); }} />
       </div>
     );
   }
 
   if (mode === "freehand") {
     return (
-      <div className="pd-stack">
-        <FreehandEditor graph={graph} setGraph={setGraph} />
+      <div className="pd-stack" ref={here}>
+        <FreehandEditor graph={graph} setGraph={setGraph} focus={focus} />
         <div className="pd-row">
-          <button type="button" className="link" onClick={() => setMode("choose")}><svg className="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 L7 10 L12.5 15.5" /></svg>Start again</button>
+          <button type="button" className="link" onClick={() => { if (!graph.legs.length || confirm("Start again? This clears the drawing.")) setMode("choose"); }}><svg className="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 L7 10 L12.5 15.5" /></svg>Start again</button>
         </div>
         <MaterialsPanel graph={graph} qty={qty} />
       </div>
@@ -85,7 +89,7 @@ export function VariantA({ state, setSpec, setGraph, qty, onQty }: VariantProps)
         <div className="pd-done__side">
           <MaterialsPanel graph={graph} qty={qty} />
           <div className="pd-row">
-            <button type="button" onClick={() => { setMode("guided"); setStep(0); }}>Change answers</button>
+            <button type="button" onClick={() => { if (loseCustom("Changing answers")) { setMode("guided"); setStep(0); } }}>Change answers</button>
             <button type="button" onClick={() => setMode("freehand")}>Edit in Custom</button>
           </div>
           <p className="muted pd-small">Edit in Custom keeps this drawing so you can move parts, add legs or change one end. Changing answers afterwards redraws it.</p>

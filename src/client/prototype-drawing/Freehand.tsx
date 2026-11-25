@@ -1,5 +1,5 @@
 // PROTOTYPE (ticket #6). Freehand drawing: place parts, draw legs, drop terminations and fittings on leg ends.
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { EndFields, FITTINGS, RopeFields } from "./common";
 import {
   anchorPoint, end, FITTING_LABEL, MASTERLINK_SIZES, NODE_LABEL, TERM_LABEL, uid, WIRE_TERMS,
@@ -36,7 +36,15 @@ function PaletteButton({ active, onClick, label, glyph, dragData }: { active: bo
   );
 }
 
-export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setGraph: (g: Graph) => void; header?: React.ReactNode }) {
+type View = { x: number; y: number; w: number; h: number };
+const DEFAULT_VIEW: View = { x: 0, y: 0, w: 600, h: H + 30 };
+const IconBtn = ({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) => (
+  <button type="button" className="pd-iconbtn" onClick={onClick} disabled={disabled} title={label} aria-label={label}>
+    <svg viewBox="0 0 20 20" aria-hidden="true">{children}</svg>
+  </button>
+);
+
+export function FreehandEditor({ graph, setGraph: setGraphRaw, header, focus }: { graph: Graph; setGraph: (g: Graph) => void; header?: React.ReactNode; focus?: boolean }) {
   const [tool, setTool] = useState<Tool>({ t: "select" });
   const [sel, setSel] = useState<Target | null>(null);
   const [legStart, setLegStart] = useState<Anchor | null>(null);
@@ -44,6 +52,47 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
   const drag = useRef<{ target: Target; moved: boolean } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const g = graph;
+  // Undo / redo: every change except the moves inside one drag is a step.
+  const hist = useRef<{ past: Graph[]; future: Graph[] }>({ past: [], future: [] });
+  const setGraph = (next: Graph) => { hist.current.past.push(g); hist.current.future = []; setGraphRaw(next); };
+  const undo = () => { const prev = hist.current.past.pop(); if (prev) { hist.current.future.push(g); setGraphRaw(prev); setSel(null); } };
+  const redo = () => { const next = hist.current.future.pop(); if (next) { hist.current.past.push(g); setGraphRaw(next); setSel(null); } };
+  // What part of the drawing is on screen: Fit, zoom and pan change only this.
+  const [view, setView] = useState<View>(DEFAULT_VIEW);
+  const pan = useRef<{ x: number; y: number; v: View } | null>(null);
+  const fit = () => {
+    const svg = svgRef.current;
+    const content = svg?.querySelector("g");
+    if (!svg || !content || (!g.legs.length && !g.nodes.length)) { setView(DEFAULT_VIEW); return; }
+    const b = content.getBBox();
+    const pad = 36;
+    let w = b.width + pad * 2, h = b.height + pad * 2;
+    const r = svg.clientWidth / Math.max(1, svg.clientHeight);
+    if (w / h < r) w = h * r; else h = w / r;
+    setView({ x: b.x + b.width / 2 - w / 2, y: b.y + b.height / 2 - h / 2, w, h });
+  };
+  const zoom = (f: number, at?: { x: number; y: number }) => setView((v) => {
+    const c = at ?? { x: v.x + v.w / 2, y: v.y + v.h / 2 };
+    const w = Math.min(4000, Math.max(120, v.w * f)), h = v.h * (w / v.w);
+    return { x: c.x - (c.x - v.x) * (w / v.w), y: c.y - (c.y - v.y) * (h / v.h), w, h };
+  });
+  // Fit to the sling when Custom opens and whenever full screen toggles.
+  useLayoutEffect(() => { const t = setTimeout(fit, 0); return () => clearTimeout(t); }, [focus]);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, pt(e));
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  });
+  const clamp = (p: { x: number; y: number }) => ({
+    x: Math.round(Math.min(view.x + view.w - 12, Math.max(view.x + 12, p.x))),
+    y: Math.round(Math.min(view.y + view.h - 12, Math.max(view.y + 12, p.y))),
+  });
 
   const pt = (e: { clientX: number; clientY: number }) => {
     const svg = svgRef.current!;
@@ -100,36 +149,51 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
     if (tool.t !== "select") return; // let the svg handler place things
     e.stopPropagation();
     setSel(target);
+    hist.current.past.push(g); hist.current.future = [];
     drag.current = { target, moved: false };
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
   const onSvgDown = (e: RPointerEvent) => {
-    if (tool.t === "select") { setSel(null); return; }
+    if (tool.t === "select") {
+      setSel(null);
+      pan.current = { x: e.clientX, y: e.clientY, v: view };
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+      return;
+    }
     apply(tool, pt(e));
   };
   const onMove = (e: RPointerEvent) => {
+    if (pan.current) {
+      const svg = svgRef.current!;
+      const k = pan.current.v.w / Math.max(1, svg.clientWidth);
+      setView({ ...pan.current.v, x: pan.current.v.x - (e.clientX - pan.current.x) * k, y: pan.current.v.y - (e.clientY - pan.current.y) * k });
+      return;
+    }
     const p = pt(e);
     setHover(p);
     const d = drag.current;
     if (!d) return;
     d.moved = true;
+    const q = clamp(p); // parts stay on screen
     if (d.target.type === "node") {
       const id = d.target.id;
-      setGraph({ ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, x: p.x, y: p.y } : n)) });
+      setGraphRaw({ ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, x: q.x, y: q.y } : n)) });
     } else if (d.target.type === "end") {
       const { id, which } = d.target;
       const leg = g.legs.find((l) => l.id === id);
       const a = which === "a" ? leg?.a : leg?.b;
-      if (a && !("node" in a)) updateLeg(id, (l) => (which === "a" ? { ...l, a: p } : { ...l, b: p }));
+      if (a && !("node" in a)) setGraphRaw({ ...g, legs: g.legs.map((l) => (l.id !== id ? l : which === "a" ? { ...l, a: q } : { ...l, b: q })) });
     }
   };
   const onUp = (e: RPointerEvent) => {
+    pan.current = null;
     const d = drag.current;
     drag.current = null;
+    if (d && !d.moved) hist.current.past.pop(); // a click, not a change
     if (d?.moved && d.target.type === "end") {
       const n = nodeNear(pt(e));
       const { id, which } = d.target;
-      if (n) updateLeg(id, (l) => (which === "a" ? { ...l, a: { node: n.id, slot: legsOn(n.id) } } : { ...l, b: { node: n.id, slot: legsOn(n.id) } }));
+      if (n) setGraphRaw({ ...g, legs: g.legs.map((l) => (l.id !== id ? l : which === "a" ? { ...l, a: { node: n.id, slot: legsOn(n.id) } } : { ...l, b: { node: n.id, slot: legsOn(n.id) } })) });
     }
   };
 
@@ -150,6 +214,9 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
       const el = document.activeElement;
       if (el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA")) return;
       if (e.key === "Escape") { setTool({ t: "select" }); setLegStart(null); }
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
       if ((e.key === "Delete" || e.key === "Backspace") && sel) { e.preventDefault(); remove(); }
     };
     window.addEventListener("keydown", onKey);
@@ -171,7 +238,7 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
       const rope = lastRope && lastRope.material === t.material ? lastRope : isWire
         ? { material: "wire" as const, size: 16, construction: "6x36 IWRC", finish: "galv", grade: "" }
         : { material: "chain" as const, size: 16, construction: "", finish: "", grade: "G100" };
-      const leg: Leg = { id: uid("l"), a, b: { x: start.x, y: Math.min(H - 40, start.y + 220) }, endA: end(isWire ? "thimble-eye" : "none"), endB: end(isWire ? "thimble-eye" : "none"), rope, length: 0 };
+      const leg: Leg = { id: uid("l"), a, b: clamp({ x: start.x, y: start.y + Math.min(220, view.h * 0.45) }), endA: end(isWire ? "thimble-eye" : "none"), endB: end(isWire ? "thimble-eye" : "none"), rope, length: 0 };
       setGraph({ ...g, legs: [...g.legs, leg] });
       setSel({ type: "leg", id: leg.id });
     } else apply(t, p);
@@ -182,10 +249,10 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
   const startPt = legStart ? anchorPoint(g, legStart) : null;
 
   return (
-    <div className="pd-free">
+    <div className={`pd-free${sel ? " has-sel" : ""}${focus ? " is-focus" : ""}`}>
       <div className="pd-palette" aria-label="Parts">
         <div className="pd-palette__group">
-          <h5>Top</h5>
+          <h3 className="pd-group-h">Top</h3>
           {(["masterlink", "assembly"] as const).map((k) => (
             <PaletteButton key={k} active={on({ t: "node", kind: k })} onClick={() => arm({ t: "node", kind: k })} label={NODE_LABEL[k]}
               dragData={JSON.stringify({ t: "node", kind: k })}
@@ -193,7 +260,7 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
           ))}
         </div>
         <div className="pd-palette__group">
-          <h5>Legs</h5>
+          <h3 className="pd-group-h">Legs</h3>
           {(["wire", "chain"] as const).map((m) => (
             <PaletteButton key={m} active={on({ t: "leg", material: m })} onClick={() => arm({ t: "leg", material: m })} label={m === "wire" ? "Wire rope" : "Chain"}
               dragData={JSON.stringify({ t: "leg", material: m })}
@@ -201,14 +268,14 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
           ))}
         </div>
         <div className="pd-palette__group">
-          <h5>Rope ends</h5>
+          <h3 className="pd-group-h">Rope ends</h3>
           {WIRE_TERMS.filter((t) => t !== "plain").map((k) => (
             <PaletteButton key={k} active={on({ t: "term", kind: k })} onClick={() => arm({ t: "term", kind: k })} label={TERM_LABEL[k]}
               dragData={JSON.stringify({ t: "term", kind: k })} glyph={<g transform="translate(18 0) scale(0.75)"><TermGlyph kind={k} /></g>} />
           ))}
         </div>
         <div className="pd-palette__group">
-          <h5>Fittings</h5>
+          <h3 className="pd-group-h">Fittings</h3>
           {FITTINGS.filter((f) => f !== "none").map((k) => (
             <PaletteButton key={k} active={on({ t: "fit", kind: k })} onClick={() => arm({ t: "fit", kind: k })} label={FITTING_LABEL[k]}
               dragData={JSON.stringify({ t: "fit", kind: k })} glyph={<g transform="translate(-18 0) scale(0.75)"><FittingGlyph kind={k} /></g>} />
@@ -218,14 +285,24 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
 
       <div className="pd-free__canvas">
         {header}
-        <p className="pd-hint" aria-live="polite">{legStart ? "Now click where it ends." : toolLabel(tool)}</p>
-        <SlingSvg graph={g} height={H} selected={sel} onItemDown={onItemDown} svgRef={svgRef}
+        <div className="pd-canvasbar">
+          <p className="pd-hint" aria-live="polite">{legStart ? "Now click where it ends." : toolLabel(tool)}</p>
+          <div className="pd-tools" role="toolbar" aria-label="Drawing view">
+            <IconBtn label="Undo (Ctrl+Z)" onClick={undo} disabled={!hist.current.past.length}><path d="M7 5 L3.5 8.5 L7 12" /><path d="M4 8.5h8a4.5 4.5 0 0 1 0 9H9" /></IconBtn>
+            <IconBtn label="Redo (Ctrl+Y)" onClick={redo} disabled={!hist.current.future.length}><path d="M13 5 L16.5 8.5 L13 12" /><path d="M16 8.5H8a4.5 4.5 0 0 0 0 9h3" /></IconBtn>
+            <span className="pd-tools__sep" aria-hidden="true" />
+            <IconBtn label="Zoom out" onClick={() => zoom(1.25)}><circle cx="9" cy="9" r="5.5" /><path d="M6.5 9h5M13.5 13.5 17 17" /></IconBtn>
+            <IconBtn label="Zoom in" onClick={() => zoom(0.8)}><circle cx="9" cy="9" r="5.5" /><path d="M6.5 9h5M9 6.5v5M13.5 13.5 17 17" /></IconBtn>
+            <button type="button" className="pd-fitbtn" onClick={fit}>Fit</button>
+          </div>
+        </div>
+        <SlingSvg graph={g} height={H} selected={sel} onItemDown={onItemDown} svgRef={svgRef} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
           svgProps={{
             className: `pd-svg pd-svg--edit${tool.t !== "select" ? " is-placing" : ""}`,
             onPointerDown: onSvgDown, onPointerMove: onMove, onPointerUp: onUp, onPointerLeave: () => setHover(null),
             onDragOver: (e) => e.preventDefault(), onDrop,
           }}
-          empty={<text x={300} y={H / 2} textAnchor="middle" className="pd-empty">Drag a part here, or pick one and click.</text>}>
+          empty={<text x={view.x + view.w / 2} y={view.y + Math.min(view.h / 2, 120)} textAnchor="middle" className="pd-empty">Drag a part here, or pick one and click.</text>}>
           {startPt && hover && <line x1={startPt.x} y1={startPt.y} x2={hover.x} y2={hover.y} className="pd-ghost" />}
         </SlingSvg>
       </div>
@@ -234,7 +311,7 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
         {!sel && <p className="muted pd-small">Select a part or leg to set its size and length.</p>}
         {selNode && (
           <div className="pd-fields">
-            <h5>{NODE_LABEL[selNode.kind]}</h5>
+            <h3 className="pd-group-h">{NODE_LABEL[selNode.kind]}</h3>
             <label>Kind
               <select value={selNode.kind} onChange={(e) => setGraph({ ...g, nodes: g.nodes.map((n) => (n.id === selNode.id ? { ...n, kind: e.target.value as NodeKind } : n)) })}>
                 <option value="masterlink">Masterlink</option><option value="assembly">Masterlink assembly</option>
@@ -249,7 +326,7 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
         )}
         {selLeg && sel?.type === "leg" && (
           <div className="pd-fields">
-            <h5>Leg {g.legs.indexOf(selLeg) + 1}</h5>
+            <h3 className="pd-group-h">Leg {g.legs.indexOf(selLeg) + 1}</h3>
             <label>Finished length (m)<input type="number" min={0} step={0.5} value={selLeg.length || ""} onChange={(e) => updateLeg(selLeg.id, (l) => ({ ...l, length: Number(e.target.value) }))} autoFocus /></label>
             <RopeFields rope={selLeg.rope} onChange={(r) => updateLeg(selLeg.id, (l) => ({ ...l, rope: r }))} />
             {g.legs.length > 1 && (
@@ -260,7 +337,7 @@ export function FreehandEditor({ graph, setGraph, header }: { graph: Graph; setG
           </div>
         )}
         {selLeg && sel?.type === "end" && (
-          <EndFields label={<h5>Leg {g.legs.indexOf(selLeg) + 1}, {sel.which === "a" ? "first" : "second"} end</h5>}
+          <EndFields label={<h3 className="pd-group-h">Leg {g.legs.indexOf(selLeg) + 1}, {sel.which === "a" ? "first" : "second"} end</h3>}
             e={sel.which === "a" ? selLeg.endA : selLeg.endB} chain={selLeg.rope.material === "chain"}
             onChange={(e) => setEnd(selLeg.id, sel.which, () => e)} />
         )}

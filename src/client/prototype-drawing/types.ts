@@ -8,4 +8,6 @@ export type VariantProps = {
   setGraph: (g: Graph) => void;
   qty: string;
   onQty: (q: string) => void;
+  focus: boolean;
+  onDescribe: (text: string) => void;
 };

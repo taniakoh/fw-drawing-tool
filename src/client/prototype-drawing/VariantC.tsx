@@ -3,9 +3,9 @@ import { MaterialsPanel, SampleLoader } from "./common";
 import { FreehandEditor } from "./Freehand";
 import { blankSpec, end, withLegs } from "./model";
 import type { VariantProps } from "./types";
-import { qtyText } from "./model";
+import { describe, qtyText } from "./model";
 
-export function VariantC({ state, setSpec, setGraph, qty, onQty }: VariantProps) {
+export function VariantC({ state, setSpec, setGraph, qty, onQty, focus, onDescribe }: VariantProps) {
   const start = (n: number, chain: boolean) => {
     const s = withLegs(blankSpec(), n);
     if (chain) {
@@ -23,12 +23,12 @@ export function VariantC({ state, setSpec, setGraph, qty, onQty }: VariantProps)
       {[2, 4].map((n) => <button key={`c${n}`} type="button" onClick={() => start(n, true)}>{n}-leg chain</button>)}
       <button type="button" className="link" onClick={() => setGraph({ nodes: [], legs: [] })}>Clear</button>
       <span className="pd-grow" />
-      <SampleLoader onLoad={(s) => { setSpec(s); onQty(qtyText(s)); }} />
+      <SampleLoader onLoad={(s) => { setSpec(s); onQty(qtyText(s)); onDescribe(describe(s)); }} />
     </div>
   );
   return (
     <div className="pd-stack">
-      <FreehandEditor graph={state.graph} setGraph={setGraph} header={header} />
+      <FreehandEditor graph={state.graph} setGraph={setGraph} header={header} focus={focus} />
       <div className="pd-row">
         <label className="pd-inline">Quantity <input type="number" min={1} className="pd-narrow" value={parseInt(qty, 10) || ""} onChange={(e) => onQty(`${e.target.value} ${state.spec.legs > 1 ? "sets" : "lengths"}`)} /></label>
       </div>

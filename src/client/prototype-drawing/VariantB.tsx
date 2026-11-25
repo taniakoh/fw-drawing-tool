@@ -6,10 +6,10 @@ import { FreehandEditor } from "./Freehand";
 import { FITTING_LABEL, MASTERLINK_SIZES, TERM_LABEL, withLegs, WIRE_TERMS, type End, type FittingKind, type TermKind } from "./model";
 import { SlingSvg, type Target } from "./SlingSvg";
 import type { VariantProps } from "./types";
-import { qtyText } from "./model";
+import { describe, qtyText } from "./model";
 import { FITTINGS } from "./common";
 
-export function VariantB({ state, setSpec, setGraph, qty, onQty }: VariantProps) {
+export function VariantB({ state, setSpec, setGraph, qty, onQty, focus, onDescribe }: VariantProps) {
   const { spec, graph, source } = state;
   const [free, setFree] = useState(source === "freehand");
   const [row, setRow] = useState<number | null>(null);
@@ -20,7 +20,7 @@ export function VariantB({ state, setSpec, setGraph, qty, onQty }: VariantProps)
   if (free) {
     return (
       <div className="pd-stack">
-        <FreehandEditor graph={graph} setGraph={setGraph}
+        <FreehandEditor graph={graph} setGraph={setGraph} focus={focus}
           header={<div className="pd-row between"><strong>Freehand</strong><button type="button" className="link" onClick={() => { setSpec(spec); setFree(false); }}>Back to the form (drops freehand changes)</button></div>} />
         <MaterialsPanel graph={graph} qty={qty} />
       </div>
@@ -39,7 +39,7 @@ export function VariantB({ state, setSpec, setGraph, qty, onQty }: VariantProps)
               <button key={n} type="button" aria-pressed={spec.legs === n} className={spec.legs === n ? "is-on" : ""} onClick={() => setSpec(withLegs(spec, n))}>{n} leg{n > 1 ? "s" : ""}</button>
             ))}
           </div>
-          <SampleLoader onLoad={(s) => { setSpec(s); onQty(qtyText(s)); }} />
+          <SampleLoader onLoad={(s) => { setSpec(s); onQty(qtyText(s)); onDescribe(describe(s)); }} />
         </div>
 
         <RopeFields rope={spec.rope} onChange={(r) => setSpec({
