@@ -52,11 +52,11 @@ export function Note({ level, children }: { level: "warn" | "suggest" | "info" |
 }
 
 /** A big selectable card: Guided/Custom, wire/chain, part shapes. */
-export function ChoiceCard({ selected, onSelect, title, description, glyph, hint }: {
-  selected?: boolean; onSelect: () => void; title: ReactNode; description?: ReactNode; glyph?: ReactNode; hint?: ReactNode;
+export function ChoiceCard({ selected, onSelect, title, description, glyph, hint, disabled }: {
+  selected?: boolean; onSelect: () => void; title: ReactNode; description?: ReactNode; glyph?: ReactNode; hint?: ReactNode; disabled?: boolean;
 }) {
   return (
-    <button type="button" className={`ui-choice${selected ? " is-on" : ""}${description ? " ui-choice--big" : ""}`} aria-pressed={selected ?? false} onClick={onSelect}>
+    <button type="button" className={`ui-choice${selected ? " is-on" : ""}${description ? " ui-choice--big" : ""}`} aria-pressed={selected ?? false} onClick={onSelect} disabled={disabled}>
       {glyph && <span className="ui-choice__glyph" aria-hidden="true">{glyph}</span>}
       <span className="ui-choice__title">{title}</span>
       {hint && <span className="ui-choice__hint">{hint}</span>}
@@ -99,9 +99,9 @@ export function SlingTag({ label, item, stamps, done, actions, children }: {
         <span className="ui-tag__hole" aria-hidden="true" />
         <span className="ui-tag__label">{label}</span>
         {item && <span className="ui-tag__item">{item === "chain" ? "Chain" : "Wire"}</span>}
-        <span className="ui-tag__specs">
-          {stamps.length === 0 ? <span className="ui-tag__empty">Not drawn yet</span> : stamps.map((s) => <span key={s} className="ui-tag__stamp">{s}</span>)}
-        </span>
+        {stamps.length === 0
+          ? <span className="ui-tag__empty">Not drawn yet</span>
+          : <ul className="ui-tag__specs" aria-label={`${label} so far`}>{stamps.map((s) => <li key={s} className="ui-tag__stamp">{s}</li>)}</ul>}
         {done && <span className="ui-tag__done"><Icon name="check" size={14} />Drawn</span>}
         {actions}
       </header>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import { Button, SlingTag, ToggleChip } from "./ui/controls";
+import { Button, ToggleChip } from "./ui/controls";
+import { SlingEditor } from "./sling/SlingEditor";
 import { PopoverButton, useConfirm } from "./ui/aria";
 import { UiKit } from "./ui/UiKit";
 import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
@@ -92,6 +93,10 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
     setData((d) => ({ ...d, [k]: v }));
     setDirty(true);
   };
+  const setSlingDraft = (i: number, next: FwData["slings"][number]) => {
+    setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? next : s)) }));
+    setDirty(true);
+  };
   const setSling = (i: number, k: "description" | "quantity", v: string) => {
     setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? { ...s, [k]: v } : s)) }));
     setDirty(true);
@@ -176,8 +181,7 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
             <div className="drawing">
               {data.slings.map((s, i) => (
                 <div key={i} className="sling">
-                  <SlingTag label={`Sling ${String.fromCharCode(65 + i)}`} item={null} stamps={s.quantity.trim() ? [`Qty ${s.quantity}`] : []}>
-                  <div className="placeholder sling-placeholder">Drawing area: Guided and Custom drawing arrive with the build.</div>
+                  <SlingEditor label={`Sling ${String.fromCharCode(65 + i)}`} sling={s} onChange={(next) => setSlingDraft(i, next)}>
                   <label className="desc">
                     <span className="desc__label no-print">Description <span className="muted">(prints on the FW)</span></span>
                     <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
@@ -186,7 +190,7 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
                   {data.slings.length > 1 && (
                     <Button variant="quiet" className="no-print" onClick={() => set("slings", data.slings.filter((_, j) => j !== i))}>Remove sling</Button>
                   )}
-                  </SlingTag>
+                  </SlingEditor>
                 </div>
               ))}
               {data.slings.length < 4

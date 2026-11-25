@@ -1,4 +1,6 @@
 /** One Fabrication Worksheet as saved in a version snapshot. Terms follow CONTEXT.md. */
+import type { SlingDrawing } from "./sling.js";
+
 export type TestTick = "momTest" | "inHouseTest" | "supplierItems" | "tagOnly";
 
 export const TEST_TICKS: { key: TestTick; label: string }[] = [
@@ -9,9 +11,11 @@ export const TEST_TICKS: { key: TestTick; label: string }[] = [
 ];
 
 export interface SlingDraft {
-  /** Free-text description until the drawing modes exist. */
+  /** The description line printed for this sling. */
   description: string;
   quantity: string;
+  /** The drawing, once the sling has been started in Guided. */
+  drawing?: SlingDrawing | null;
 }
 
 export interface FwData {

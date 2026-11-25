@@ -1,3 +1,4 @@
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({ test: { include: ["src/**/*.test.ts"] } });
+// Logic tests run in Node; screen tests (*.test.tsx) declare `// @vitest-environment jsdom` at the top.
+export default defineConfig({ test: { include: ["src/**/*.test.ts", "src/**/*.test.tsx"] } });

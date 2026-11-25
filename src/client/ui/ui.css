@@ -76,7 +76,9 @@
     min-height: 92px; padding: 12px 14px; border-radius: var(--r-card); border: 1.5px solid var(--cc-line-strong);
     background: var(--cc-card); color: var(--cc-ink); font: inherit; font-size: var(--t-control); font-weight: 500; cursor: pointer;
   }
-  .ui-choice:hover { border-color: var(--cc-blue); background: var(--cc-pale); }
+  .ui-choice:hover:not(:disabled) { border-color: var(--cc-blue); background: var(--cc-pale); }
+  .ui-choice:disabled { cursor: not-allowed; color: var(--cc-ink-disabled); background: var(--cc-disabled-fill); border-color: var(--cc-line); }
+  .ui-choice:disabled .ui-choice__title, .ui-choice:disabled .ui-choice__glyph, .ui-choice:disabled .ui-choice__hint { color: var(--cc-ink-disabled); }
   .ui-choice.is-on { border: 2px solid var(--cc-blue); padding: 11.5px 13.5px; background: var(--cc-pale); color: var(--cc-blue); }
   .ui-choice__glyph { display: block; color: var(--cc-blue); }
   .ui-choice__hint { font-size: 12.5px; font-weight: 600; color: var(--cc-ok); }
@@ -111,7 +113,7 @@
   .ui-tag__hole { position: absolute; left: 22px; top: 17px; width: 24px; height: 24px; border-radius: 50%; background: var(--cc-ground); }
   .ui-tag__label { font-size: var(--t-tag); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
   .ui-tag__item { font-size: 12.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 9px; border-radius: 4px; border: 1.5px solid currentColor; }
-  .ui-tag__specs { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+  .ui-tag__specs { display: flex; flex-wrap: wrap; gap: 6px 12px; list-style: none; margin: 0; padding: 0; }
   .ui-tag__stamp {
     font-size: var(--t-stamp); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums;
     animation: ui-stamp 0.34s var(--ease-out) backwards;
