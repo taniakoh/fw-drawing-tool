@@ -7,7 +7,7 @@ import {
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
 import { useConfirm } from "../ui/aria";
-import { Button, ChoiceCard, Note, SlingTag, StepRail } from "../ui/controls";
+import { Button, ChoiceCard, Note, SlingTag, StepRail, type Stamp } from "../ui/controls";
 import { FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./SlingSvg";
 import "./sling.css";
 
@@ -189,10 +189,15 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
   };
 
   // Stamp only what has been answered: size once past the Size step, legs once past Legs.
+  // Keys name the slot, not the text, so editing a length or quantity doesn't re-stamp it.
   const answered = new Set<StepId>(drawing?.finished ? steps : steps.slice(0, step));
-  const stamps = spec
-    ? tagStamps(spec, sling.quantity).filter((_, i) => (i === 0 ? answered.has("size") : i === 1 ? answered.has("legs") : true))
-    : sling.quantity.trim() ? [`Qty ${sling.quantity.trim()}`] : [];
+  const stamps: Stamp[] = spec
+    ? (() => {
+        const raw = tagStamps(spec, sling.quantity);
+        const keys = ["size", "legs", ...(spec.lengths.some(Boolean) ? ["length"] : []), "qty"];
+        return raw.map((text, i) => ({ key: keys[i]!, text })).filter((s) => (s.key === "size" ? answered.has("size") : s.key === "legs" ? answered.has("legs") : true));
+      })()
+    : sling.quantity.trim() ? [{ key: "qty", text: `Qty ${sling.quantity.trim()}` }] : [];
   const item = spec ? spec.rope.material : drawing?.graph.legs[0]?.rope.material ?? null;
 
   let body: React.ReactNode;

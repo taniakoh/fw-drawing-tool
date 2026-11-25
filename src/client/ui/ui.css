@@ -89,37 +89,44 @@
   .ui-choice__desc { font-size: var(--t-control); font-weight: 400; color: var(--cc-ink-2); line-height: 1.45; text-wrap: pretty; }
 
   /* ---------- step rail ---------- */
-  .ui-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 0; font-size: var(--t-label); }
-  .ui-steps li { display: flex; align-items: center; }
-  .ui-steps li.is-done:not(:last-child)::after { content: ""; width: 14px; height: 2px; background: var(--cc-blue); margin: 0 2px 0 4px; }
-  .ui-steps button { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 6px 0 2px; border: 0; border-radius: var(--r-pill); background: none; color: var(--cc-ink-2); font: inherit; font-weight: 500; cursor: pointer; }
-  .ui-steps button:hover:not(:disabled) { background: var(--cc-pale); }
-  .ui-steps button:disabled { color: var(--cc-ink-disabled); cursor: default; }
-  .ui-steps__n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; border: 2px solid var(--cc-line-strong); color: var(--cc-ink-disabled); background: var(--cc-card); }
-  .ui-steps .is-done .ui-steps__n { background: var(--cc-blue); border-color: var(--cc-blue); color: #fff; }
-  .ui-steps .is-done button { color: var(--cc-blue); }
-  .ui-steps .is-cur .ui-steps__n { border-color: var(--cc-blue); color: var(--cc-blue); box-shadow: 0 0 0 4px var(--cc-pale); }
-  .ui-steps .is-cur button { color: var(--cc-ink); font-weight: 600; padding-right: 12px; }
-  .ui-steps .is-next .ui-steps__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Every step is named. Done = blue tick, click to go back; current = solid blue; later = grey, not clickable yet. */
+  .ui-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 6px; font-size: var(--t-label); }
+  .ui-steps li { display: flex; }
+  .ui-steps button {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px 0 5px;
+    border: 1.5px solid transparent; border-radius: var(--r-pill); background: none; color: var(--cc-ink-2);
+    font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer;
+    transition: background var(--dur) ease-out, border-color var(--dur) ease-out;
+  }
+  .ui-steps__n {
+    width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+    font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .ui-steps .is-done button { color: var(--cc-blue); background: var(--cc-pale); }
+  .ui-steps .is-done button:hover { border-color: var(--cc-blue); }
+  .ui-steps .is-done .ui-steps__n { background: var(--cc-blue); color: #fff; }
+  .ui-steps .is-cur button { background: var(--cc-blue); color: #fff; font-weight: 600; cursor: default; }
+  .ui-steps .is-cur .ui-steps__n { background: #fff; color: var(--cc-blue); }
+  .ui-steps .is-next button { border-color: var(--cc-line); color: var(--cc-ink-disabled); cursor: default; opacity: 1; }
+  .ui-steps .is-next .ui-steps__n { border: 1.5px solid var(--cc-line-strong); }
 
   /* ---------- sling tag ---------- */
   .ui-tag { position: relative; background: var(--cc-card); border-radius: var(--r-tag); box-shadow: var(--shadow-card); overflow: clip; }
+  /* A calm white header: name, a small WIRE/CHAIN badge, then the spec stamped in as it is answered. */
   .ui-tag__strip {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 58px; padding: 12px 22px 12px 62px; position: relative;
-    background: var(--cc-tag-neutral); color: var(--cc-ink);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 64px; padding: 14px 26px; position: relative;
+    background: var(--cc-card); color: var(--cc-ink); border-bottom: 1px solid var(--cc-line);
   }
-  .ui-tag--wire .ui-tag__strip { background: var(--cc-sky); color: var(--cc-wire-ink); }
-  .ui-tag--chain .ui-tag__strip { background: var(--cc-blue); color: #fff; }
-  .ui-tag__hole { position: absolute; left: 22px; top: 17px; width: 24px; height: 24px; border-radius: 50%; background: var(--cc-ground); }
-  .ui-tag__label { font-size: var(--t-tag); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
-  .ui-tag__item { font-size: 12.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 9px; border-radius: 4px; border: 1.5px solid currentColor; }
-  .ui-tag__specs { display: flex; flex-wrap: wrap; gap: 6px 12px; list-style: none; margin: 0; padding: 0; }
+  .ui-tag__label { font-size: var(--t-tag); font-weight: 600; }
+  .ui-tag__item { font-size: var(--t-caps); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 10px; border-radius: var(--r-pill); }
+  .ui-tag--wire .ui-tag__item { background: var(--cc-wire-wash); color: var(--cc-wire-ink); }
+  .ui-tag--chain .ui-tag__item { background: var(--cc-pale); color: var(--cc-blue); }
+  .ui-tag__specs { display: flex; flex-wrap: wrap; gap: 4px 10px; list-style: none; margin: 0; padding: 0; color: var(--cc-ink-2); }
   .ui-tag__stamp {
-    font-size: var(--t-stamp); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums;
-    animation: ui-stamp 0.34s var(--ease-out) backwards;
+    font-size: var(--t-control); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; font-variant-numeric: tabular-nums;
   }
-  .ui-tag__stamp:not(:last-child)::after { content: "·"; margin-left: 12px; opacity: 0.5; }
-  .ui-tag__empty { font-size: var(--t-control); opacity: 0.85; }
+  .ui-tag__stamp:not(:last-child)::after { content: "·"; margin-left: 10px; opacity: 0.6; }
+  .ui-tag__empty { font-size: var(--t-control); color: var(--cc-ink-2); }
   .ui-tag__done {
     margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: var(--r-pill);
     background: var(--cc-ok-wash); color: var(--cc-ok); font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
@@ -127,11 +134,6 @@
   .ui-tag__strip > .ui-btn { margin-left: auto; background: rgba(255, 255, 255, 0.92); border-color: transparent; min-height: 38px; font-size: 14px; font-weight: 600; }
   .ui-tag__done ~ .ui-btn { margin-left: 0; }
   .ui-tag__body { padding: 20px 26px 24px; display: grid; gap: 14px; }
-  @keyframes ui-stamp {
-    0% { transform: scale(1.4); opacity: 0; filter: blur(2px); }
-    55% { transform: scale(0.96); opacity: 1; filter: blur(0); }
-    100% { transform: scale(1); }
-  }
 
   /* ---------- picker (React Aria ComboBox) ---------- */
   .ui-picker { display: grid; gap: 0; min-width: 12em; position: relative; }
@@ -164,7 +166,7 @@
   @keyframes ui-rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
 
   @media (prefers-reduced-motion: reduce) {
-    .ui-tag__stamp, .ui-overlay[data-entering], .ui-modal[data-entering] { animation: none; }
+    .ui-overlay[data-entering], .ui-modal[data-entering] { animation: none; }
   }
 
   /* ========== app shell ========== */
@@ -194,6 +196,14 @@
   .fw-head h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-variant-numeric: tabular-nums; }
   .fw-head__cust { font-size: 20px; font-weight: 500; color: var(--cc-ink-2); }
   .fw-head__ver { font-size: 13px; color: var(--cc-ink-2); }
+  .fw-status { font-size: 14px; color: var(--cc-ink-2); max-width: 22em; text-align: right; }
+  .fw-status:empty { display: none; }
+  .fw-status--need { color: var(--cc-warn-ink); font-weight: 500; }
+  .field__req { font-weight: 400; color: var(--cc-ink-2); }
+  .field .value { flex-wrap: wrap; align-items: flex-start; align-content: flex-start; }
+  @media (max-width: 860px) {
+    .fw-status { flex-basis: 100%; max-width: none; text-align: left; order: -1; }
+  }
   .history-list { list-style: none; margin: 0; padding: 0; }
   .history-list li { padding: 10px 0; border-bottom: 1px solid var(--cc-line); font-size: 14px; }
   .history-list li:last-child { border-bottom: 0; }
@@ -209,7 +219,7 @@
   .field .value { gap: 8px; }
   .field input:not([type="checkbox"]) { border: 1.5px solid var(--cc-line); color: var(--cc-ink); padding: 0 12px; }
   .field input[type="date"] { width: 11em; flex: 0 0 auto; }
-  .field input[type="time"] { width: 8em; flex: 0 0 auto; }
+  .field input[type="time"] { width: 9em; flex: 0 0 auto; }
   .ticks { border: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
   .body { border: 0; margin: 0; min-height: 0; grid-template-columns: 1fr; }
   .drawing { padding: 0; gap: 18px; }
@@ -221,17 +231,37 @@
   .sling textarea { min-height: 64px; border: 1.5px solid var(--cc-line); color: var(--cc-ink); }
   .qty { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--cc-ink-2); font-size: 14px; }
   .qty input { border: 1.5px solid var(--cc-line); color: var(--cc-ink); max-width: 14em; }
-  .add-sling { width: 100%; min-height: 56px; border: 2px dashed var(--cc-line-strong); border-radius: var(--r-tag); font-size: var(--t-body); font-weight: 600; background: none; }
-  .add-sling:hover:not(:disabled) { background: var(--cc-pale); border-color: var(--cc-blue); }
+  /* Header: four fields in one row when there is room. */
+  @media (min-width: 1100px) {
+    .grid.header { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.6fr) auto; }
+  }
+
+  /* Sling switcher: one sling on screen at a time; all of them still print. */
+  .sling--off { display: none; }
+  .sling-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 8px; }
+  .sling-tabs__list { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sling-tab {
+    display: grid; gap: 1px; justify-items: start; min-width: 150px; min-height: 58px; padding: 8px 18px; text-align: left;
+    border: 1.5px solid var(--cc-line); border-radius: var(--r-card); background: transparent; color: var(--cc-ink-2); font: inherit; cursor: pointer;
+    transition: background var(--dur) ease-out, border-color var(--dur) ease-out;
+  }
+  .sling-tab:hover { background: var(--cc-card); border-color: var(--cc-line-strong); }
+  .sling-tab[aria-selected="true"] { background: var(--cc-card); border: 2px solid var(--cc-blue); padding: 7.5px 17.5px; box-shadow: var(--shadow-card); }
+  .sling-tab__name { font-size: var(--t-body); font-weight: 600; color: var(--cc-ink); }
+  .sling-tab[aria-selected="true"] .sling-tab__name { color: var(--cc-blue); }
+  .sling-tab__sum { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; }
+  .sling-tab__sum .ui-icon { color: var(--cc-ok); stroke-width: 2.6; }
+  .sling-tabs__add { font-size: var(--t-control); font-weight: 600; min-height: 44px; }
+  .sling-tabs__full { font-size: 14px; }
+  .remove-sling { color: var(--cc-danger); }
 
   @media (max-width: 860px) {
     .page { padding: 20px 16px 96px; }
-    .grid.header { grid-template-columns: 1fr; }
-    .ui-tag__strip { padding-left: 54px; }
-    .ui-tag__hole { left: 16px; }
+    .ui-tag__strip { padding: 12px 18px; }
     .ui-tag__body { padding: 18px 18px 22px; }
   }
   @media (max-width: 600px) {
+    .grid.header { grid-template-columns: 1fr; }
     .topbar { padding: 0 16px; }
     .brand__name { display: none; }
     h1 { font-size: 24px; }
@@ -259,4 +289,48 @@
   .ticks .ui-chip:hover { border-color: var(--cc-blue); }
   .ticks .ui-chip.is-on { border-color: var(--cc-blue); }
   .ui-tag__body > .ui-btn--quiet { align-self: start; justify-self: start; }
+}
+
+/* ---------- date + time fields (React Aria DatePicker / TimeField) ---------- */
+@media screen {
+  .ui-date, .ui-time { display: inline-flex; flex: 0 0 auto; }
+  .ui-dt {
+    display: inline-flex; align-items: center; min-height: var(--h-control); padding: 0 4px 0 12px;
+    background: var(--cc-card); border: 1.5px solid var(--cc-line); border-radius: var(--r-input);
+    font-size: var(--t-control); color: var(--cc-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+    transition: border-color var(--dur) ease-out, box-shadow var(--dur) ease-out;
+  }
+  .ui-time .ui-dt { padding-right: 12px; }
+  .ui-dt:hover { border-color: var(--cc-line-strong); }
+  .ui-dt[data-focus-within], .ui-time .ui-dt[data-focus-within] { border-color: var(--cc-blue); box-shadow: 0 0 0 3px var(--cc-focus-halo); }
+  .ui-dt__input { display: inline-flex; align-items: center; }
+  .ui-dt__seg { padding: 2px 1px; border-radius: 4px; outline: none; caret-color: transparent; }
+  .ui-dt__seg[data-type="literal"] { padding: 0 1px; color: var(--cc-ink-2); }
+  .ui-dt__seg[data-placeholder] { color: #6b7686; }
+  .ui-dt__seg[data-focused] { background: var(--cc-blue); color: #fff; }
+  .ui-dt__seg[data-type="dayPeriod"] { margin-left: 4px; }
+  .ui-dt__open {
+    display: grid; place-items: center; width: 36px; height: 34px; margin-left: 6px; border: 0; border-radius: 6px;
+    background: none; color: var(--cc-blue); cursor: pointer;
+  }
+  .ui-dt__open[data-hovered], .ui-dt__open[data-pressed] { background: var(--cc-pale); }
+
+  .ui-cal__pop { padding: 0; }
+  .ui-cal { padding: 14px 14px 12px; outline: none; }
+  .ui-cal__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .ui-cal__month { margin: 0; font-size: var(--t-body); font-weight: 600; }
+  .ui-cal__nav { display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: var(--r-pill); background: none; color: var(--cc-blue); cursor: pointer; }
+  .ui-cal__nav[data-hovered] { background: var(--cc-pale); }
+  .ui-cal__grid { border-collapse: separate; border-spacing: 2px; }
+  .ui-cal__grid th { font-size: var(--t-caps); font-weight: 600; color: var(--cc-ink-2); padding-bottom: 4px; }
+  .ui-cal__day {
+    display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-pill);
+    font-size: var(--t-control); font-variant-numeric: tabular-nums; cursor: pointer; outline: none;
+  }
+  .ui-cal__day[data-outside-month] { display: none; }
+  .ui-cal__day[data-hovered] { background: var(--cc-pale); color: var(--cc-blue); }
+  .ui-cal__day[data-focus-visible] { box-shadow: 0 0 0 3px var(--cc-sky); }
+  .ui-cal__day[data-selected] { background: var(--cc-blue); color: #fff; font-weight: 600; }
+  .ui-cal__day[data-disabled] { color: var(--cc-ink-disabled); cursor: default; }
+  .field .value:has(.ui-date) { flex-wrap: wrap; }
 }

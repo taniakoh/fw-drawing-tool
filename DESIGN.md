@@ -16,6 +16,7 @@ colors:
   cc-line-strong: "#a9bbd2"
   tag-neutral: "#d3deeb"
   wire-ink: "#0b2540"
+  wire-wash: "#dcf0fc"
   cc-warn-bg: "#fff4d6"
   cc-warn-ink: "#7a4b00"
   cc-ok: "#1d7a46"
@@ -225,7 +226,7 @@ C&C's website blues on a cool near-white, with amber reserved for checks and gre
 
 ## Layout
 
-Single column page, max 1280px, padding 28px (16px at 860px and below). The editor is the FW head (back link, D/O No. + customer, Save/Print right) over the header card (two field columns, one at 860px), the test ticks as a wrapping row of toggle chips, then the stack of sling tags, with a 300px sticky Version history card on the right that drops below at 860px.
+Single column page, max 1280px, padding 28px (16px at 860px and below). The editor is the FW head (back link, D/O No. + customer, Save/Print right) over the header card (four fields in one row from 1100px, two columns below, one under 600px), the test ticks as a wrapping row of toggle chips, then the sling tabs and the one selected sling tag, with a 300px sticky Version history card on the right that drops below at 860px.
 
 Inside a tag, Guided is two columns (questions | live drawing pane) and a finished tag is drawing (1.45fr) | materials and notes (1fr); both collapse to one column when the tag is under 760px (container query). Guided choices are an auto-fill grid of cards at least 150px wide. Spacing steps of 6, 10, 16, 22 and 28px; tags stack 18px apart.
 
@@ -285,10 +286,11 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 
 ### Navigation
 - **Top bar:** 64px C&C Blue; the C&C mark (24px/600, white) and "Fabrication Worksheets" (15px/500, #dbe9ff; hidden under 600px), Staging pill.
-- **Step rail:** 26px numbered discs joined by short connectors. Done = blue disc with white tick and name; current = blue ring with pale halo and bold name; later steps show the number only.
+- **Step rail:** a wrapping row of 36px pills, every step named. Done = Pale pill, blue tick disc, blue name, click to go back; current = solid C&C Blue pill, white number disc, bold white name; later = Line outline, outlined number, Disabled Ink name, not clickable yet (full opacity: the global disabled fade would fail contrast).
+- **Date and time:** React Aria DatePicker / TimeField, never the browser's own inputs (they clip in Poppins and differ per browser). Typed segments dd/mm/yyyy and 12:00 pm (en-SG), 42px, Line border, focused segment solid blue; a calendar button opens a month popover with 40px day circles, selected = solid blue. Screen only; the print shows plain text.
 
 ### Sling Tag (signature)
-White card, 18px radius, Card lift. A 58px head strip runs edge to edge: Blank Tag grey before an item is picked, Wire Sky with Wire Ink for wire, C&C Blue with white for chain, always with an outlined WIRE/CHAIN badge (4px radius). The strip holds the punched hole, SLING A, and the stamp line (size and construction or grade · legs · lengths · Qty). Each stamp animates in (0.34s, scale 1.4 to 0.96 to 1 with a 2px blur clearing, ease cubic-bezier(0.2,0.9,0.25,1)); prefers-reduced-motion removes the animation. A finished tag shows a green DRAWN pill with a tick at the right of the strip.
+One sling on screen at a time. A row of sling tabs (Sling A, B…: name plus a short "Chain · 2 legs" / "Drawn" line, 58px, 12px radius; selected = white with a 2px blue border) sits above the tag, with "+ Add sling" at its end; the printed FW still lists every sling. The tag itself is a white card, 18px radius, Card lift, with a calm white header (1px Line underneath): "Sling A" at 20px/600, a small pill badge WIRE (wire-wash #dcf0fc, Wire Ink) or CHAIN (Pale, C&C Blue), then the stamp line in Ink 2 tracked caps (15px). A stamp animates in once, when its answer is first given (0.34s, scale 1.4 to 0.96 to 1 with a 2px blur clearing, ease cubic-bezier(0.2,0.9,0.25,1)); editing a value, switching slings or opening a saved FW never re-stamps. The DRAWN pill stamps in the same way when the sling is finished. prefers-reduced-motion removes the animation. A finished tag shows a green DRAWN pill with a tick at the right of the header. No coloured head strip and no punched hole (dropped Nov 2026 as too loud).
 
 ### Choice Cards
 Guided answers: 92px white cards, 12px radius, Line Strong border, a C&C Blue line glyph over the word. Selected = 2px blue border, Pale fill, blue text. Guided/Custom start cards are 150px tall, 16px radius, 52px blue icon, 20px blue title, Ink 2 description.

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api } from "./api";
 import { Button, ToggleChip } from "./ui/controls";
 import { SlingEditor } from "./sling/SlingEditor";
-import { PopoverButton, useConfirm } from "./ui/aria";
+import { DateField, PopoverButton, TimeInput, useConfirm } from "./ui/aria";
 import { UiKit } from "./ui/UiKit";
-import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
+import { Icon } from "./ui/Icon";
+import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary, type SlingDraft } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmtDate = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
@@ -16,21 +17,39 @@ type View = { kind: "list" } | { kind: "new" } | { kind: "fw"; id: number };
 
 export function App() {
   const [view, setView] = useState<View>({ kind: "list" });
+  const confirm = useConfirm();
+  /** Set by the open editor; leaving with unsaved changes asks first. */
+  const unsaved = useRef(false);
+  const goList = async () => {
+    if (unsaved.current) {
+      const ok = await confirm({
+        title: "Leave without saving?",
+        body: "Your changes to this FW are not saved. If you leave now, they are lost.",
+        confirm: "Leave without saving",
+        cancel: "Keep editing",
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    unsaved.current = false;
+    setView({ kind: "list" });
+  };
+  const onDirty = (d: boolean) => { unsaved.current = d; };
   // Component catalogue for development: /?ui
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("ui")) return <UiKit />;
   return (
     <div className="app">
       <header className="topbar no-print">
-        <button className="brand" onClick={() => setView({ kind: "list" })}>
+        <button className="brand" aria-label="Fabrication Worksheets: all FWs" onClick={() => void goList()}>
           <span className="brand__mark" aria-hidden="true">C&amp;C</span>
           <span className="brand__name">Fabrication Worksheets</span>
         </button>
         <span className="staging">Staging · made-up data</span>
       </header>
       {view.kind === "list" && <FwList onOpen={(id) => setView({ kind: "fw", id })} onNew={() => setView({ kind: "new" })} />}
-      {view.kind === "new" && <FwEditor key="new" onSaved={(id) => setView({ kind: "fw", id })} onBack={() => setView({ kind: "list" })} />}
+      {view.kind === "new" && <FwEditor key="new" onSaved={(id) => setView({ kind: "fw", id })} onBack={() => void goList()} onDirty={onDirty} />}
       {view.kind === "fw" && (
-        <FwEditor key={view.id} id={view.id} onSaved={(id) => setView({ kind: "fw", id })} onBack={() => setView({ kind: "list" })} />
+        <FwEditor key={view.id} id={view.id} onSaved={(id) => setView({ kind: "fw", id })} onBack={() => void goList()} onDirty={onDirty} />
       )}
     </div>
   );
@@ -73,7 +92,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
   );
 }
 
-function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) => void; onBack: () => void }) {
+function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id: number) => void; onBack: () => void; onDirty: (dirty: boolean) => void }) {
   const [fw, setFw] = useState<FwDetail | null>(null);
   const [data, setData] = useState<FwData>(() => emptyFw(today()));
   const [dirty, setDirty] = useState(false);
@@ -102,6 +121,35 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
     setDirty(true);
   };
 
+  /** One sling on screen at a time; every sling still prints. */
+  const [active, setActive] = useState(0);
+  const cur = Math.min(active, data.slings.length - 1);
+  const removeSling = async (i: number) => {
+    const s = data.slings[i]!;
+    if (s.drawing || s.description.trim()) {
+      const ok = await confirm({ title: `Remove Sling ${letter(i)}?`, body: "Its drawing and description are removed from this FW. Earlier saved versions keep them.", confirm: "Remove sling", danger: true });
+      if (!ok) return;
+    }
+    set("slings", data.slings.filter((_, j) => j !== i));
+    setActive(Math.max(0, i - 1));
+  };
+
+  // Tell the app (for "Leave without saving?") and the browser (closing the tab) about unsaved changes.
+  useEffect(() => {
+    onDirty(dirty);
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, onDirty]);
+  useEffect(() => () => onDirty(false), [onDirty]);
+
+  const missing = [!data.doNo.trim() && "D/O No.", !data.customer.trim() && "Customer"].filter(Boolean) as string[];
+  /** Why Save or Print can't be used right now, said in words beside the buttons. */
+  const status = missing.length && (dirty || !fw)
+    ? `Fill in ${missing.join(" and ")} to ${fw ? "save" : "create the FW"}.`
+    : dirty ? "Unsaved changes. Save before printing." : "";
+
   const canSave = dirty && data.doNo.trim() !== "" && data.customer.trim() !== "";
   const run = async (fn: () => Promise<FwDetail>) => {
     setBusy(true);
@@ -129,7 +177,7 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
           {fw && <span className="fw-head__ver">FW-{fw.id} · version {fw.currentVersion}</span>}
         </div>
         <div className="row">
-          {dirty && <span className="muted">Unsaved changes</span>}
+          <span id="fw-status" className={`fw-status${missing.length && (dirty || !fw) ? " fw-status--need" : ""}`} role="status">{status}</span>
           {fw && (
             <PopoverButton label="History" icon="history" count={fw.versions.length} panelLabel="Version history">
               <ol className="history-list">
@@ -145,9 +193,9 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
               </ol>
             </PopoverButton>
           )}
-          {fw && <Button disabled={busy || dirty} onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</Button>}
-          <Button disabled={dirty || !fw} onClick={() => window.print()} title={dirty ? "Save before printing" : undefined}>Print</Button>
-          <Button variant="primary" disabled={!canSave || busy} onClick={() => void save()}>
+          {fw && <Button disabled={busy || dirty} aria-describedby="fw-status" onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</Button>}
+          <Button disabled={dirty || !fw} aria-describedby="fw-status" onClick={() => window.print()}>Print</Button>
+          <Button variant="primary" disabled={!canSave || busy} aria-describedby="fw-status" onClick={() => void save()}>
             {fw ? "Save" : "Create FW"}
           </Button>
         </div>
@@ -161,12 +209,12 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
             <strong>{fw ? `FW-${fw.id} · v${fw.currentVersion}` : "New FW"}</strong>
           </div>
           <div className="grid header">
-            <Field label="Date"><input type="date" value={data.date} onChange={(e) => set("date", e.target.value)} /><span className="print-only">{fmtDate(data.date)}</span></Field>
-            <Field label="D/O No."><input value={data.doNo} onChange={(e) => set("doNo", e.target.value)} placeholder="09/0974" /></Field>
-            <Field label="Customer"><input value={data.customer} onChange={(e) => set("customer", e.target.value)} /></Field>
-            <Field label="Required by">
-              <input type="date" value={data.requiredBy} onChange={(e) => set("requiredBy", e.target.value)} />
-              <input type="time" value={data.requiredTime} onChange={(e) => set("requiredTime", e.target.value)} />
+            <Field label="Date" group><DateField className="no-print" label="Date" value={data.date} onChange={(v) => set("date", v)} /><span className="print-only">{fmtDate(data.date)}</span></Field>
+            <Field label="D/O No." required><input aria-required="true" value={data.doNo} onChange={(e) => set("doNo", e.target.value)} placeholder="09/0974" /></Field>
+            <Field label="Customer" required><input aria-required="true" value={data.customer} onChange={(e) => set("customer", e.target.value)} /></Field>
+            <Field label="Required by" group>
+              <DateField className="no-print" label="Required by date" value={data.requiredBy} onChange={(v) => set("requiredBy", v)} />
+              <TimeInput className="no-print" label="Required by time" value={data.requiredTime} onChange={(v) => set("requiredTime", v)} />
               <span className="print-only">{fmtDate(data.requiredBy)} {data.requiredTime}</span>
             </Field>
           </div>
@@ -177,25 +225,25 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
             ))}
           </div>
 
+          <SlingTabs slings={data.slings} active={cur} onPick={setActive}
+            onAdd={data.slings.length < 4 ? () => { set("slings", [...data.slings, { description: "", quantity: "" }]); setActive(data.slings.length); } : undefined} />
+
           <div className="body">
             <div className="drawing">
               {data.slings.map((s, i) => (
-                <div key={i} className="sling">
-                  <SlingEditor label={`Sling ${String.fromCharCode(65 + i)}`} sling={s} onChange={(next) => setSlingDraft(i, next)}>
+                <div key={i} id={`sling-panel-${i}`} role="tabpanel" aria-labelledby={`sling-tab-${i}`} className={`sling${i === cur ? "" : " sling--off"}`}>
+                  <SlingEditor label={`Sling ${letter(i)}`} sling={s} onChange={(next) => setSlingDraft(i, next)}>
                   <label className="desc">
                     <span className="desc__label no-print">Description <span className="muted">(prints on the FW)</span></span>
                     <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
                   </label>
                   <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
                   {data.slings.length > 1 && (
-                    <Button variant="quiet" className="no-print" onClick={() => set("slings", data.slings.filter((_, j) => j !== i))}>Remove sling</Button>
+                    <Button variant="quiet" className="no-print remove-sling" onClick={() => void removeSling(i)}>Remove sling {letter(i)}</Button>
                   )}
                   </SlingEditor>
                 </div>
               ))}
-              {data.slings.length < 4
-                ? <Button variant="quiet" icon="plus" className="no-print add-sling" onClick={() => set("slings", [...data.slings, { description: "", quantity: "" }])}>Add sling</Button>
-                : <p className="muted no-print">An FW holds up to 4 slings. Start a second FW for more.</p>}
             </div>
             <div className="qc paper-only"><strong>QC</strong><span>Item / Size</span><span>Quantity / Others</span></div>
           </div>
@@ -212,11 +260,55 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
   );
 }
 
-function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+const letter = (i: number) => String.fromCharCode(65 + i);
+
+/** What a sling tab says under its name: what it is so far, or that it has not been started. */
+function slingSummary(s: SlingDraft): string {
+  const spec = s.drawing?.spec;
+  if (spec) return `${spec.rope.material === "chain" ? "Chain" : "Wire"} · ${spec.legs} leg${spec.legs > 1 ? "s" : ""}`;
+  return s.description.trim() ? "Not drawn yet" : "Empty";
+}
+
+/** Switches which sling is on screen. Screen only: the printed FW lists every sling. */
+function SlingTabs({ slings, active, onPick, onAdd }: { slings: SlingDraft[]; active: number; onPick: (i: number) => void; onAdd?: () => void }) {
+  const move = (e: React.KeyboardEvent, i: number) => {
+    const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? slings.length - 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    const n = (to + slings.length) % slings.length;
+    onPick(n);
+    document.getElementById(`sling-tab-${n}`)?.focus();
+  };
   return (
-    <label className={`field${className ? ` ${className}` : ""}`}>
-      <span className="label">{label}:</span>
+    <div className="sling-tabs no-print">
+      <div role="tablist" aria-label="Slings" className="sling-tabs__list">
+        {slings.map((s, i) => (
+          <button key={i} id={`sling-tab-${i}`} type="button" role="tab" aria-selected={i === active} aria-controls={`sling-panel-${i}`}
+            tabIndex={i === active ? 0 : -1} className="sling-tab" onClick={() => onPick(i)} onKeyDown={(e) => move(e, i)}>
+            <span className="sling-tab__name">Sling {letter(i)}</span>
+            <span className="sling-tab__sum">
+              {s.drawing?.finished && <Icon name="check" size={14} />}
+              {s.drawing?.finished ? `Drawn · ${slingSummary(s)}` : slingSummary(s)}
+            </span>
+          </button>
+        ))}
+      </div>
+      {onAdd
+        ? <Button variant="quiet" icon="plus" className="sling-tabs__add" onClick={onAdd}>Add sling</Button>
+        : <span className="muted sling-tabs__full">4 slings is the most for one FW.</span>}
+    </div>
+  );
+}
+
+/** `group` for fields holding several controls (date + time): a labelled group instead of a <label>,
+ *  so clicking the label text doesn't open the calendar. */
+function Field({ label, children, className, required, group }: { label: string; children: React.ReactNode; className?: string; required?: boolean; group?: boolean }) {
+  const id = useId();
+  const Tag = group ? "div" : "label";
+  return (
+    <Tag className={`field${className ? ` ${className}` : ""}`} {...(group ? { role: "group", "aria-labelledby": id } : {})}>
+      <span className="label" id={id}>{label}:{required && <span className="field__req no-print"> required</span>}</span>
       <span className="value">{children}</span>
-    </label>
+    </Tag>
   );
 }

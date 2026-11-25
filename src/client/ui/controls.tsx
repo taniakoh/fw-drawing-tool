@@ -1,6 +1,7 @@
 // Simple controls: plain React + CSS (see ADR 0002; React Aria is only for the hard ones).
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
+import { enter, STAMP, STAMP_MS } from "./motion";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** primary: one per area · secondary: default · quiet: text link look · danger: removes something */
@@ -65,7 +66,8 @@ export function ChoiceCard({ selected, onSelect, title, description, glyph, hint
   );
 }
 
-/** Numbered steps for Guided. Done steps show a tick and can be revisited; future steps show only their number. */
+/** Numbered steps for Guided. Every step shows its name so staff can see what is coming.
+ *  Done steps show a tick and can be revisited; later steps are greyed until reached. */
 export function StepRail({ steps, current, onJump }: { steps: string[]; current: number; onJump: (i: number) => void }) {
   return (
     <ol className="ui-steps" aria-label="Steps">
@@ -73,7 +75,7 @@ export function StepRail({ steps, current, onJump }: { steps: string[]; current:
         const state = i < current ? "done" : i === current ? "cur" : "next";
         return (
           <li key={s} className={`is-${state}`} aria-current={state === "cur" ? "step" : undefined}>
-            <button type="button" disabled={state === "next"} onClick={() => onJump(i)} aria-label={`Step ${i + 1}: ${s}`} title={s}>
+            <button type="button" disabled={state === "next"} onClick={() => onJump(i)} aria-label={`Step ${i + 1}: ${s}`}>
               <span className="ui-steps__n" aria-hidden="true">{state === "done" ? <Icon name="check" size={14} /> : i + 1}</span>
               <span className="ui-steps__name">{s}</span>
             </button>
@@ -84,25 +86,41 @@ export function StepRail({ steps, current, onJump }: { steps: string[]; current:
   );
 }
 
+/** One spec on the tag. `key` names the slot (size, legs, length, qty), so editing the text doesn't re-stamp it. */
+export type Stamp = { key: string; text: string };
+
 /** The sling ID tag: a card whose head strip shows what the sling is so far. */
 export function SlingTag({ label, item, stamps, done, actions, children }: {
   label: string;
   item: "wire" | "chain" | null;
-  stamps: string[];
+  stamps: Stamp[];
   done?: boolean;
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  const specsRef = useRef<HTMLUListElement>(null);
+  const doneRef = useRef<HTMLSpanElement>(null);
+  /** Stamp keys and done flag from the previous render; null until the tag has rendered once, so nothing animates on load. */
+  const seen = useRef<{ keys: Set<string>; done: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const prev = seen.current;
+    if (prev) {
+      for (const s of stamps) {
+        if (!prev.keys.has(s.key)) enter(specsRef.current?.querySelector(`[data-stamp="${s.key}"]`), STAMP, STAMP_MS);
+      }
+      if (done && !prev.done) enter(doneRef.current, STAMP, STAMP_MS);
+    }
+    seen.current = { keys: new Set(stamps.map((s) => s.key)), done: !!done };
+  });
   return (
     <section className={`ui-tag${item ? ` ui-tag--${item}` : ""}`} aria-label={label}>
       <header className="ui-tag__strip no-print">
-        <span className="ui-tag__hole" aria-hidden="true" />
         <span className="ui-tag__label">{label}</span>
         {item && <span className="ui-tag__item">{item === "chain" ? "Chain" : "Wire"}</span>}
         {stamps.length === 0
           ? <span className="ui-tag__empty">Not drawn yet</span>
-          : <ul className="ui-tag__specs" aria-label={`${label} so far`}>{stamps.map((s) => <li key={s} className="ui-tag__stamp">{s}</li>)}</ul>}
-        {done && <span className="ui-tag__done"><Icon name="check" size={14} />Drawn</span>}
+          : <ul ref={specsRef} className="ui-tag__specs" aria-label={`${label} so far`}>{stamps.map((s) => <li key={s.key} data-stamp={s.key} className="ui-tag__stamp">{s.text}</li>)}</ul>}
+        {done && <span ref={doneRef} className="ui-tag__done"><Icon name="check" size={14} />Drawn</span>}
         {actions}
       </header>
       <div className="ui-tag__body">{children}</div>

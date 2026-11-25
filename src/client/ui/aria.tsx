@@ -2,8 +2,10 @@
 // Styling comes from ui.css; React Aria adds only behaviour and data-* state attributes.
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Button as AriaButton, ComboBox, Dialog, DialogTrigger, Heading, Input, Label, ListBox, ListBoxItem, Modal, ModalOverlay, Popover,
+  Button as AriaButton, Calendar, CalendarCell, CalendarGrid, ComboBox, DateInput, DatePicker, DateSegment, Dialog, DialogTrigger, Group,
+  Heading, I18nProvider, Input, Label, ListBox, ListBoxItem, Modal, ModalOverlay, Popover, TimeField,
 } from "react-aria-components";
+import { parseDate, parseTime } from "@internationalized/date";
 import { Icon, type IconName } from "./Icon";
 
 /* ---------- Picker: type to filter; anything not listed becomes "not stock" ---------- */
@@ -120,5 +122,47 @@ export function PopoverButton({ label, icon, count, panelLabel, children }: { la
         <Dialog className="ui-panel" aria-label={panelLabel}>{children}</Dialog>
       </Popover>
     </DialogTrigger>
+  );
+}
+
+/* ---------- Date and time: typed segments (dd/mm/yyyy, 12:00 pm) that size to their text ---------- */
+// The browser's own date/time inputs look different in every browser and clip in Poppins, so the screen uses these.
+// Values stay plain strings in the FW data: "2026-11-25" and "14:30". Screen only: the print shows its own text.
+
+const LOCALE = "en-SG";
+const safe = <T,>(parse: (v: string) => T, v: string): T | null => { try { return v ? parse(v) : null; } catch { return null; } };
+
+export function DateField({ label, value, onChange, className }: { label: string; value: string; onChange: (iso: string) => void; className?: string }) {
+  return (
+    <I18nProvider locale={LOCALE}>
+      <DatePicker className={`ui-date${className ? ` ${className}` : ""}`} aria-label={label} value={safe(parseDate, value)} onChange={(d) => onChange(d ? d.toString() : "")}>
+        <Group className="ui-dt">
+          <DateInput className="ui-dt__input">{(seg) => <DateSegment segment={seg} className="ui-dt__seg" />}</DateInput>
+          <AriaButton className="ui-dt__open" aria-label={`Pick ${label.toLowerCase()} from a calendar`}><Icon name="calendar" /></AriaButton>
+        </Group>
+        <Popover className="ui-popover ui-cal__pop" placement="bottom start" offset={6}>
+          <Dialog className="ui-cal" aria-label={label}>
+            <Calendar>
+              <header className="ui-cal__head">
+                <AriaButton slot="previous" className="ui-cal__nav" aria-label="Previous month"><Icon name="back" /></AriaButton>
+                <Heading className="ui-cal__month" />
+                <AriaButton slot="next" className="ui-cal__nav" aria-label="Next month"><Icon name="chevron" /></AriaButton>
+              </header>
+              <CalendarGrid className="ui-cal__grid">{(date) => <CalendarCell date={date} className="ui-cal__day" />}</CalendarGrid>
+            </Calendar>
+          </Dialog>
+        </Popover>
+      </DatePicker>
+    </I18nProvider>
+  );
+}
+
+export function TimeInput({ label, value, onChange, className }: { label: string; value: string; onChange: (hhmm: string) => void; className?: string }) {
+  return (
+    <I18nProvider locale={LOCALE}>
+      <TimeField className={`ui-time${className ? ` ${className}` : ""}`} aria-label={label} value={safe(parseTime, value)} onChange={(t) => onChange(t ? t.toString().slice(0, 5) : "")}>
+        <DateInput className="ui-dt ui-dt__input">{(seg) => <DateSegment segment={seg} className="ui-dt__seg" />}</DateInput>
+      </TimeField>
+    </I18nProvider>
   );
 }
