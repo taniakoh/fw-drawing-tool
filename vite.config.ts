@@ -5,5 +5,5 @@ export default defineConfig({
   plugins: [react()],
   root: "src/client",
   build: { outDir: "../../dist/client", emptyOutDir: true },
-  server: { proxy: { "/api": "http://localhost:8787" } },
+  server: { proxy: { "/api/": "http://localhost:8787" } },
 });

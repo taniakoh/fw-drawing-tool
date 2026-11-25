@@ -47,16 +47,17 @@ Each leg has a **top end** and a **bottom end**.
 A fitting attached to a sling beyond its terminations: masterlink, masterlink assembly, hammerlock, hook, shackle.
 
 **Guided drawing**:
-Building a sling by answering a fixed sequence of choices (legs, wire or chain, size, terminations, length, quantity); the tool draws it.
+Building a sling by answering a fixed sequence of choices (legs, wire or chain, size, terminations, length, quantity), one question at a time with selection buttons; the tool draws it. Staff pick Guided or Custom before starting a sling.
 
-**Freehand drawing**:
-Building a sling by clicking and dragging parts onto a canvas.
+**Custom drawing**:
+Building a sling by clicking and dragging parts onto a canvas, for shapes the guided questions don't cover. A guided drawing can also be opened in custom drawing to adjust it.
+_Avoid_: freehand drawing
 
 **Materials list**:
 What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity.
 
 **Unspecified part**:
-A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, but the materials list shows it as unspecified.
+A part dropped in custom drawing whose item or size was not chosen. The FW still prints, but the materials list shows it as unspecified.
 
 **Not-stock item**:
 An item the requestor typed in because it is not in the catalogue ("*Others"). Flagged on the materials list.
