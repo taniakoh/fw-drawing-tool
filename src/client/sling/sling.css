@@ -36,6 +36,16 @@
   .guided__fields select { min-width: 9em; }
   .guided__big { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 500; color: var(--cc-ink-2); }
   .guided__big input { font-size: 26px; min-height: 58px; width: 4.5em; font-weight: 600; color: var(--cc-ink); }
+  .guided__fields--after { margin-top: 14px; }
+  .guided__fields input { min-width: 8em; }
+  .guided__seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; max-width: 460px; }
+  .perleg { display: grid; gap: 10px; }
+  .perleg__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .perleg__row select { min-width: 11em; }
+  .perleg__row input:not([type="number"]) { width: 8.5em; }
+  .perleg__field { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
+  .perleg__leg { min-width: 3.6em; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
+  .guided__big select { font-size: 18px; min-height: 58px; }
   .guided__nav { display: flex; gap: 12px; }
   .guided__preview, .sling-done__drawing { background: var(--cc-ground); border-radius: var(--r-pane); padding: 8px; position: sticky; top: 16px; }
   .guided__preview .pd-svg, .sling-done__drawing .pd-svg { max-height: 68vh; }

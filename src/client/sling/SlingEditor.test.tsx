@@ -4,12 +4,29 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SlingDraft } from "../../shared/fw";
+import { layout, SAMPLE_SPECS } from "../../shared/sling";
+import { ConfirmProvider } from "../ui/aria";
 import { SlingEditor } from "./SlingEditor";
 
-function Harness() {
-  const [sling, setSling] = useState<SlingDraft>({ description: "", quantity: "" });
-  return <SlingEditor label="Sling A" sling={sling} onChange={setSling} />;
+// jsdom has no CSS.escape, which React Aria's dialog reads; browsers all have it.
+globalThis.CSS ??= {} as typeof CSS;
+CSS.escape ??= (s: string) => s.replace(/[^\w-]/g, (c) => `\\${c}`);
+
+function Harness({ start = { description: "", quantity: "" } }: { start?: SlingDraft }) {
+  const [sling, setSling] = useState<SlingDraft>(start);
+  return (
+    <ConfirmProvider>
+      <SlingEditor label="Sling A" sling={sling} onChange={setSling}>
+        <p data-testid="description">{sling.description}</p>
+      </SlingEditor>
+    </ConfirmProvider>
+  );
 }
+
+const stampsOf = () =>
+  within(within(screen.getByRole("region", { name: "Sling A" })).getByRole("list", { name: "Sling A so far" }))
+    .getAllByRole("listitem").map((li) => li.textContent);
+const materialRows = () => within(screen.getByRole("region", { name: "Materials" })).getAllByRole("row").map((r) => r.textContent);
 
 afterEach(cleanup);
 
@@ -27,6 +44,8 @@ describe("Guided drawing of a 1-leg wire sling", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
     // thimble eyes at both ends are already chosen; keep them
     await user.click(screen.getByRole("button", { name: "Next" }));
+    // nothing on the ends
+    await user.click(screen.getByRole("button", { name: "Next" }));
     await user.type(screen.getByLabelText("Finished length in metres"), "4");
     await user.click(screen.getByRole("button", { name: "Next" }));
     await user.type(screen.getByLabelText("Quantity"), "2");
@@ -35,14 +54,125 @@ describe("Guided drawing of a 1-leg wire sling", () => {
     const tag = screen.getByRole("region", { name: "Sling A" });
     expect(within(tag).getByText("Wire")).toBeTruthy();
     expect(within(tag).getByText("Drawn")).toBeTruthy();
-    const stamps = within(tag).getByRole("list", { name: "Sling A so far" });
-    expect(within(stamps).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["20mm 6x24 FC", "1 leg", "4 m", "Qty 2 lengths"]);
-
-    const rows = within(screen.getByRole("region", { name: "Materials" })).getAllByRole("row").map((r) => r.textContent);
-    expect(rows).toEqual([
+    expect(stampsOf()).toEqual(["20mm 6x24 FC", "1 leg", "4 m", "Qty 2 lengths"]);
+    expect(materialRows()).toEqual([
       "Wire rope 20mm 6x24 FC galv1 × 4 m, × 28 m finished",
       "Thimble 20mm (JIS)4",
       "Ferrule 20mm aluminium4",
     ]);
+    expect(screen.getByTestId("description").textContent).toBe("20mm (6x24 FC) galv, thimble eye both ends, 4 mtr");
+  });
+});
+
+describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
+  it("walks the questions with per-leg hooks and ends with the right stamps, materials and description", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.click(screen.getByRole("button", { name: /Guided/ }));
+    await user.click(screen.getByRole("button", { name: "4 legs" }));
+    await user.click(screen.getByRole("button", { name: /Chain/ }));
+
+    await user.selectOptions(screen.getByLabelText("Size"), "16");
+    await user.selectOptions(screen.getByLabelText("Grade"), "Alloy");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    // a masterlink assembly is the usual head for 4 legs, joined with a hammerlock of the chain size
+    expect(screen.getByRole("button", { name: /Masterlink assembly/ }).getAttribute("aria-pressed")).toBe("true");
+    await user.type(screen.getByLabelText("Masterlink assembly size"), "38");
+    expect(screen.getByRole("button", { name: /Hammerlock/ }).getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByLabelText("Hammerlock size") as HTMLInputElement).value).toBe("16");
+    await user.type(screen.getByLabelText("Hammerlock type code"), "+ 3 link");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    // grab hooks on the left legs only
+    await user.click(screen.getByRole("button", { name: "Different per leg" }));
+    for (const i of [1, 2]) {
+      await user.selectOptions(screen.getByLabelText(`Leg ${i} fitting`), "grab-hook");
+      await user.type(screen.getByLabelText(`Leg ${i} type code`), "(LHS)");
+    }
+    for (const i of [3, 4]) await user.type(screen.getByLabelText(`Leg ${i} type code`), "Bk");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    await user.type(screen.getByLabelText("Finished length in metres"), "6");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.type(screen.getByLabelText("Quantity"), "1");
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+
+    const tag = screen.getByRole("region", { name: "Sling A" });
+    expect(within(tag).getByText("Chain")).toBeTruthy();
+    expect(within(tag).getByText("Drawn")).toBeTruthy();
+    expect(stampsOf()).toEqual(["16mm Alloy", "4 legs", "6 m", "Qty 1 set"]);
+    expect(materialRows()).toEqual([
+      "Chain 16mm Alloy4 × 6 m24 m finished",
+      "Masterlink assembly 38mm1",
+      "Hammerlock 16mm + 3 link4",
+      "Clevis grab hook 16mm (LHS)2",
+      "Clevis hook 16mm Bk2",
+    ]);
+    expect(screen.getByTestId("description").textContent).toBe(
+      "4-leg 16mm Alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 16mm clevis grab hook (LHS), legs 3-4 16mm clevis hook Bk, 6 mtr",
+    );
+  });
+});
+
+describe("Step rail", () => {
+  it("goes back to a finished step, and future steps can't be jumped to", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Guided/ }));
+    await user.click(screen.getByRole("button", { name: "2 legs" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+
+    expect(screen.getByRole("button", { name: /Step 5:/ })).toHaveProperty("disabled", true);
+    await user.click(screen.getByRole("button", { name: "Step 1: Legs" }));
+    expect(screen.getByRole("heading", { name: "How many legs?" })).toBeTruthy();
+    // the earlier answer is kept
+    expect(screen.getByRole("button", { name: "2 legs" }).getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("Change answers", () => {
+  const holeeA = SAMPLE_SPECS.holeeA;
+  const custom: SlingDraft = {
+    description: "", quantity: "1 set",
+    drawing: { source: "custom", spec: holeeA, graph: { ...layout(holeeA), legs: layout(holeeA).legs.slice(0, 3) }, finished: true },
+  };
+
+  it("asks before discarding changes made in Custom, and keeps them on Cancel", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={custom} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getByText(/Changes you made in Custom are lost/)).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Change answers" })).toBeTruthy();
+  });
+
+  it("redraws from the answers once confirmed", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={custom} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: /Discard/ }));
+    expect(screen.getByRole("heading", { name: "How many legs?" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "4 legs" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("recounts the quantity in sets when a 1-leg sling becomes a 4-leg one", async () => {
+    const user = userEvent.setup();
+    const singmar = SAMPLE_SPECS.singmar;
+    render(<Harness start={{ description: "", quantity: "2 lengths", drawing: { source: "guided", spec: singmar, graph: layout(singmar), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(screen.getByRole("button", { name: "4 legs" }));
+    expect(stampsOf()).toContain("Qty 2 sets");
+  });
+
+  it("doesn't ask for a sling drawn only in Guided", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={{ ...custom, drawing: { source: "guided", spec: holeeA, graph: layout(holeeA), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("heading", { name: "How many legs?" })).toBeTruthy();
   });
 });

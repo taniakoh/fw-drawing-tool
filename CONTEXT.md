@@ -46,11 +46,14 @@ Each leg has a **top end** and a **bottom end**.
 **Add-on**:
 A fitting attached to a sling beyond its terminations: masterlink, masterlink assembly, hammerlock, hook, shackle.
 
+**Type code**:
+C&C’s own shorthand written after a fitting’s size (e.g. "Bk", "Bow Sp", "Gunnebo PO", "(LHS)"). Kept as typed; the tool doesn’t interpret it.
+
 **Guided drawing**:
-Building a sling by answering a fixed sequence of choices (legs, wire or chain, size, terminations, length, quantity); the tool draws it.
+Building a sling by answering a fixed sequence of choices (legs, wire or chain, size, top, ends, add-ons, length, quantity); the tool draws it. "Top" (the masterlink or assembly, and for chain the joining fitting) is asked for multi-leg and chain slings; "Add-ons" for wire rope. Bottom ends and lengths can be the same for every leg or different per leg.
 
 **Freehand drawing**:
-Building a sling by clicking and dragging parts onto a canvas.
+Building a sling by clicking and dragging parts onto a canvas. Shown on screen as **Custom**.
 
 **Materials list**:
 What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity.
