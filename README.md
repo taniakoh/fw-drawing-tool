@@ -2,6 +2,13 @@
 
 In-house tool for C&C International Trading Pte Ltd: draw wire rope and chain slings on a Fabrication Worksheet (FW) and work out the materials the workshop needs. Vocabulary is in [CONTEXT.md](CONTEXT.md); decisions are in [docs/adr](docs/adr); planning lives on the [Wayfinder map](https://github.com/taniakoh/fw-drawing-tool/issues/1).
 
+## Docs
+
+- [docs/source/requirements-spreadsheet.md](docs/source/requirements-spreadsheet.md): C&C's requirements spreadsheet, transcribed, with its part pictures.
+- [docs/source/sample-worksheets.md](docs/source/sample-worksheets.md): four real FWs transcribed, and what they show.
+- [docs/research/](docs/research/): rigging rules and tech stack research.
+- [docs/adr/](docs/adr/): decisions.
+
 ## Stack
 
 React + Vite + TypeScript in the browser, a small Hono server on Node, SQLite via better-sqlite3 + Drizzle. See [docs/research/tech-stack.md](docs/research/tech-stack.md).

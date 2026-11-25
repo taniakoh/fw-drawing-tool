@@ -28,7 +28,7 @@ const SAMPLES: Partial<FwData>[] = [
     ticks: { momTest: true, inHouseTest: false, supplierItems: true, tagOnly: false },
     slings: [
       { description: "4-leg 16mm (6x36 IWRC) galv, 25mm masterlink assembly, 4.75T bow shackles, 2 mtr", quantity: "2 sets" },
-      { description: "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, clevis grab hook, clevis self-locking hook, 6 mtr", quantity: "1 set" },
+      { description: "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, clevis grab hook, clevis hook, 6 mtr", quantity: "1 set" },
     ],
     requestor: "Terrence",
   },
