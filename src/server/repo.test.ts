@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFw, duplicateFw, getFw, listFws, openDb, revertFw, saveFw } from "./repo.js";
 import { emptyFw } from "../shared/fw.js";
+import { layout, SAMPLE_SPECS } from "../shared/sling.js";
 
 const fw = (doNo: string, customer: string) => ({ ...emptyFw("2026-09-16"), doNo, customer });
 
@@ -32,6 +33,18 @@ describe("FW versions", () => {
     expect(d.id).not.toBe(a.id);
     expect(d.currentVersion).toBe(1);
     expect(d.data.customer).toBe("Singmar");
+  });
+
+  it("keeps each sling's drawing through save, reopen, revert and duplicate", () => {
+    const db = openDb(":memory:");
+    const spec = SAMPLE_SPECS.singmar;
+    const drawn = { ...fw("09/0974", "Singmar"), slings: [{ description: "", quantity: "2 lengths", drawing: { source: "guided" as const, spec, graph: layout(spec), finished: true } }] };
+    const a = createFw(db, fw("09/0974", "Singmar"));
+    saveFw(db, a.id, drawn);
+    expect(getFw(db, a.id)!.data.slings[0]!.drawing).toEqual(drawn.slings[0]!.drawing);
+    saveFw(db, a.id, fw("09/0974", "Singmar"));
+    expect(revertFw(db, a.id, 2)!.data.slings[0]!.drawing).toEqual(drawn.slings[0]!.drawing);
+    expect(duplicateFw(db, a.id)!.data.slings[0]!.drawing).toEqual(drawn.slings[0]!.drawing);
   });
 
   it("finds FWs by D/O No. or customer", () => {
