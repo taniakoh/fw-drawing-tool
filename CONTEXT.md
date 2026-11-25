@@ -67,7 +67,7 @@ An item the requestor typed in because it is not in the part lists ("*Others"). 
 
 ## Relationships
 
-- An **FW** belongs to one **D/O No.** and one customer, and holds one or more **Slings**, each with its own quantity
+- An **FW** belongs to one **D/O No.** and one customer, and holds one to four **Slings** (one A4 page), each with its own quantity
 - A **Sling** has one or more **Legs**; every leg in a sling is wire rope or chain
 - A wire rope **Leg** has a top-end and a bottom-end **Termination**; a chain leg has a top fitting and a bottom fitting
 - **Cut length** = **Finished length** + an allowance for each **Termination**
