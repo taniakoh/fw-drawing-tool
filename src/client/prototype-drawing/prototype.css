@@ -335,3 +335,12 @@
   .pd-tag { background: #d3deeb; }
   .pd-tag__stamp { animation-fill-mode: backwards; }
 }
+@media screen {
+  .pd-done { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+  .pd-wizard { grid-template-columns: minmax(320px, 1fr) minmax(0, 1.35fr); }
+  .pd-done__drawing, .pd-wizard__preview { padding: 8px; }
+}
+@container (max-width: 760px) {
+  .pd-wizard, .pd-done { grid-template-columns: minmax(0, 1fr); }
+}
+@media screen { .pd-done__drawing .pd-svg, .pd-wizard__preview .pd-svg { max-height: 68vh; } }

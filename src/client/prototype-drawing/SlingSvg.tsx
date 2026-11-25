@@ -1,5 +1,5 @@
 // PROTOTYPE (ticket #6). Draws a sling graph as a line drawing, like the paper FW.
-import type { PointerEvent as RPointerEvent, ReactNode, Ref } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import { anchorPoint, FITTING_LABEL, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "./model";
 
 export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
@@ -125,10 +125,21 @@ type Props = {
 };
 
 export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, svgProps, children, empty }: Props) {
+  // Read-only drawings crop to what is drawn so the sling fills its space; the editable canvas keeps fixed coordinates.
+  const fit = !onItemDown;
+  const content = useRef<SVGGElement>(null);
+  const [box, setBox] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (!fit || !content.current) return;
+    const b = content.current.getBBox();
+    const next = b.width && b.height ? `${Math.floor(b.x - 20)} ${Math.floor(b.y - 16)} ${Math.ceil(b.width + 40)} ${Math.ceil(b.height + 32)}` : null;
+    if (next !== box) setBox(next);
+  });
   const isSel = (t: Target) => !!selected && selected.type === t.type && selected.id === t.id && (t.type !== "end" || (selected.type === "end" && selected.which === t.which));
   const legLabelSeen = new Set<string>();
   return (
-    <svg ref={svgRef} className="pd-svg" viewBox={`0 0 600 ${height + 30}`} role="img" aria-label="Sling drawing" {...svgProps}>
+    <svg ref={svgRef} className="pd-svg" viewBox={(fit && box) || `0 0 600 ${height + 30}`} role="img" aria-label="Sling drawing" {...svgProps}>
+      <g ref={content}>
       {graph.nodes.length === 0 && graph.legs.length === 0 && empty}
       {graph.nodes.map((n) => (
         <g key={n.id} transform={`translate(${n.x} ${n.y})`} className={`pd-part${isSel({ type: "node", id: n.id }) ? " is-sel" : ""}`}
@@ -185,6 +196,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
         );
       })}
       {children}
+      </g>
     </svg>
   );
 }

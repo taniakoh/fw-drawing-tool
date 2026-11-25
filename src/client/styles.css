@@ -319,3 +319,24 @@ table.list tbody tr:hover { background: var(--wash); }
     .sling::before { left: 16px; }
   }
 }
+
+/* more room for the drawing: history is a toolbar dropdown, slings use the full width */
+@media screen {
+  .page { max-width: 1560px; }
+  .layout { display: block; }
+  .history {
+    position: relative; width: auto; padding: 0; background: none; box-shadow: none; border-radius: 999px; top: auto;
+  }
+  .history summary {
+    min-height: 42px; padding: 0 16px; border: 1.5px solid var(--cc-line-strong); border-radius: 999px;
+    background: var(--cc-card); color: var(--cc-blue); font-weight: 500; font-size: 15px; gap: 8px;
+  }
+  .history summary:hover { border-color: var(--cc-blue); background: var(--cc-pale); }
+  .history[open] summary { background: var(--cc-pale); border-color: var(--cc-blue); }
+  .history ol {
+    position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: 320px; max-height: 60vh; overflow: auto;
+    background: var(--cc-card); border-radius: var(--cc-radius); box-shadow: 0 2px 4px rgba(10, 37, 80, 0.08), 0 18px 40px -12px rgba(10, 37, 80, 0.3);
+    padding: 6px 18px;
+  }
+  .history li:last-child { border-bottom: 0; }
+}

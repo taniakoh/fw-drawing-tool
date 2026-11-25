@@ -122,6 +122,22 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
         </div>
         <div className="row">
           {dirty && <span className="muted">Unsaved changes</span>}
+          {fw && (
+            <details className="history no-print">
+              <summary><svg className="icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M10 6v4.5l3 2" /></svg>History <span className="muted">({fw.versions.length})</span></summary>
+              <ol>
+                {fw.versions.map((v) => (
+                  <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
+                    <div><strong>v{v.version}</strong> · {fmtStamp(v.savedAt)}</div>
+                    <div className="muted">{v.note}</div>
+                    {v.version !== fw.currentVersion && (
+                      <button className="link" disabled={busy} onClick={() => revert(v.version)}>Revert to this</button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
           {fw && <button disabled={busy || dirty} onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</button>}
           <button disabled={dirty || !fw} onClick={() => window.print()} title={dirty ? "Save before printing" : undefined}>Print</button>
           <button className="primary" disabled={!canSave || busy} onClick={() => void save()}>
@@ -184,22 +200,6 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
           <p className="note paper-only">*Must see Manager's signature before start work, 必须看到有经理的签名才可以始工.</p>
         </section>
 
-        {fw && (
-          <details className="history no-print">
-            <summary><svg className="icon chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 L13 10 L7.5 15.5" /></svg>Version history <span className="muted">({fw.versions.length})</span></summary>
-            <ol>
-              {fw.versions.map((v) => (
-                <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
-                  <div><strong>v{v.version}</strong> · {fmtStamp(v.savedAt)}</div>
-                  <div className="muted">{v.note}</div>
-                  {v.version !== fw.currentVersion && (
-                    <button className="link" disabled={busy} onClick={() => revert(v.version)}>Revert to this</button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </details>
-        )}
       </div>
     </main>
   );

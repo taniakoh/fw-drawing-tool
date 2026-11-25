@@ -169,7 +169,8 @@ export function materials(g: Graph, qtyText: string): { lines: MaterialLine[]; a
   for (const n of g.nodes) {
     add(`${NODE_LABEL[n.kind]} ${n.size ? `${n.size}${/^\d+$/.test(n.size) ? "mm" : ""}` : "(size?)"}${n.code ? ` ${n.code}` : ""}`);
     const legsOn = g.legs.filter((l) => ("node" in l.a && l.a.node === n.id) || ("node" in l.b && l.b.node === n.id)).length;
-    if (n.kind === "masterlink" && legsOn >= 3) advice.push({ level: "suggest", text: `${legsOn} legs on one masterlink: a masterlink assembly is usual for 3 or 4 legs.` });
+    // Rule #7: a single masterlink on 3-4 legs is allowed without comment (Ho Lee).
+    void legsOn;
     if (!n.size) advice.push({ level: "warn", text: `Choose a size for the ${NODE_LABEL[n.kind].toLowerCase()}.` });
   }
   const loose = g.legs.filter((l) => !("node" in l.a) && !("node" in l.b)).length;
