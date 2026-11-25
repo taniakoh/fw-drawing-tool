@@ -6,9 +6,16 @@ import { DateField, PopoverButton, TimeInput, useConfirm } from "./ui/aria";
 import { UiKit } from "./ui/UiKit";
 import { Icon } from "./ui/Icon";
 import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary, type SlingDraft } from "../shared/fw";
+import { description as guidedDescription } from "../shared/sling";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmtDate = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
+/** "14:30" to "2:30 pm", as the time field shows it. */
+const fmtTime = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) return t;
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+};
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -99,10 +106,14 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
   const [busy, setBusy] = useState(false);
   const confirm = useConfirm();
 
+  /** The FW details (date, D/O No., customer, required by, ticks) fold to one line once D/O No. and Customer are in.
+   *  A new FW opens with them showing; an FW that has both opens folded. Screen only: they always print. */
+  const [detailsOpen, setDetailsOpen] = useState(id === undefined);
   const load = useCallback((d: FwDetail) => {
     setFw(d);
     setData(d.data);
     setDirty(false);
+    setDetailsOpen((open) => open && !(d.data.doNo.trim() && d.data.customer.trim()));
   }, []);
   useEffect(() => {
     if (id !== undefined) void api.get(id).then(load);
@@ -113,9 +124,13 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
     setDirty(true);
   };
   const setSlingDraft = (i: number, next: FwData["slings"][number]) => {
+    // Starting to draw (Guided picked) folds the details away, once they can be folded.
+    if (!data.slings[i]?.drawing && next.drawing && data.doNo.trim() && data.customer.trim()) setDetailsOpen(false);
     setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? next : s)) }));
     setDirty(true);
   };
+  /** Which sling's description is open for editing on screen. */
+  const [editingDesc, setEditingDesc] = useState<number | null>(null);
   const setSling = (i: number, k: "description" | "quantity", v: string) => {
     setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? { ...s, [k]: v } : s)) }));
     setDirty(true);
@@ -145,6 +160,8 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
   useEffect(() => () => onDirty(false), [onDirty]);
 
   const missing = [!data.doNo.trim() && "D/O No.", !data.customer.trim() && "Customer"].filter(Boolean) as string[];
+  const canFold = missing.length === 0;
+  const folded = !detailsOpen && canFold;
   /** Why Save or Print can't be used right now, said in words beside the buttons. */
   const status = missing.length && (dirty || !fw)
     ? `Fill in ${missing.join(" and ")} to ${fw ? "save" : "create the FW"}.`
@@ -208,7 +225,22 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
             <strong>Internal Fabrication Worksheet</strong>
             <strong>{fw ? `FW-${fw.id} · v${fw.currentVersion}` : "New FW"}</strong>
           </div>
-          <div className="grid header">
+          {folded ? (
+            <div className="fw-details no-print">
+              <p className="fw-details__line">
+                <span>Date {fmtDate(data.date) || "not set"}</span>
+                <span>Required by {data.requiredBy ? `${fmtDate(data.requiredBy)}${data.requiredTime ? `, ${fmtTime(data.requiredTime)}` : ""}` : "not set"}</span>
+                <span>{TEST_TICKS.filter((t) => data.ticks[t.key]).map((t) => t.label).join(", ") || "No tests ticked"}</span>
+              </p>
+              <Button icon="edit" onClick={() => setDetailsOpen(true)}>Edit details</Button>
+            </div>
+          ) : fw || canFold ? (
+            <div className="fw-details fw-details--open no-print">
+              <span className="fw-details__title">FW details</span>
+              <Button disabled={!canFold} aria-describedby="fw-status" onClick={() => setDetailsOpen(false)}>Done</Button>
+            </div>
+          ) : null}
+          <div className={`grid header${folded ? " is-folded" : ""}`}>
             <Field label="Date" group><DateField className="no-print" label="Date" value={data.date} onChange={(v) => set("date", v)} /><span className="print-only">{fmtDate(data.date)}</span></Field>
             <Field label="D/O No." required><input aria-required="true" value={data.doNo} onChange={(e) => set("doNo", e.target.value)} placeholder="09/0974" /></Field>
             <Field label="Customer" required><input aria-required="true" value={data.customer} onChange={(e) => set("customer", e.target.value)} /></Field>
@@ -219,7 +251,7 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
             </Field>
           </div>
 
-          <div className="ticks">
+          <div className={`ticks${folded ? " is-folded" : ""}`}>
             {TEST_TICKS.map((t) => (
               <ToggleChip key={t.key} label={t.label} checked={data.ticks[t.key]} onChange={(on) => set("ticks", { ...data.ticks, [t.key]: on })} />
             ))}
@@ -232,10 +264,12 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
             <div className="drawing">
               {data.slings.map((s, i) => (
                 <div key={i} id={`sling-panel-${i}`} role="tabpanel" aria-labelledby={`sling-tab-${i}`} className={`sling${i === cur ? "" : " sling--off"}`}>
-                  <SlingEditor label={`Sling ${letter(i)}`} sling={s} onChange={(next) => setSlingDraft(i, next)}>
-                  <label className="desc">
+                  <SlingEditor label={`Sling ${letter(i)}`} sling={s} active={i === cur} onChange={(next) => setSlingDraft(i, next)}>
+                  <DescLine sling={s} editing={editingDesc === i} onEdit={(on) => setEditingDesc(on ? i : null)} />
+                  <label className={`desc${editingDesc === i ? "" : " is-closed"}`}>
                     <span className="desc__label no-print">Description <span className="muted">(prints on the FW)</span></span>
-                    <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
+                    <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length"
+                      autoFocus={editingDesc === i} />
                   </label>
                   <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
                   {data.slings.length > 1 && (
@@ -262,11 +296,24 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
 
 const letter = (i: number) => String.fromCharCode(65 + i);
 
-/** What a sling tab says under its name: what it is so far, or that it has not been started. */
-function slingSummary(s: SlingDraft): string {
-  const spec = s.drawing?.spec;
-  if (spec) return `${spec.rope.material === "chain" ? "Chain" : "Wire"} · ${spec.legs} leg${spec.legs > 1 ? "s" : ""}`;
-  return s.description.trim() ? "Not drawn yet" : "Empty";
+/** The description on screen as one line, "Prints as: ...", with Edit. The text box itself still prints.
+ *  Hidden while Guided questions are open (see sling.css). */
+function DescLine({ sling, editing, onEdit }: { sling: SlingDraft; editing: boolean; onEdit: (on: boolean) => void }) {
+  const text = sling.description.trim();
+  const spec = sling.drawing?.finished ? sling.drawing.spec : undefined;
+  const edited = !!text && !!spec && sling.drawing?.source === "guided" && sling.description !== guidedDescription(spec);
+  if (editing) {
+    return <div className="desc-line no-print"><span className="desc-line__label">Description</span><Button className="desc-line__btn" onClick={() => onEdit(false)}>Done</Button></div>;
+  }
+  if (!text && !sling.drawing?.finished) return null;
+  return (
+    <p className="desc-line no-print">
+      <span className="desc-line__label">Prints as:</span>
+      <span className={text ? "desc-line__text" : "desc-line__text muted"}>{text || "No description"}</span>
+      {edited && <span className="muted">(edited)</span>}
+      <Button variant="quiet" className="desc-line__btn" onClick={() => onEdit(true)}>{text ? "Edit" : "Add"}</Button>
+    </p>
+  );
 }
 
 /** Switches which sling is on screen. Screen only: the printed FW lists every sling. */
@@ -286,10 +333,7 @@ function SlingTabs({ slings, active, onPick, onAdd }: { slings: SlingDraft[]; ac
           <button key={i} id={`sling-tab-${i}`} type="button" role="tab" aria-selected={i === active} aria-controls={`sling-panel-${i}`}
             tabIndex={i === active ? 0 : -1} className="sling-tab" onClick={() => onPick(i)} onKeyDown={(e) => move(e, i)}>
             <span className="sling-tab__name">Sling {letter(i)}</span>
-            <span className="sling-tab__sum">
-              {s.drawing?.finished && <Icon name="check" size={14} />}
-              {s.drawing?.finished ? `Drawn · ${slingSummary(s)}` : slingSummary(s)}
-            </span>
+            {s.drawing?.finished && <><Icon name="check" size={18} /><span className="sr-only">, drawn</span></>}
           </button>
         ))}
       </div>

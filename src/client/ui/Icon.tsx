@@ -14,6 +14,7 @@ const paths = {
   zoomIn: <><circle cx="9" cy="9" r="5.5" /><path d="M6.5 9h5M9 6.5v5M13.5 13.5 17 17" /></>,
   zoomOut: <><circle cx="9" cy="9" r="5.5" /><path d="M6.5 9h5M13.5 13.5 17 17" /></>,
   close: <path d="m5 5 10 10M15 5 5 15" />,
+  edit: <><path d="M12.5 4.5 15.5 7.5 7 16H4v-3Z" /><path d="M11 6l3 3" /></>,
   calendar: <><rect x="3" y="4.5" width="14" height="12.5" rx="2" /><path d="M3 8.5h14M7 2.5v4M13 2.5v4" /></>,
 } as const;
 

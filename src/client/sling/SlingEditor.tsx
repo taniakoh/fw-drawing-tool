@@ -1,5 +1,6 @@
 // One sling on the FW: choose Guided or Custom, answer Guided one question at a time, then see the finished drawing and materials.
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
   advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, FITTING_LABEL, layout, materials, NODE_LABEL, newSpec, qtyText, START_LISTS, TERM_LABEL, tagStamps,
@@ -11,15 +12,25 @@ import { Button, ChoiceCard, Note, SlingTag, StepRail, type Stamp } from "../ui/
 import { FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./SlingSvg";
 import "./sling.css";
 
-type StepId = "legs" | "item" | "size" | "top" | "ends" | "addons" | "length" | "qty";
+/** One question per step. top = what joins the legs (multi-leg); join = the chain's top fitting; ends = chain bottom fittings. */
+type StepId = "legs" | "item" | "size" | "top" | "join" | "topEnd" | "bottomEnd" | "ends" | "addons" | "length" | "qty";
 const STEP_NAME: Record<StepId, string> = {
-  legs: "Legs", item: "Wire or chain", size: "Size", top: "Top", ends: "Ends", addons: "Add-ons", length: "Length", qty: "Quantity",
+  legs: "Legs", item: "Wire or chain", size: "Size", top: "Top", join: "Joined with", topEnd: "Top end", bottomEnd: "Bottom end",
+  ends: "Ends", addons: "Add-ons", length: "Length", qty: "Quantity",
 };
+/** A 1-leg chain has no masterlink step, so its top fitting is simply "Top". */
+const stepName = (id: StepId, s: Spec) => (id === "join" && s.legs === 1 ? "Top" : STEP_NAME[id]);
 
-/** The questions for these answers: multi-leg and chain slings ask what is at the top; wire asks for add-ons after its ends. */
+/** The questions for these answers: multi-leg slings ask what joins the legs; chain asks its top fitting and bottom fittings;
+ *  wire asks each end on its own step, then add-ons. */
 function stepsFor(s: Spec): StepId[] {
   const chain = s.rope.material === "chain";
-  return ["legs", "item", "size", ...(s.legs > 1 || chain ? (["top"] as const) : []), "ends", ...(chain ? [] : (["addons"] as const)), "length", "qty"];
+  return [
+    "legs", "item", "size",
+    ...(s.legs > 1 ? (["top"] as const) : []),
+    ...(chain ? (["join", "ends"] as const) : (["topEnd", "bottomEnd", "addons"] as const)),
+    "length", "qty",
+  ];
 }
 
 const glyphBox = (children: React.ReactNode, viewBox = "-38 -26 76 52") => (
@@ -96,35 +107,65 @@ function SameOrPerLeg({ perLeg, onChange, same = "Same for every leg", per = "Di
 /** Which Guided question a rule note sits beside. */
 function stepOf(a: Advice, chain: boolean): StepId {
   switch (a.about) {
-    case "head": case "top": return "top";
+    case "head": return "top";
+    case "top": return chain ? "join" : "top";
     case "bottom": return chain ? "ends" : "addons";
-    case "terminations": return "ends";
+    case "terminations": return chain ? "ends" : "bottomEnd";
     case "length": return "length";
     case "quantity": return "qty";
   }
 }
 
 /** Rule notes with their one-click fixes. Screen only: they never print and never block saving or printing. */
-function RuleNotes({ notes, onFix, label }: { notes: Advice[]; onFix: (fix: Fix) => void; label?: string }) {
+function RuleNotes({ notes, onFix, onGoto, label }: {
+  notes: Advice[];
+  onFix: (fix: Fix) => void;
+  /** On a finished sling: a Check with no one-click Fix links to the question it is about. */
+  onGoto?: (a: Advice) => { name: string; go: () => void } | null;
+  label?: string;
+}) {
   if (!notes.length) return null;
   return (
     <section className="rule-notes no-print" aria-label={label}>
       {label && <h4 className="materials__title">{label}</h4>}
-      {notes.map((n, i) => (
-        <Note key={`${i}:${n.text}`} level={n.level}>
-          {n.text}
-          {n.fix && <div className="rule-notes__fix"><Button onClick={() => onFix(n.fix!)}>{n.fix.label}</Button></div>}
-        </Note>
-      ))}
+      {notes.map((n, i) => {
+        const to = !n.fix && n.level === "warn" ? onGoto?.(n) : null;
+        return (
+          <Note key={`${i}:${n.text}`} level={n.level}>
+            {n.text}
+            {n.fix && <div className="rule-notes__fix"><Button onClick={() => onFix(n.fix!)}>{n.fix.label}</Button></div>}
+            {to && <div className="rule-notes__fix"><Button variant="quiet" onClick={to.go}>Go to {to.name}</Button></div>}
+          </Note>
+        );
+      })}
     </section>
   );
 }
 
-export function MaterialsList({ graph, quantity }: { graph: Graph; quantity: string }) {
+/** How many to build, edited on the finished sling (Guided asks it as its last question). */
+function QtyField({ spec, quantity, onSpec, onText }: { spec: Spec | null; quantity: string; onSpec: (s: Spec) => void; onText: (q: string) => void }) {
+  if (!spec) {
+    return <label className="materials__qty-field">Quantity<input aria-label="Quantity" value={quantity} placeholder="2 lengths" onChange={(e) => onText(e.target.value)} /></label>;
+  }
+  const n = parseInt(quantity, 10);
+  return (
+    <div className="materials__qty-field" role="group" aria-label="Quantity">
+      <span aria-hidden="true">Quantity</span>
+      <input aria-label="Quantity" type="number" min={1} value={Number.isNaN(n) ? "" : n} onChange={(e) => onSpec({ ...spec, qty: e.target.value })} />
+      <select aria-label="Counted in" value={spec.unit} onChange={(e) => onSpec({ ...spec, unit: e.target.value as Spec["unit"] })}>
+        <option value="lengths">lengths</option>
+        <option value="sets">sets</option>
+      </select>
+    </div>
+  );
+}
+
+export function MaterialsList({ graph, quantity, qtyField }: { graph: Graph; quantity: string; qtyField?: React.ReactNode }) {
   const lines = materials(graph, quantity);
   return (
     <section className="materials" aria-label="Materials">
       <h4 className="materials__title">Materials <span className="muted">for {quantity.trim() || "1 (no quantity yet)"}</span></h4>
+      {qtyField}
       <table className="materials__table">
         <tbody>
           {lines.map((l) => (
@@ -136,8 +177,10 @@ export function MaterialsList({ graph, quantity }: { graph: Graph; quantity: str
   );
 }
 
-export function SlingEditor({ label, sling, onChange, actions, children }: {
+export function SlingEditor({ label, sling, onChange, actions, children, active = true }: {
   label: string;
+  /** False for slings switched off screen: only the sling on screen pins its Back / Next bar. */
+  active?: boolean;
   sling: SlingDraft;
   onChange: (next: SlingDraft) => void;
   actions?: React.ReactNode;
@@ -146,18 +189,27 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
 }) {
   const confirm = useConfirm();
   const [stepId, setStepId] = useState<StepId>("legs");
+  /** The furthest step reached: steps up to here are ticked and can be jumped to. Change answers opens them all. */
+  const [reached, setReached] = useState(0);
   const drawing = sling.drawing ?? null;
   const spec = drawing?.spec ?? null;
   const steps = spec ? stepsFor(spec) : [];
   const step = Math.max(0, steps.indexOf(stepId));
+  /** Whether Finish may rewrite the description, decided when Guided starts or reopens: yes if it was empty or still the
+   *  text Guided wrote. A hand-written one is kept. Unknown (null) after a reload mid-Guided: then only an empty one is filled. */
+  const autoDesc = useRef<boolean | null>(null);
 
   const save = (s: Spec, finished: boolean, extra: Partial<SlingDraft> = {}) =>
     onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layout(s), finished } });
   const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) => save(s, drawing?.finished ?? false, extra);
+  const goTo = (id: StepId, s: Spec) => {
+    setStepId(id);
+    setReached((r) => Math.max(r, stepsFor(s).indexOf(id)));
+  };
   /** Move on from the current question; the questions that follow depend on the answers so far. */
   const advance = (s: Spec) => {
     const next = stepsFor(s);
-    setStepId(next[Math.min(next.indexOf(steps[step]!) + 1, next.length - 1)]!);
+    goTo(next[Math.min(next.indexOf(steps[step]!) + 1, next.length - 1)]!, s);
   };
   const answerAndAdvance = (s: Spec, extra: Partial<SlingDraft> = {}) => { setSpec(s, extra); advance(s); };
   const notes = drawing ? advice(drawing.graph, sling.quantity) : [];
@@ -172,10 +224,17 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
     const autoText = drawing.finished && sling.description === description(spec);
     setSpec(fixed, autoText ? { description: description(fixed) } : {});
   };
-  const finish = () => spec && save(spec, true, { description: description(spec) });
-  const changeAnswers = async () => {
-    if (!spec) return;
-    if (drawing?.source === "custom") {
+  const finish = () => spec && save(spec, true, autoDesc.current || !sling.description.trim() ? { description: description(spec) } : {});
+  const startGuided = () => {
+    autoDesc.current = !sling.description.trim();
+    setStepId("legs");
+    setReached(0);
+    setSpec(newSpec());
+  };
+  /** Reopen Guided without starting over: every step stays ticked and clickable. Lands on `at`, else the first open Check's step, else Legs. */
+  const changeAnswers = async (at?: StepId) => {
+    if (!spec || !drawing) return;
+    if (drawing.source === "custom") {
       const ok = await confirm({
         title: "Change answers?",
         body: "The drawing is redrawn from your answers. Changes you made in Custom are lost.",
@@ -184,13 +243,23 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
       });
       if (!ok) return;
     }
-    setStepId("legs");
+    const chain = spec.rope.material === "chain";
+    const check = notes.find((n) => n.level === "warn" && n.about !== "quantity");
+    autoDesc.current = !sling.description.trim() || sling.description === description(spec);
+    setStepId(at ?? (check ? stepOf(check, chain) : "legs"));
+    setReached(stepsFor(spec).length - 1);
     save(spec, false);
+  };
+  /** A finished sling's Check links to its question; quantity is edited right on the Materials list instead. */
+  const gotoFor = (a: Advice) => {
+    if (!spec || a.about === "quantity") return null;
+    const id = stepOf(a, spec.rope.material === "chain");
+    return { name: stepName(id, spec), go: () => void changeAnswers(id) };
   };
 
   // Stamp only what has been answered: size once past the Size step, legs once past Legs.
   // Keys name the slot, not the text, so editing a length or quantity doesn't re-stamp it.
-  const answered = new Set<StepId>(drawing?.finished ? steps : steps.slice(0, step));
+  const answered = new Set<StepId>(drawing?.finished ? steps : steps.slice(0, Math.max(step, reached)));
   const stamps: Stamp[] = spec
     ? (() => {
         const raw = tagStamps(spec, sling.quantity);
@@ -206,7 +275,7 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
       <div className="sling-start">
         <h3 className="guided__q">How do you want to draw this sling?</h3>
         <div className="sling-start__options">
-          <ChoiceCard onSelect={() => { setStepId("legs"); setSpec(newSpec()); }} title="Guided"
+          <ChoiceCard onSelect={startGuided} title="Guided"
             description="Answer a few questions and the drawing builds itself. For 1 to 4 leg slings."
             glyph={<svg viewBox="0 0 48 48" width="52" height="52" className="sling-icon"><circle cx="12" cy="12" r="5" /><circle cx="12" cy="24" r="5" /><circle cx="12" cy="36" r="5" /><path d="M21 12h18M21 24h18M21 36h18" /></svg>} />
           <ChoiceCard onSelect={() => undefined} disabled title="Custom"
@@ -228,8 +297,8 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
     const b0 = spec.bottoms[0]!;
     body = (
       <div className="guided">
-        <div className="guided__main">
-          <StepRail steps={steps.map((s) => STEP_NAME[s])} current={step} onJump={(i) => setStepId(steps[i]!)} />
+        <StepRail steps={steps.map((s) => stepName(s, spec))} current={step} reached={reached} onJump={(i) => setStepId(steps[i]!)} />
+        <div className="guided__body">
           <div className="guided__question">
             {cur === "legs" && (<>
               <h3 className="guided__q">How many legs?</h3>
@@ -277,7 +346,6 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
               </div>
             </>)}
             {cur === "top" && (<>
-              {multi && (<>
                 <h3 className="guided__q">What joins the legs at the top?</h3>
                 <div className="guided__choices">
                   {(["masterlink", "assembly"] as const).map((k: NodeKind) => (
@@ -292,19 +360,20 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
                     <label>Type code<input aria-label={`${NODE_LABEL[spec.head]} type code`} value={spec.headCode} placeholder="e.g. Gunnebo PO" onChange={(e) => setSpec({ ...spec, headCode: e.target.value })} /></label>
                   </div>
                 )}
-              </>)}
-              {chain && (<>
-                <h3 className={`guided__q${multi ? " guided__q--second" : ""}`}>{multi ? "Joined to the chain with" : "What's on the top of the chain?"}</h3>
+            </>)}
+            {cur === "join" && (<>
+                <h3 className="guided__q">{multi ? `What joins the chain to the ${spec.head === "none" ? "masterlink" : NODE_LABEL[spec.head].toLowerCase()}?` : "What's on the top of the chain?"}</h3>
                 <FittingChoices label="Top fitting" options={CHAIN_TOPS} value={spec.top.fitting} onPick={(f) => setSpec({ ...spec, top: pickFitting(spec.top, f) })} />
                 {spec.top.fitting !== "none" && (
                   <FittingFields label={FITTING_LABEL[spec.top.fitting]} e={spec.top} sizeHint={String(spec.rope.size)} onChange={(e) => setSpec({ ...spec, top: e })} />
                 )}
-              </>)}
             </>)}
-            {cur === "ends" && !chain && (<>
-              <h3 className="guided__q">{multi ? "Top end of each leg" : "Top end"}</h3>
+            {cur === "topEnd" && (<>
+              <h3 className="guided__q">{multi ? "What's on the top end of each leg?" : "What's on the top end?"}</h3>
               <TermChoices label="Top end" value={spec.top.term} onPick={(t) => setSpec({ ...spec, top: { ...spec.top, term: t } })} />
-              <h3 className="guided__q guided__q--second">Bottom end</h3>
+            </>)}
+            {cur === "bottomEnd" && (<>
+              <h3 className="guided__q">What's on the bottom end?</h3>
               {multi && <SameOrPerLeg perLeg={perLeg} onChange={setPerLeg} />}
               {perLeg
                 ? <PerLegEnds spec={spec} part="term" onChange={(i, e) => setBottoms((x, j) => (j === i ? e : x))} />
@@ -360,14 +429,22 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
             </>)}
             <RuleNotes notes={notes.filter((n) => stepOf(n, chain) === cur)} onFix={applyFix} />
           </div>
-          <div className="guided__nav">
-            <Button size="big" onClick={() => setStepId(steps[Math.max(0, step - 1)]!)} disabled={step === 0}>Back</Button>
-            {cur !== "legs" && cur !== "item" && (step < steps.length - 1
-              ? <Button size="big" variant="primary" onClick={() => advance(spec)}>Next</Button>
-              : <Button size="big" variant="primary" onClick={finish}>Finish drawing</Button>)}
-          </div>
+          <div className="guided__preview"><SlingSvg graph={drawing.graph} viewBox={steadyViewBox(spec.legs)} /></div>
         </div>
-        <div className="guided__preview"><SlingSvg graph={drawing.graph} viewBox={steadyViewBox(spec.legs)} /></div>
+        {/* Pinned to the bottom of the screen while a question is open, so it never moves or scrolls away. */}
+        {active && createPortal(
+          <nav className="guided__nav no-print" aria-label={`${label} steps`}>
+            <div className="guided__nav-in">
+              <Button size="big" icon="back" onClick={() => setStepId(steps[Math.max(0, step - 1)]!)} disabled={step === 0}>Back</Button>
+              <span className="guided__nav-where">{label} · Step {step + 1} of {steps.length}</span>
+              {/* Legs and Wire or chain move on when picked; Next shows there only when coming back to them. */}
+              {(cur !== "legs" && cur !== "item") || reached > step ? (step < steps.length - 1
+                ? <Button size="big" variant="primary" onClick={() => advance(spec)}>Next: {stepName(steps[step + 1]!, spec)}</Button>
+                : <Button size="big" variant="primary" onClick={finish}>Finish drawing</Button>) : null}
+            </div>
+          </nav>,
+          document.body,
+        )}
       </div>
     );
   } else {
@@ -375,8 +452,10 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
       <div className="sling-done">
         <div className="sling-done__drawing"><SlingSvg graph={drawing.graph} /></div>
         <div className="sling-done__side">
-          <MaterialsList graph={drawing.graph} quantity={sling.quantity} />
-          <RuleNotes label="Notes" notes={notes} onFix={applyFix} />
+          <MaterialsList graph={drawing.graph} quantity={sling.quantity}
+            qtyField={<QtyField spec={drawing.source === "guided" ? spec : null} quantity={sling.quantity}
+              onSpec={(s) => setSpec(s, { quantity: qtyText(s.qty, s.unit) })} onText={(q) => onChange({ ...sling, quantity: q })} />} />
+          <RuleNotes label="Notes" notes={notes} onFix={applyFix} onGoto={gotoFor} />
           {spec && <div className="row"><Button onClick={() => void changeAnswers()}>Change answers</Button></div>}
         </div>
       </div>
