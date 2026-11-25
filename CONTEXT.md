@@ -30,7 +30,7 @@ How many identical finished slings to build, written on the FW as "Qty: 2 length
 The length of a leg as written on the drawing (e.g. "4 mtr").
 
 **Cut length**:
-The length of wire rope taken from stock for a leg: finished length plus an allowance for each termination. Written on the FW in red with a star (e.g. "*33mtr" for all legs of one size added together).
+The length of wire rope taken from stock for a leg: finished length plus an allowance for each termination. Written on the FW in red with a star (e.g. "*33mtr" for all legs of one size added together). The workshop works it out and writes it by hand; the tool doesn't calculate it.
 _Avoid_: length (on its own)
 
 **Ferrule**:

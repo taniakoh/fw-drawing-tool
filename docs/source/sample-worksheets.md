@@ -96,10 +96,11 @@ A 3-leg chain sling: masterlink assembly on top, chain legs, hooks with safety l
 - **A sling can mix leg lengths** (Ho Lee A: 6m and 8.5m legs).
 - **Chain slings use joining parts** (hammerlock + link) between the masterlink and the chain, and the bottom hooks can differ by leg (grab hook vs clevis hook).
 
-## Unclear, to ask C&C
+## Unclear notes, answered
 
-- "(PO)" after "45mm Gunnebo" on Ho Lee: purchase order (bought in for this job)?
-- "4.75 Ton Bow Sp shackle" on Altech: what does "Sp" mean?
-- "16mm clevis Bk hook" on Altech: self-locking, or something else?
-- "(LHS)" next to the clevis grab hook on Altech: left-hand side leg only?
-- SMS: is the undrawn end really plain, or was a termination left off?
+Answered by the developer (Nov 2026); C&C can still correct them.
+
+- "(PO)", "Sp" and "Bk" (Ho Lee masterlink, Altech shackle and hook) are **type codes** for the part, written after the size. The tool keeps them as the part's type; it doesn't need to know what each code means.
+- "(LHS)" next to the clevis grab hook on Altech: the grab hook goes on the left-hand side legs only. So the bottom fitting can differ from leg to leg.
+- SMS 09/0953: the undrawn end is a plain end (no termination).
+- "16B7" etc. on the masterlink list: taken to be the maker's code for size and grade (not confirmed).
