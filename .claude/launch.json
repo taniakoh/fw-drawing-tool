@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "fw-prod", "runtimeExecutable": "npm", "runtimeArgs": ["start"], "port": 8787 },
+    { "name": "fw-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 }
+  ]
+}

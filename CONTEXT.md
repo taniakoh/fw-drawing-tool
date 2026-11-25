@@ -1,0 +1,79 @@
+# FW Drawing Tool
+
+A tool for C&C International Trading Pte Ltd to draw wire rope and chain slings on a Fabrication Worksheet and work out the materials the workshop needs to build them.
+
+## Language
+
+**Fabrication Worksheet (FW)**:
+The printed instruction for the workshop to build one or more sling assemblies for a customer order. Carries the date, D/O No., customer, required-by date and time, test ticks, the drawing, quantities, requestor and approving manager's signature.
+_Avoid_: job sheet, work order
+
+**D/O No.**:
+The delivery order number the FW belongs to (e.g. "09/0974"), or "EXPRESS" for rush jobs. Keyed in with the customer name before a drawing can start.
+
+**Requestor**:
+The person who creates the FW (e.g. Terrence).
+
+**Approving Manager**:
+The technical manager who signs the printed FW. Work must not start until it is signed.
+
+**Sling**:
+One assembly drawn on an FW: one or more legs of wire rope or chain, with their terminations and add-ons.
+
+**Leg**:
+One length of wire rope or chain in a sling. A sling has 1, 2, 3 or 4 legs, or an irregular layout ("Others").
+
+**Sling quantity**:
+How many identical finished slings to build, written on the FW as "Qty: 2 lengths" or "Qty: 1 set".
+
+**Finished length**:
+The length of a leg as written on the drawing (e.g. "4 mtr").
+
+**Cut length**:
+The length of wire rope taken from stock for a leg: finished length plus an allowance for each termination. Written on the FW in red with a star (e.g. "*33mtr" for all legs of one size added together).
+_Avoid_: length (on its own)
+
+**Ferrule**:
+A sleeve pressed onto a wire rope eye to secure it. Implied by eye terminations even when not drawn, and counted on the materials list.
+
+**Grade**:
+The strength class of a chain (e.g. G80, G100). Chosen with the chain size.
+
+**Termination**:
+What finishes one end of a wire rope leg: soft eye, thimble eye, solid thimble, closed or open spelter socket, fused and tapered (plain, with nut, with padeye, with loop), seizing or plain.
+Each leg has a **top end** and a **bottom end**.
+
+**Add-on**:
+A fitting attached to a sling beyond its terminations: masterlink, masterlink assembly, hammerlock, hook, shackle.
+
+**Guided drawing**:
+Building a sling by answering a fixed sequence of choices (legs, wire or chain, size, terminations, length, quantity); the tool draws it.
+
+**Freehand drawing**:
+Building a sling by clicking and dragging parts onto a canvas.
+
+**Materials list**:
+What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity.
+
+**Unspecified part**:
+A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, but the materials list shows it as unspecified.
+
+**Not-stock item**:
+An item the requestor typed in because it is not in the catalogue ("*Others"). Flagged on the materials list.
+
+## Relationships
+
+- An **FW** belongs to one **D/O No.** and one customer, and holds one or more **Slings**, each with its own quantity
+- A **Sling** has one or more **Legs**; every leg in a sling is wire rope or chain
+- A wire rope **Leg** has a top-end and a bottom-end **Termination**; a chain leg has a top fitting and a bottom fitting
+- **Cut length** = **Finished length** + an allowance for each **Termination**
+- The **Materials list** is derived from the FW's slings and quantities
+
+## Example dialogue
+
+> **Requestor:** "Altech needs two sets of 4-legged 16mm slings, 2m, masterlink assembly on top, Bow shackles at the bottom."
+> **Tool:** "That's 8 legs of 16mm 6x36 IWRC galv at 2m finished length, plus 2 masterlink assemblies and 8 shackles."
+
+## Flagged ambiguities
+
+- "FC" on the worksheets means **fibre core** (as in "6x24 FC"), the opposite of IWRC. It is not ferrule.
