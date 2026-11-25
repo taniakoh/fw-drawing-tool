@@ -88,6 +88,7 @@ table.list tbody tr:hover { background: var(--wash); }
   border: 1px dashed var(--line); color: var(--muted); font-size: 13px; padding: 12px;
 }
 .sling .link { align-self: flex-start; }
+.desc { display: grid; } /* keeps the description full width, as before it was wrapped in a label */
 .sling textarea { min-height: 56px; border: 1px solid var(--line); border-radius: 4px; padding: 6px; color: var(--brand); resize: vertical; }
 .qty input { border: 0; border-bottom: 1px dashed var(--line); color: var(--brand); padding: 2px; }
 .qc { border-left: 1px solid var(--line-strong); padding: 8px; display: flex; flex-direction: column; font-size: 12px; }
@@ -124,3 +125,6 @@ table.list tbody tr:hover { background: var(--wash); }
   .grid.header .field:last-child { border-right: 0 !important; }
   .body { min-height: 180mm; }
 }
+
+/* Sling contents keep the paper layout in print; the screen look is in ui/ui.css. */
+.ui-tag__body { display: flex; flex-direction: column; gap: 8px; }

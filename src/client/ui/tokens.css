@@ -1,0 +1,65 @@
+/* Design tokens for the C&C sling-tag screens. Values and roles are described in DESIGN.md.
+   The printed FW does not use these: print keeps the paper-form styling in styles.css. */
+:root {
+  /* brand */
+  --cc-blue: #003da5;          /* primary actions, chain strip, drawing ink on screen */
+  --cc-blue-deep: #002a73;     /* primary hover */
+  --cc-sky: #49b6f1;           /* wire strip, focus ring */
+  --cc-pale: #eaf5ff;          /* selected / hover fill */
+  --cc-focus-halo: #cfe6ff;    /* input focus halo, text selection */
+
+  /* surfaces and ink */
+  --cc-ground: #f6f9fd;
+  --cc-card: #ffffff;
+  --cc-ink: #1d2633;
+  --cc-ink-2: #4a5666;         /* secondary text, labels */
+  --cc-ink-disabled: #56616f;  /* disabled text (still >= 4.5:1 on white) */
+  --cc-disabled-fill: #eef2f7;
+  --cc-line: #d6dfeb;
+  --cc-line-strong: #a9bbd2;
+
+  /* sling tag */
+  --cc-tag-neutral: #d3deeb;   /* strip before wire or chain is chosen */
+  --cc-wire-ink: #0b2540;      /* text on the sky wire strip */
+
+  /* states: amber = check, green = done only */
+  --cc-warn-bg: #fff4d6;
+  --cc-warn-ink: #7a4b00;
+  --cc-ok: #1d7a46;
+  --cc-ok-wash: #e3f4ea;
+  --cc-danger: #a01c1c;
+  --cc-danger-line: #e3b4b4;
+  --cc-staging: #ffd86b;
+  --cc-staging-ink: #3d2a00;
+
+  /* shape */
+  --r-input: 8px;
+  --r-note: 10px;
+  --r-card: 12px;
+  --r-pane: 14px;
+  --r-choice: 16px;
+  --r-tag: 18px;
+  --r-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(10, 37, 80, 0.06), 0 8px 24px -12px rgba(10, 37, 80, 0.18);
+  --shadow-pop: 0 2px 4px rgba(10, 37, 80, 0.08), 0 18px 40px -12px rgba(10, 37, 80, 0.3);
+
+  /* type: Poppins is bundled (no CDN; the server is offline) */
+  --font: "Poppins", system-ui, "Segoe UI", sans-serif;
+  --t-headline: 28px;
+  --t-question: 22px;
+  --t-tag: 20px;
+  --t-stamp: 17px;
+  --t-body: 16px;
+  --t-control: 15px;
+  --t-label: 13.5px;
+  --t-caps: 12px;
+
+  /* sizes: large targets for mixed-comfort staff */
+  --h-control: 42px;
+  --h-chip: 46px;
+  --h-big: 48px;
+
+  /* motion */
+  --ease-out: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --dur: 0.15s;
+}

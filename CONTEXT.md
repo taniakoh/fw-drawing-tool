@@ -47,24 +47,27 @@ Each leg has a **top end** and a **bottom end**.
 A fitting attached to a sling beyond its terminations: masterlink, masterlink assembly, hammerlock, hook, shackle.
 
 **Guided drawing**:
-Building a sling by answering a fixed sequence of choices (legs, wire or chain, size, terminations, length, quantity), one question at a time with selection buttons; the tool draws it. Staff pick Guided or Custom before starting a sling.
+Building a sling by answering a fixed sequence of choices (legs, wire or chain, size, terminations, length, quantity); the tool draws it.
 
-**Custom drawing**:
-Building a sling by clicking and dragging parts onto a canvas, for shapes the guided questions don't cover. A guided drawing can also be opened in custom drawing to adjust it.
-_Avoid_: freehand drawing
+**Freehand drawing**:
+Building a sling by clicking and dragging parts onto a canvas.
 
 **Materials list**:
 What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity.
 
 **Unspecified part**:
-A part dropped in custom drawing whose item or size was not chosen. The FW still prints, but the materials list shows it as unspecified.
+A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, but the materials list shows it as unspecified.
+
+**Part lists**:
+The sizes and codes staff pick from (wire rope sizes and constructions, chain sizes and grades, masterlink, hammerlock and shackle sizes). Anyone can add, rename or hide an entry; part types themselves are fixed.
+_Avoid_: catalogue (for these lists), stock list
 
 **Not-stock item**:
-An item the requestor typed in because it is not in the catalogue ("*Others"). Flagged on the materials list.
+An item the requestor typed in because it is not in the part lists ("*Others"). Flagged on the materials list.
 
 ## Relationships
 
-- An **FW** belongs to one **D/O No.** and one customer, and holds one or more **Slings**, each with its own quantity
+- An **FW** belongs to one **D/O No.** and one customer, and holds one to four **Slings** (one A4 page), each with its own quantity
 - A **Sling** has one or more **Legs**; every leg in a sling is wire rope or chain
 - A wire rope **Leg** has a top-end and a bottom-end **Termination**; a chain leg has a top fitting and a bottom fitting
 - **Cut length** = **Finished length** + an allowance for each **Termination**
