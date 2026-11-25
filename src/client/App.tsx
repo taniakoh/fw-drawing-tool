@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import { Button, SlingTag, ToggleChip } from "./ui/controls";
+import { PopoverButton, useConfirm } from "./ui/aria";
+import { UiKit } from "./ui/UiKit";
 import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -7,15 +10,19 @@ const fmtDate = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "")
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
+
 type View = { kind: "list" } | { kind: "new" } | { kind: "fw"; id: number };
 
 export function App() {
   const [view, setView] = useState<View>({ kind: "list" });
+  // Component catalogue for development: /?ui
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has("ui")) return <UiKit />;
   return (
     <div className="app">
       <header className="topbar no-print">
         <button className="brand" onClick={() => setView({ kind: "list" })}>
-          C&amp;C · Fabrication Worksheets
+          <span className="brand__mark" aria-hidden="true">C&amp;C</span>
+          <span className="brand__name">Fabrication Worksheets</span>
         </button>
         <span className="staging">Staging · made-up data</span>
       </header>
@@ -37,9 +44,9 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
   }, [q]);
   return (
     <main className="page">
-      <div className="row between">
+      <div className="row between list-head">
         <h1>Fabrication Worksheets</h1>
-        <button className="primary" onClick={onNew}>New FW</button>
+        <Button variant="primary" icon="plus" onClick={onNew}>New FW</Button>
       </div>
       <input className="search" placeholder="Search D/O No. or customer" value={q} onChange={(e) => setQ(e.target.value)} />
       {rows === null ? null : rows.length === 0 ? (
@@ -52,7 +59,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} onClick={() => onOpen(r.id)}>
-                <td><button className="link" onClick={() => onOpen(r.id)}>{r.doNo || "(no D/O No.)"}</button></td>
+                <td><Button variant="quiet" className="do-no" onClick={() => onOpen(r.id)}>{r.doNo || "(no D/O No.)"}</Button></td>
                 <td>{r.customer}</td>
                 <td>v{r.currentVersion}</td>
                 <td>{fmtStamp(r.updatedAt)}</td>
@@ -70,6 +77,7 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
   const [data, setData] = useState<FwData>(() => emptyFw(today()));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
 
   const load = useCallback((d: FwDetail) => {
     setFw(d);
@@ -84,8 +92,10 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
     setData((d) => ({ ...d, [k]: v }));
     setDirty(true);
   };
-  const setSling = (i: number, k: "description" | "quantity", v: string) =>
-    set("slings", data.slings.map((s, j) => (j === i ? { ...s, [k]: v } : s)));
+  const setSling = (i: number, k: "description" | "quantity", v: string) => {
+    setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? { ...s, [k]: v } : s)) }));
+    setDirty(true);
+  };
 
   const canSave = dirty && data.doNo.trim() !== "" && data.customer.trim() !== "";
   const run = async (fn: () => Promise<FwDetail>) => {
@@ -99,28 +109,49 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
     }
   };
   const save = () => run(() => (fw ? api.save(fw.id, data) : api.create(data)));
-  const revert = (v: number) => {
-    if (fw && confirm(`Revert to version ${v}? Your current version stays in the history.`)) void run(() => api.revert(fw.id, v));
+  const revert = async (v: number) => {
+    if (!fw) return;
+    const ok = await confirm({ title: `Revert to version ${v}?`, body: "This saves version " + v + " again as the newest version. Nothing is deleted: your current version stays in the history.", confirm: "Revert" });
+    if (ok) void run(() => api.revert(fw.id, v));
   };
 
   return (
     <main className="page editor">
-      <div className="row between no-print">
-        <button className="link" onClick={onBack}>← All FWs</button>
+      <div className="row between no-print editor-bar">
+        <div className="fw-head">
+          <Button variant="quiet" icon="back" className="back" onClick={onBack}>All FWs</Button>
+          <h1>{data.doNo ? <>D/O {data.doNo}</> : fw ? "No D/O No." : "New FW"}{data.customer && <span className="fw-head__cust">{data.customer}</span>}</h1>
+          {fw && <span className="fw-head__ver">FW-{fw.id} · version {fw.currentVersion}</span>}
+        </div>
         <div className="row">
           {dirty && <span className="muted">Unsaved changes</span>}
-          {fw && <button disabled={busy || dirty} onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</button>}
-          <button disabled={dirty || !fw} onClick={() => window.print()} title={dirty ? "Save before printing" : undefined}>Print</button>
-          <button className="primary" disabled={!canSave || busy} onClick={() => void save()}>
+          {fw && (
+            <PopoverButton label="History" icon="history" count={fw.versions.length} panelLabel="Version history">
+              <ol className="history-list">
+                {fw.versions.map((v) => (
+                  <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
+                    <div><strong>v{v.version}</strong> · {fmtStamp(v.savedAt)}</div>
+                    <div className="muted">{v.note}</div>
+                    {v.version !== fw.currentVersion && (
+                      <Button variant="quiet" disabled={busy} onClick={() => void revert(v.version)}>Revert to this</Button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </PopoverButton>
+          )}
+          {fw && <Button disabled={busy || dirty} onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</Button>}
+          <Button disabled={dirty || !fw} onClick={() => window.print()} title={dirty ? "Save before printing" : undefined}>Print</Button>
+          <Button variant="primary" disabled={!canSave || busy} onClick={() => void save()}>
             {fw ? "Save" : "Create FW"}
-          </button>
+          </Button>
         </div>
       </div>
 
       <div className="layout">
         <section className="sheet">
-          <h2 className="company">C &amp; C International Trading Pte Ltd</h2>
-          <div className="row between sheet-title">
+          <h2 className="company paper-only">C &amp; C International Trading Pte Ltd</h2>
+          <div className="row between sheet-title paper-only">
             <strong>Internal Fabrication Worksheet</strong>
             <strong>{fw ? `FW-${fw.id} · v${fw.currentVersion}` : "New FW"}</strong>
           </div>
@@ -137,10 +168,7 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
 
           <div className="ticks">
             {TEST_TICKS.map((t) => (
-              <label key={t.key}>
-                {t.label}
-                <input type="checkbox" checked={data.ticks[t.key]} onChange={(e) => set("ticks", { ...data.ticks, [t.key]: e.target.checked })} />
-              </label>
+              <ToggleChip key={t.key} label={t.label} checked={data.ticks[t.key]} onChange={(on) => set("ticks", { ...data.ticks, [t.key]: on })} />
             ))}
           </div>
 
@@ -148,50 +176,41 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
             <div className="drawing">
               {data.slings.map((s, i) => (
                 <div key={i} className="sling">
-                  <div className="placeholder">Drawing area: guided and freehand drawing come in the next build</div>
-                  <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
+                  <SlingTag label={`Sling ${String.fromCharCode(65 + i)}`} item={null} stamps={s.quantity.trim() ? [`Qty ${s.quantity}`] : []}>
+                  <div className="placeholder sling-placeholder">Drawing area: Guided and Custom drawing arrive with the build.</div>
+                  <label className="desc">
+                    <span className="desc__label no-print">Description <span className="muted">(prints on the FW)</span></span>
+                    <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
+                  </label>
                   <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
                   {data.slings.length > 1 && (
-                    <button className="link no-print" onClick={() => set("slings", data.slings.filter((_, j) => j !== i))}>Remove sling</button>
+                    <Button variant="quiet" className="no-print" onClick={() => set("slings", data.slings.filter((_, j) => j !== i))}>Remove sling</Button>
                   )}
+                  </SlingTag>
                 </div>
               ))}
-              <button className="link no-print" onClick={() => set("slings", [...data.slings, { description: "", quantity: "" }])}>+ Add sling</button>
+              {data.slings.length < 4
+                ? <Button variant="quiet" icon="plus" className="no-print add-sling" onClick={() => set("slings", [...data.slings, { description: "", quantity: "" }])}>Add sling</Button>
+                : <p className="muted no-print">An FW holds up to 4 slings. Start a second FW for more.</p>}
             </div>
-            <div className="qc"><strong>QC</strong><span>Item / Size</span><span>Quantity / Others</span></div>
+            <div className="qc paper-only"><strong>QC</strong><span>Item / Size</span><span>Quantity / Others</span></div>
           </div>
 
           <div className="grid footer">
             <Field label="Requestor"><input value={data.requestor} onChange={(e) => set("requestor", e.target.value)} /></Field>
-            <Field label="Approving Manager*"><span /></Field>
+            <Field label="Approving Manager*" className="paper-only"><span /></Field>
           </div>
-          <p className="note">*Must see Manager's signature before start work, 必须看到有经理的签名才可以始工.</p>
+          <p className="note paper-only">*Must see Manager's signature before start work, 必须看到有经理的签名才可以始工.</p>
         </section>
 
-        {fw && (
-          <aside className="history no-print">
-            <h3>Version history</h3>
-            <ol>
-              {fw.versions.map((v) => (
-                <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
-                  <div><strong>v{v.version}</strong> · {fmtStamp(v.savedAt)}</div>
-                  <div className="muted">{v.note}</div>
-                  {v.version !== fw.currentVersion && (
-                    <button className="link" disabled={busy} onClick={() => revert(v.version)}>Revert to this</button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </aside>
-        )}
       </div>
     </main>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <label className="field">
+    <label className={`field${className ? ` ${className}` : ""}`}>
       <span className="label">{label}:</span>
       <span className="value">{children}</span>
     </label>

@@ -1,0 +1,124 @@
+// The hard controls, built on React Aria Components for keyboard and screen-reader behaviour (ADR 0002).
+// Styling comes from ui.css; React Aria adds only behaviour and data-* state attributes.
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Button as AriaButton, ComboBox, Dialog, DialogTrigger, Heading, Input, Label, ListBox, ListBoxItem, Modal, ModalOverlay, Popover,
+} from "react-aria-components";
+import { Icon, type IconName } from "./Icon";
+
+/* ---------- Picker: type to filter; anything not listed becomes "not stock" ---------- */
+
+export type PickValue = { value: string; notStock: boolean };
+const CUSTOM = "__not-stock__";
+
+export function Picker({ label, options, value, onChange, placeholder, unit }: {
+  label: string;
+  options: string[];
+  value: PickValue | null;
+  onChange: (v: PickValue | null) => void;
+  placeholder?: string;
+  /** appended to a typed number in the "not stock" option, e.g. "mm" */
+  unit?: string;
+}) {
+  const [input, setInput] = useState(value?.value ?? "");
+  const typed = input.trim();
+  const exact = options.find((o) => o.toLowerCase() === typed.toLowerCase());
+  const items = useMemo(() => {
+    const shown = typed && !exact ? options.filter((o) => o.toLowerCase().includes(typed.toLowerCase())) : options;
+    const list = shown.map((o) => ({ id: o, name: o, custom: false }));
+    if (typed && !exact) {
+      const v = unit && /^\d+(\.\d+)?$/.test(typed) ? `${typed}${unit}` : typed;
+      list.push({ id: CUSTOM, name: v, custom: true });
+    }
+    return list;
+  }, [options, typed, exact, unit]);
+  const commit = (key: string | null) => {
+    if (key === null) return;
+    if (key === CUSTOM) {
+      const custom = items.find((i) => i.custom)!.name;
+      setInput(custom);
+      onChange({ value: custom, notStock: true });
+    } else {
+      setInput(key);
+      onChange({ value: key, notStock: false });
+    }
+  };
+  return (
+    <ComboBox
+      className="ui-picker"
+      items={items}
+      inputValue={input}
+      onInputChange={setInput}
+      selectedKey={value && !value.notStock ? value.value : value ? CUSTOM : null}
+      onSelectionChange={(k) => commit(k === null ? null : String(k))}
+      menuTrigger="focus"
+      allowsCustomValue
+      onBlur={() => { if (typed && typed !== value?.value) commit(exact ?? CUSTOM); if (!typed && value) onChange(null); }}
+    >
+      <Label className="ui-label">{label}</Label>
+      <div className="ui-picker__field">
+        <Input className="ui-input" placeholder={placeholder} />
+        <AriaButton className="ui-picker__open" aria-label={`Show ${label.toLowerCase()} list`}><Icon name="chevron" size={16} /></AriaButton>
+      </div>
+      {value?.notStock && <span className="ui-picker__flag">Not stock</span>}
+      <Popover className="ui-popover ui-picker__pop" offset={6}>
+        <ListBox className="ui-listbox">
+          {(item: { id: string; name: string; custom: boolean }) => (
+            <ListBoxItem id={item.id} textValue={item.name} className={`ui-option${item.custom ? " ui-option--custom" : ""}`}>
+              {item.custom ? <>Use “{item.name}” <span className="ui-option__flag">not stock</span></> : item.name}
+            </ListBoxItem>
+          )}
+        </ListBox>
+      </Popover>
+    </ComboBox>
+  );
+}
+
+/* ---------- Confirm dialog: replaces the browser's confirm() ---------- */
+
+type ConfirmOpts = { title: string; body?: ReactNode; confirm: string; cancel?: string; danger?: boolean };
+const ConfirmCtx = createContext<(o: ConfirmOpts) => Promise<boolean>>(async () => false);
+
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const [opts, setOpts] = useState<ConfirmOpts | null>(null);
+  const resolver = useRef<(ok: boolean) => void>(undefined);
+  const ask = useCallback((o: ConfirmOpts) => new Promise<boolean>((res) => { resolver.current = res; setOpts(o); }), []);
+  const close = (ok: boolean) => { resolver.current?.(ok); setOpts(null); };
+  return (
+    <ConfirmCtx.Provider value={ask}>
+      {children}
+      <ModalOverlay className="ui-overlay" isOpen={!!opts} onOpenChange={(open) => { if (!open) close(false); }} isDismissable>
+        <Modal className="ui-modal">
+          <Dialog className="ui-dialog" role="alertdialog">
+            {opts && <>
+              <Heading slot="title" className="ui-dialog__title">{opts.title}</Heading>
+              {opts.body && <div className="ui-dialog__body">{opts.body}</div>}
+              <div className="ui-dialog__actions">
+                <button type="button" className="ui-btn ui-btn--secondary" onClick={() => close(false)}>{opts.cancel ?? "Cancel"}</button>
+                <button type="button" className={`ui-btn ${opts.danger ? "ui-btn--danger-solid" : "ui-btn--primary"}`} onClick={() => close(true)} autoFocus>{opts.confirm}</button>
+              </div>
+            </>}
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
+    </ConfirmCtx.Provider>
+  );
+}
+
+/** `const ok = await confirm({ title, confirm })` */
+export const useConfirm = () => useContext(ConfirmCtx);
+
+/* ---------- Popover button: a button that opens a small panel (History) ---------- */
+
+export function PopoverButton({ label, icon, count, panelLabel, children }: { label: string; icon?: IconName; count?: number; panelLabel: string; children: ReactNode }) {
+  return (
+    <DialogTrigger>
+      <AriaButton className="ui-btn ui-btn--secondary">
+        {icon && <Icon name={icon} />}{label}{count !== undefined && <span className="ui-btn__count">({count})</span>}
+      </AriaButton>
+      <Popover className="ui-popover ui-popover--panel" placement="bottom end" offset={8}>
+        <Dialog className="ui-panel" aria-label={panelLabel}>{children}</Dialog>
+      </Popover>
+    </DialogTrigger>
+  );
+}
