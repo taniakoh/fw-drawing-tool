@@ -35,9 +35,9 @@ if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ci failed" }
 Pop-Location
 
 $Node = (Get-Command node).Source
-$Cloudflared = (Get-Command cloudflared -ErrorAction SilentlyContinue).Source
-if (-not $Cloudflared) { $Cloudflared = "C:\Program Files (x86)\cloudflared\cloudflared.exe" }
-if (-not (Test-Path $Cloudflared)) { throw "cloudflared not found. Install it: winget install --id Cloudflare.cloudflared -e" }
+$Cloudflared = Join-Path $Root "bin\cloudflared.exe"
+if (-not (Test-Path $Cloudflared)) { $Cloudflared = (Get-Command cloudflared -ErrorAction SilentlyContinue).Source }
+if (-not $Cloudflared) { throw "cloudflared not found. Put cloudflared-windows-amd64.exe at $Root\bin\cloudflared.exe (see README)" }
 
 # Wrapper scripts so each task sets its env and logs to a file.
 $AppCmd = Join-Path $Root "run-app.cmd"

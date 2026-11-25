@@ -19,7 +19,12 @@ npm run typecheck
 
 ## Staging
 
-Staging runs on the developer's Windows PC behind a Cloudflare quick tunnel (address changes on each restart). Needs `cloudflared` installed.
+Staging runs on the developer's Windows PC behind a Cloudflare quick tunnel (address changes on each restart). Needs `cloudflared`: either installed, or the portable exe (no admin) at `%LOCALAPPDATA%\fw-staging\bin\cloudflared.exe`:
+
+```
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\fw-staging\bin" | Out-Null
+Invoke-WebRequest https://github.com/cloudflare/cloudflared/releases/download/2026.10.7/cloudflared-windows-amd64.exe -OutFile "$env:LOCALAPPDATA\fw-staging\bin\cloudflared.exe"
+```
 
 ```
 powershell -ExecutionPolicy Bypass -File scripts\staging\deploy.ps1   # build, install, start, print address
