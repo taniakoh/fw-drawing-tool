@@ -19,6 +19,8 @@ describe("Guided drawing of a 1-leg wire sling", () => {
     render(<Harness />);
 
     await user.click(screen.getByRole("button", { name: /Guided/ }));
+    // nothing answered yet, so nothing stamped
+    expect(screen.queryByRole("list", { name: "Sling A so far" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "1 leg" }));
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
     await user.selectOptions(screen.getByLabelText("Size"), "20");

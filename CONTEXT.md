@@ -40,7 +40,7 @@ A sleeve pressed onto a wire rope eye to secure it. Implied by eye terminations 
 The strength class of a chain (e.g. G80, G100). Chosen with the chain size.
 
 **Termination**:
-What finishes one end of a wire rope leg: soft eye, thimble eye, solid thimble, closed or open spelter socket, fused and tapered (plain, with nut, with padeye, with loop), seizing or plain.
+What finishes one end of a wire rope leg: soft eye, thimble eye, solid thimble, closed or open spelter socket, fused and tapered (plain, with nut, with padeye, with loop), seizing, stopper or plain.
 Each leg has a **top end** and a **bottom end**.
 
 **Add-on**:

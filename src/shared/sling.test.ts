@@ -12,6 +12,12 @@ const singmar: Spec = {
 };
 
 describe("layout", () => {
+  it("draws Singmar as one free 4 m leg with thimble eyes at both ends", () => {
+    const g = layout(SAMPLE_SPECS.singmar);
+    expect(g.nodes).toEqual([]);
+    expect(g.legs.map((l) => [l.length, l.endA.term, l.endB.term])).toEqual([[4, "thimble-eye", "thimble-eye"]]);
+  });
+
   it("draws a 1-leg sling as one free leg carrying both ends and its length (SMS)", () => {
     const g = layout(SAMPLE_SPECS.sms);
     expect(g.nodes).toEqual([]);
@@ -32,7 +38,7 @@ describe("materials", () => {
     ]);
   });
 
-  it("adds nothing for a plain end (SMS, 1 length)", () => {
+  it("adds nothing for the plain end, one thimble and ferrule for the eye (SMS, 1 length)", () => {
     const sms: Spec = {
       ...singmar,
       rope: { material: "wire", size: 10, construction: "6x37 FC", finish: "galv", grade: "" },

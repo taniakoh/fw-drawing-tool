@@ -47,12 +47,17 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
   const drawing = sling.drawing ?? null;
   const spec = drawing?.spec;
 
-  const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) =>
-    onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layout(s), finished: drawing?.finished ?? false } });
+  const save = (s: Spec, finished: boolean, extra: Partial<SlingDraft> = {}) =>
+    onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layout(s), finished } });
+  const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) => save(s, drawing?.finished ?? false, extra);
   const next = () => setStep((i) => Math.min(i + 1, STEPS.length - 1));
-  const finish = () => spec && onChange({ ...sling, drawing: { source: "guided", spec, graph: layout(spec), finished: true } });
+  const finish = () => spec && save(spec, true);
 
-  const stamps = spec ? tagStamps(spec, sling.quantity) : sling.quantity.trim() ? [`Qty ${sling.quantity.trim()}`] : [];
+  // Stamp only what has been answered: size once past the Size step, legs once past Legs, lengths once past Length.
+  const answered = drawing?.finished ? STEPS.length : step;
+  const stamps = spec
+    ? tagStamps(spec, sling.quantity).filter((_, i) => (i === 0 ? answered > 2 : i === 1 ? answered > 0 : true))
+    : sling.quantity.trim() ? [`Qty ${sling.quantity.trim()}`] : [];
   const item = spec ? spec.rope.material : null;
 
   let body: React.ReactNode;
@@ -115,10 +120,10 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
               </div>
             </>)}
             {cur === "Ends" && (<>
-              <h3 className="guided__q">First end</h3>
-              <TermChoices label="First end" value={spec.top.term} onPick={(t) => setSpec({ ...spec, top: { ...spec.top, term: t } })} />
-              <h3 className="guided__q guided__q--second">Other end</h3>
-              <TermChoices label="Other end" value={spec.bottoms[0]!.term} onPick={(t) => setSpec({ ...spec, bottoms: [{ ...spec.bottoms[0]!, term: t }] })} />
+              <h3 className="guided__q">Top end</h3>
+              <TermChoices label="Top end" value={spec.top.term} onPick={(t) => setSpec({ ...spec, top: { ...spec.top, term: t } })} />
+              <h3 className="guided__q guided__q--second">Bottom end</h3>
+              <TermChoices label="Bottom end" value={spec.bottoms[0]!.term} onPick={(t) => setSpec({ ...spec, bottoms: [{ ...spec.bottoms[0]!, term: t }] })} />
             </>)}
             {cur === "Length" && (<>
               <h3 className="guided__q">Finished length</h3>
@@ -161,7 +166,6 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
   return (
     <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} actions={actions}>
       <div className="no-print">{body}</div>
-      {drawing?.finished && spec && <div className="print-drawing"><SlingSvg graph={drawing.graph} /></div>}
       {children}
     </SlingTag>
   );

@@ -9,20 +9,14 @@
 .pd-svg .pd-len { font-weight: 600; font-size: 16px; }
 .pd-svg .pd-label--quiet { font-size: 12.5px; opacity: 0.8; }
 .pd-svg .pd-hit { stroke: transparent; fill: transparent; }
-.print-drawing { display: none; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-@media print {
-  .print-drawing { display: block; color: #000; max-height: 70mm; }
-  .print-drawing .pd-svg { max-height: 70mm; }
-}
 
 @media screen {
   .ui-tag__body { container-type: inline-size; }
   /* Guided asks the quantity itself; the description and quantity fields wait until the drawing is done */
   .ui-tag:has(.guided) .desc, .ui-tag:has(.guided) .qty, .ui-tag:has(.sling-done) .qty { display: none; }
   .pd-svg { color: var(--cc-blue); }
-  .pd-svg .pd-len { fill: var(--cc-ink); paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+  .pd-svg .pd-len { fill: var(--cc-ink); paint-order: stroke; stroke: var(--cc-card); stroke-width: 5px; stroke-linejoin: round; }
   .pd-svg .pd-label--quiet { fill: var(--cc-ink-2); opacity: 1; }
   .sling-glyph, .sling-icon { color: var(--cc-blue); }
   .sling-icon { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
@@ -56,11 +50,9 @@
   .materials__note { font-size: 13px; }
 }
 
+@media screen {
 @container (max-width: 760px) {
   .guided, .sling-done, .sling-start__options { grid-template-columns: minmax(0, 1fr); }
   .guided__preview, .sling-done__drawing { position: static; }
 }
-@media screen and (max-width: 860px) {
-  .guided, .sling-done, .sling-start__options { grid-template-columns: minmax(0, 1fr); }
-  .guided__preview, .sling-done__drawing { position: static; }
 }
