@@ -2,12 +2,12 @@
 import { useState } from "react";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  CHAIN_BOTTOMS, CHAIN_TOPS, description, FITTING_LABEL, layout, materials, NODE_LABEL, newSpec, qtyText, START_LISTS, TERM_LABEL, tagStamps,
+  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, FITTING_LABEL, layout, materials, NODE_LABEL, newSpec, qtyText, START_LISTS, TERM_LABEL, tagStamps,
   WIRE_ADDONS, WIRE_TERMS, withLegs, withMaterial, withRopeSize,
-  type End, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
+  type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
 import { useConfirm } from "../ui/aria";
-import { Button, ChoiceCard, SlingTag, StepRail } from "../ui/controls";
+import { Button, ChoiceCard, Note, SlingTag, StepRail } from "../ui/controls";
 import { FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./SlingSvg";
 import "./sling.css";
 
@@ -93,6 +93,33 @@ function SameOrPerLeg({ perLeg, onChange, same = "Same for every leg", per = "Di
   );
 }
 
+/** Which Guided question a rule note sits beside. */
+function stepOf(a: Advice, chain: boolean): StepId {
+  switch (a.about) {
+    case "head": case "top": return "top";
+    case "bottom": return chain ? "ends" : "addons";
+    case "terminations": return "ends";
+    case "length": return "length";
+    case "quantity": return "qty";
+  }
+}
+
+/** Rule notes with their one-click fixes. Screen only: they never print and never block saving or printing. */
+function RuleNotes({ notes, onFix, label }: { notes: Advice[]; onFix: (fix: Fix) => void; label?: string }) {
+  if (!notes.length) return null;
+  return (
+    <section className="rule-notes no-print" aria-label={label}>
+      {label && <h4 className="materials__title">{label}</h4>}
+      {notes.map((n, i) => (
+        <Note key={`${i}:${n.text}`} level={n.level}>
+          {n.text}
+          {n.fix && <div className="rule-notes__fix"><Button onClick={() => onFix(n.fix!)}>{n.fix.label}</Button></div>}
+        </Note>
+      ))}
+    </section>
+  );
+}
+
 export function MaterialsList({ graph, quantity }: { graph: Graph; quantity: string }) {
   const lines = materials(graph, quantity);
   return (
@@ -133,6 +160,18 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
     setStepId(next[Math.min(next.indexOf(steps[step]!) + 1, next.length - 1)]!);
   };
   const answerAndAdvance = (s: Spec, extra: Partial<SlingDraft> = {}) => { setSpec(s, extra); advance(s); };
+  const notes = drawing ? advice(drawing.graph, sling.quantity) : [];
+  /** Apply a note's Fix. A description still as Guided wrote it is rewritten to match. */
+  const applyFix = (fix: Fix) => {
+    if (!drawing) return;
+    if (drawing.source === "custom" || !spec) {
+      onChange({ ...sling, drawing: { ...drawing, graph: fixGraph(drawing.graph, fix) } });
+      return;
+    }
+    const fixed = fixSpec(spec, fix);
+    const autoText = drawing.finished && sling.description === description(spec);
+    setSpec(fixed, autoText ? { description: description(fixed) } : {});
+  };
   const finish = () => spec && save(spec, true, { description: description(spec) });
   const changeAnswers = async () => {
     if (!spec) return;
@@ -314,6 +353,7 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
                 </select>
               </label>
             </>)}
+            <RuleNotes notes={notes.filter((n) => stepOf(n, chain) === cur)} onFix={applyFix} />
           </div>
           <div className="guided__nav">
             <Button size="big" onClick={() => setStepId(steps[Math.max(0, step - 1)]!)} disabled={step === 0}>Back</Button>
@@ -331,6 +371,7 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
         <div className="sling-done__drawing"><SlingSvg graph={drawing.graph} /></div>
         <div className="sling-done__side">
           <MaterialsList graph={drawing.graph} quantity={sling.quantity} />
+          <RuleNotes label="Notes" notes={notes} onFix={applyFix} />
           {spec && <div className="row"><Button onClick={() => void changeAnswers()}>Change answers</Button></div>}
         </div>
       </div>

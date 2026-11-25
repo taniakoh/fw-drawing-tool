@@ -66,3 +66,9 @@
   .guided__preview, .sling-done__drawing { position: static; }
 }
 }
+
+@media screen {
+  .rule-notes { display: grid; gap: 8px; margin-top: 16px; }
+  .rule-notes .materials__title { margin-bottom: 0; }
+  .rule-notes__fix { margin-top: 6px; }
+}

@@ -176,3 +176,36 @@ describe("Change answers", () => {
     expect(screen.getByRole("heading", { name: "How many legs?" })).toBeTruthy();
   });
 });
+
+describe("Rule notes", () => {
+  it("shows notes beside the Top question, and the hammerlock Suggestion's Fix adds it", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Guided/ }));
+    await user.click(screen.getByRole("button", { name: "4 legs" }));
+    await user.click(screen.getByRole("button", { name: /Chain/ }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByText("The masterlink assembly has no size.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Nothing" }));
+    expect(screen.getByText("Join the chain to the masterlink assembly with a 16mm hammerlock.")).toBeTruthy();
+    // notes about other questions wait for those questions
+    expect(screen.queryByText("Enter the quantity.")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add 16mm hammerlock" }));
+    expect(screen.queryByText(/Join the chain/)).toBeNull();
+    expect(screen.getByRole("button", { name: /Hammerlock/ }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("lists notes under the materials of a finished sling, on screen only, and a Fix corrects the size", async () => {
+    const user = userEvent.setup();
+    const s = { ...SAMPLE_SPECS.altechB, bottoms: SAMPLE_SPECS.altechB.bottoms.map((b, i) => (i === 2 ? { ...b, fittingSize: "13" } : b)) };
+    render(<Harness start={{ description: "", quantity: "1 set", drawing: { source: "guided", spec: s, graph: layout(s), finished: true } }} />);
+
+    const notes = screen.getByRole("region", { name: "Notes" });
+    expect(notes.closest(".no-print")).not.toBeNull();
+    expect(within(notes).getByText("Leg 3: the clevis hook is 13mm but the chain is 16mm.")).toBeTruthy();
+    await user.click(within(notes).getByRole("button", { name: "Make it 16mm" }));
+    expect(screen.queryByText(/13mm/)).toBeNull();
+    expect(materialRows()).toContain("Clevis hook 16mm Bk2");
+  });
+});

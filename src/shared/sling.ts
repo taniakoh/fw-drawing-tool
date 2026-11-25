@@ -58,6 +58,8 @@ export const CHAIN_TOPS: FittingKind[] = ["hammerlock", "link", "none"];
 export const WIRE_TERMS: TermKind[] = ["thimble-eye", "soft-eye", "solid-thimble", "closed-socket", "open-socket", "fused-tapered", "seizing", "plain", "stopper"];
 /** Every eye takes one ferrule, drawn or not. */
 const EYES: TermKind[] = ["thimble-eye", "soft-eye", "solid-thimble"];
+/** How many ferrules one leg takes: one per eye on a wire rope leg (as materials() lists them). */
+const ferrulesOn = (l: Leg) => (l.rope.material === "wire" ? [l.endA, l.endB].filter((e) => EYES.includes(e.term)).length : 0);
 
 /** Where a leg hangs from a node: an assembly splits its legs between its two intermediate links. */
 export function attachPoint(node: GNode, slot: number, legCount: number) {
@@ -138,12 +140,116 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
       else if (e.term === "solid-thimble") add(`Solid thimble for ${d}mm rope`);
       else if (e.term === "closed-socket" || e.term === "open-socket") add(`${TERM_LABEL[e.term]} for ${d}mm rope`);
       else if (e.term === "stopper") add(`Stopper ${d}mm`);
-      if (EYES.includes(e.term)) add(`Ferrule ${d}mm aluminium`);
+      if (l.rope.material === "wire" && EYES.includes(e.term)) add(`Ferrule ${d}mm aluminium`);
       if (e.fitting !== "none") add(listItem(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode));
     }
   }
   for (const [k, c] of count) lines.push({ item: k, qty: String(c * qty) });
   return lines;
+}
+
+/** A one-click change to the ends of some legs: which end ("a" top, "b" bottom) and what to set on it. */
+export type Fix = { label: string; legs: string[]; which: "a" | "b"; set: Partial<End> };
+/**
+ * A rule note: Check (warn), Suggestion or Note (info). Notes never block saving or printing, and never print.
+ * `about` says which part of the sling it concerns, so the screen can show it beside that Guided question.
+ */
+export type Advice = {
+  level: "warn" | "suggest" | "info";
+  text: string;
+  about: "head" | "top" | "bottom" | "length" | "quantity" | "terminations";
+  fix?: Fix;
+};
+
+/** "Leg 3", "Legs 1-4", "Legs 1, 3 and 4"; null on a 1-leg sling, where there is only "the leg". */
+function whichLegs(idx: number[], total: number): string | null {
+  if (total === 1) return null;
+  if (idx.length === 1) return `Leg ${idx[0]! + 1}`;
+  const run = idx.every((v, k) => k === 0 || v === idx[k - 1]! + 1);
+  const n = idx.map((i) => i + 1);
+  return `Legs ${run ? `${n[0]}-${n[n.length - 1]}` : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`}`;
+}
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const forLegs = (who: string | null, t: string) => (who ? `${who}: ${t}` : capital(t));
+
+/** The rule notes for one sling, from its drawing and quantity. Legs that share a problem share one note. */
+export function advice(g: Graph, qtyText: string): Advice[] {
+  const warn: Advice[] = [], suggest: Advice[] = [], info: Advice[] = [];
+  const total = g.legs.length;
+  // Leg indexes grouped by problem, in the order the problems are first found.
+  type Make = (who: string | null, legIds: string[]) => Advice;
+  const groups = new Map<string, { idx: number[]; make: Make }>();
+  const onLeg = (key: string, i: number, make: Make) => {
+    const grp = groups.get(key) ?? { idx: [], make };
+    grp.idx.push(i);
+    groups.set(key, grp);
+  };
+
+  for (const n of g.nodes) {
+    if (!n.size.trim()) warn.push({ level: "warn", about: "head", text: `The ${NODE_LABEL[n.kind].toLowerCase()} has no size.` });
+  }
+  for (const which of ["a", "b"] as const) {
+    g.legs.forEach((l, i) => {
+      const e = which === "a" ? l.endA : l.endB;
+      if (e.fitting === "none") return;
+      const part = FITTING_LABEL[e.fitting].toLowerCase();
+      const where = which === "a" ? "top" : "bottom";
+      const size = e.fittingSize.trim();
+      const d = l.rope.size;
+      if (!size) {
+        onLeg(`nosize:${which}:${e.fitting}`, i, (who) => ({ level: "warn", about: where, text: forLegs(who, `the ${part} has no size.`) }));
+      } else if (l.rope.material === "chain" && e.fitting !== "shackle" && /^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
+        // Shackles are rated in tonnes, so only chain fittings sized in mm are compared with the chain.
+        onLeg(`size:${which}:${e.fitting}:${size}:${d}`, i, (who, legIds) => ({
+          level: "warn", about: where, text: forLegs(who, `the ${part} is ${sized(size)} but the chain is ${d}mm.`),
+          fix: { label: `Make it ${d}mm`, legs: legIds, which, set: { fittingSize: String(d) } },
+        }));
+      }
+    });
+  }
+  g.legs.forEach((l, i) => {
+    if (!l.length) onLeg("nolength", i, (who) => ({
+      level: "warn", about: "length", text: who ? `${who} ${who.startsWith("Legs") ? "have" : "has"} no length.` : "The leg has no length.",
+    }));
+  });
+  g.legs.forEach((l, i) => {
+    const a = l.a;
+    if (l.rope.material !== "chain" || !("node" in a) || l.endA.fitting !== "none") return;
+    const node = g.nodes.find((n) => n.id === a.node);
+    const d = l.rope.size;
+    onLeg(`join:${a.node}:${d}`, i, (_who, legIds) => ({
+      level: "suggest", about: "top",
+      text: `Join the chain to the ${NODE_LABEL[node?.kind ?? "masterlink"].toLowerCase()} with a ${d}mm hammerlock.`,
+      fix: { label: `Add ${d}mm hammerlock`, legs: legIds, which: "a", set: { fitting: "hammerlock", fittingSize: String(d) } },
+    }));
+  });
+  for (const grp of groups.values()) {
+    const a = grp.make(whichLegs(grp.idx, total), grp.idx.map((i) => g.legs[i]!.id));
+    (a.level === "warn" ? warn : suggest).push(a);
+  }
+  if (!qtyText.trim()) warn.push({ level: "warn", about: "quantity", text: "Enter the quantity." });
+
+  const qty = Math.max(1, parseInt(qtyText, 10) || 1);
+  const eyes = qty * g.legs.reduce((c, l) => c + ferrulesOn(l), 0);
+  if (eyes) info.push({ level: "info", about: "terminations", text: `${eyes} ferrule${eyes > 1 ? "s" : ""} added for the eyes (not drawn).` });
+  return [...warn, ...suggest, ...info];
+}
+
+const withFix = (e: End, fix: Fix): End => ({ ...e, ...fix.set });
+
+/** Apply a note's Fix to a drawing. */
+export function fixGraph(g: Graph, fix: Fix): Graph {
+  return {
+    ...g,
+    legs: g.legs.map((l) => (!fix.legs.includes(l.id) ? l : fix.which === "a" ? { ...l, endA: withFix(l.endA, fix) } : { ...l, endB: withFix(l.endB, fix) })),
+  };
+}
+
+/** Apply a note's Fix to Guided answers. Legs laid out from a spec are "l1", "l2"…; the top end is shared by every leg. */
+export function fixSpec(s: Spec, fix: Fix): Spec {
+  if (fix.which === "a") return { ...s, top: withFix(s.top, fix) };
+  const idx = new Set(fix.legs.map((id) => Number(id.slice(1)) - 1));
+  return { ...s, bottoms: s.bottoms.map((b, i) => (idx.has(i) ? withFix(b, fix) : b)) };
 }
 
 /**
