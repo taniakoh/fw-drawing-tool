@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { MaterialsPanel, RopeFields, SampleLoader } from "./common";
 import { FreehandEditor } from "./Freehand";
-import { FITTING_LABEL, MASTERLINK_SIZES, suggestedHead, TERM_LABEL, withLegs, WIRE_TERMS, type End, type FittingKind, type TermKind } from "./model";
+import { FITTING_LABEL, MASTERLINK_SIZES, TERM_LABEL, withLegs, WIRE_TERMS, type End, type FittingKind, type TermKind } from "./model";
 import { SlingSvg, type Target } from "./SlingSvg";
 import type { VariantProps } from "./types";
+import { qtyText } from "./model";
 import { FITTINGS } from "./common";
 
 export function VariantB({ state, setSpec, setGraph, qty, onQty }: VariantProps) {
@@ -15,7 +16,6 @@ export function VariantB({ state, setSpec, setGraph, qty, onQty }: VariantProps)
   const chain = spec.rope.material === "chain";
   const setBottom = (i: number, f: (e: End) => End) => setSpec({ ...spec, bottoms: spec.bottoms.map((b, j) => (j === i ? f(b) : b)) });
   const allBottoms = (f: (e: End) => End) => setSpec({ ...spec, bottoms: spec.bottoms.map(f) });
-  const hint = suggestedHead(spec);
 
   if (free) {
     return (
@@ -39,7 +39,7 @@ export function VariantB({ state, setSpec, setGraph, qty, onQty }: VariantProps)
               <button key={n} type="button" aria-pressed={spec.legs === n} className={spec.legs === n ? "is-on" : ""} onClick={() => setSpec(withLegs(spec, n))}>{n} leg{n > 1 ? "s" : ""}</button>
             ))}
           </div>
-          <SampleLoader onLoad={(s) => { setSpec(s); onQty(`${s.qty} ${s.unit}`); }} />
+          <SampleLoader onLoad={(s) => { setSpec(s); onQty(qtyText(s)); }} />
         </div>
 
         <RopeFields rope={spec.rope} onChange={(r) => setSpec({
@@ -58,7 +58,7 @@ export function VariantB({ state, setSpec, setGraph, qty, onQty }: VariantProps)
                 </select>
               </label>
               <label>Size
-                <input list="pd-ml-b" value={spec.headSize} placeholder={hint} onChange={(e) => setSpec({ ...spec, headSize: e.target.value })} />
+                <input list="pd-ml-b" value={spec.headSize} placeholder="e.g. 25B7" onChange={(e) => setSpec({ ...spec, headSize: e.target.value })} />
                 <datalist id="pd-ml-b">{MASTERLINK_SIZES.map((s) => <option key={s} value={s} />)}</datalist>
               </label>
               <label>Type code<input value={spec.headCode} onChange={(e) => setSpec({ ...spec, headCode: e.target.value })} /></label>
@@ -76,11 +76,6 @@ export function VariantB({ state, setSpec, setGraph, qty, onQty }: VariantProps)
                 </label>
               )}
             </div>
-            {hint && spec.head !== "none" && spec.headSize !== hint && (
-              <p className="pd-suggest">Suggested {hint} (placeholder table). <button type="button" className="link" onClick={() => setSpec({ ...spec, headSize: hint })}>Use it</button>
-                {spec.legs > 2 && spec.head === "masterlink" && <> · 3 or 4 legs usually take an assembly. <button type="button" className="link" onClick={() => setSpec({ ...spec, head: "assembly" })}>Switch</button></>}
-              </p>
-            )}
           </fieldset>
         )}
 
@@ -132,7 +127,7 @@ export function VariantB({ state, setSpec, setGraph, qty, onQty }: VariantProps)
         </fieldset>
 
         <div className="pd-row">
-          <label className="pd-inline">Quantity <input type="number" min={1} className="pd-narrow" value={parseInt(qty, 10) || ""} onChange={(e) => onQty(`${e.target.value} ${spec.unit}`)} /> {spec.unit}</label>
+          <label className="pd-inline">Quantity <input type="number" min={1} className="pd-narrow" value={parseInt(qty, 10) || ""} onChange={(e) => onQty(qtyText({ qty: e.target.value, unit: spec.unit }))} /> {spec.unit}</label>
           <span className="pd-grow" />
           <button type="button" className="link" onClick={() => setFree(true)}>Draw it freehand instead</button>
         </div>

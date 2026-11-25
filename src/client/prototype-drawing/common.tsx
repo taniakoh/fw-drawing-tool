@@ -24,7 +24,15 @@ export function MaterialsPanel({ graph, qty, unit }: { graph: Graph; qty: string
       )}
       {advice.length > 0 && (
         <ul className="pd-advice">
-          {advice.map((a, i) => <li key={i} className={`pd-advice__${a.level}`}><span className="pd-advice__tag">{a.level === "warn" ? "Check" : a.level === "suggest" ? "Suggestion" : "Note"}</span>{a.text}</li>)}
+          {advice.map((a, i) => (
+            <li key={i} className={`pd-advice__${a.level}`}>
+              <svg viewBox="0 0 20 20" className="pd-advice__icon" aria-hidden="true">
+                {a.level === "warn" ? <><path d="M10 2.5 L18.5 17 H1.5 Z" /><path d="M10 8v4M10 14.5v.5" /></> : a.level === "suggest" ? <><circle cx="10" cy="10" r="8" /><path d="M10 9v5M10 6v.5" /></> : <><circle cx="10" cy="10" r="8" /><path d="M10 9v5M10 6v.5" /></>}
+              </svg>
+              <span className="pd-advice__tag">{a.level === "warn" ? "Check" : a.level === "suggest" ? "Suggestion" : "Note"}</span>
+              <span>{a.text}</span>
+            </li>
+          ))}
         </ul>
       )}
     </section>

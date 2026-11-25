@@ -23,6 +23,7 @@
   "homepage": "https://github.com/taniakoh/fw-drawing-tool#readme",
   "private": "true",
   "dependencies": {
+    "@fontsource/poppins": "^5.3.0",
     "@hono/node-server": "^2.1.11",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",

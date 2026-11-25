@@ -3,11 +3,12 @@ import { useState } from "react";
 import { EndFields, MaterialsPanel, RopeFields, SampleLoader } from "./common";
 import { FreehandEditor } from "./Freehand";
 import {
-  end, FITTING_LABEL, suggestedHead, TERM_LABEL, withLegs, WIRE_TERMS,
+  end, FITTING_LABEL, TERM_LABEL, withLegs, WIRE_TERMS,
   type End, type FittingKind, type Spec, type TermKind,
 } from "./model";
 import { FittingGlyph, NodeGlyph, SlingSvg, TermGlyph } from "./SlingSvg";
 import type { VariantProps } from "./types";
+import { qtyText } from "./model";
 
 type StepId = "legs" | "item" | "size" | "top" | "ends" | "addons" | "length" | "qty";
 
@@ -50,15 +51,17 @@ export function VariantA({ state, setSpec, setGraph, qty, onQty }: VariantProps)
         <h3 className="pd-start__q">How do you want to draw this sling?</h3>
         <div className="pd-start__options">
           <button type="button" className="pd-bigchoice" onClick={() => { setMode("guided"); setStep(0); set(spec); }}>
-            <strong>Answer a few questions</strong>
-            <span className="muted">Legs, rope or chain, ends, length. The drawing builds itself. Best for 1 to 4 leg slings.</span>
+            <svg viewBox="0 0 48 48" className="pd-bigchoice__icon" aria-hidden="true"><circle cx="12" cy="12" r="5" /><path d="M21 12h18M12 24h0" /><circle cx="12" cy="36" r="5" /><path d="M21 36h18M21 24h18" /><circle cx="12" cy="24" r="5" /></svg>
+            <strong>Guided</strong>
+            <span>Answer a few questions and the drawing builds itself. For 1 to 4 leg slings.</span>
           </button>
           <button type="button" className="pd-bigchoice" onClick={() => { setGraph({ nodes: [], legs: [] }); setMode("freehand"); }}>
-            <strong>Draw it freehand</strong>
-            <span className="muted">Drag parts onto a blank drawing. For unusual shapes.</span>
+            <svg viewBox="0 0 48 48" className="pd-bigchoice__icon" aria-hidden="true"><ellipse cx="24" cy="11" rx="6" ry="8" /><path d="M24 19 L12 40 M24 19 L36 40" /><path d="M8 40h8M32 40h8" /></svg>
+            <strong>Custom</strong>
+            <span>Drag parts onto a blank drawing. For shapes the questions don't cover.</span>
           </button>
         </div>
-        <SampleLoader onLoad={(s) => { set(s); setSameBottom(s.bottoms.every((b) => JSON.stringify(b) === JSON.stringify(s.bottoms[0]))); setSameLen(new Set(s.lengths).size === 1); onQty(s.qty + " " + s.unit); setMode("done"); }} />
+        <SampleLoader onLoad={(s) => { set(s); setSameBottom(s.bottoms.every((b) => JSON.stringify(b) === JSON.stringify(s.bottoms[0]))); setSameLen(new Set(s.lengths).size === 1); onQty(qtyText(s)); setMode("done"); }} />
       </div>
     );
   }
@@ -68,7 +71,7 @@ export function VariantA({ state, setSpec, setGraph, qty, onQty }: VariantProps)
       <div className="pd-stack">
         <FreehandEditor graph={graph} setGraph={setGraph} />
         <div className="pd-row">
-          <button type="button" className="link" onClick={() => setMode("choose")}>← Start again</button>
+          <button type="button" className="link" onClick={() => setMode("choose")}><svg className="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 L7 10 L12.5 15.5" /></svg>Start again</button>
         </div>
         <MaterialsPanel graph={graph} qty={qty} />
       </div>
@@ -83,24 +86,26 @@ export function VariantA({ state, setSpec, setGraph, qty, onQty }: VariantProps)
           <MaterialsPanel graph={graph} qty={qty} />
           <div className="pd-row">
             <button type="button" onClick={() => { setMode("guided"); setStep(0); }}>Change answers</button>
-            <button type="button" onClick={() => setMode("freehand")}>Edit freely</button>
+            <button type="button" onClick={() => setMode("freehand")}>Edit in Custom</button>
           </div>
-          <p className="muted pd-small">Edit freely keeps this drawing and lets you move parts, add legs or change one end. Changing answers afterwards redraws it.</p>
+          <p className="muted pd-small">Edit in Custom keeps this drawing so you can move parts, add legs or change one end. Changing answers afterwards redraws it.</p>
         </div>
       </div>
     );
   }
 
   const next = () => (step >= steps.length - 1 ? setMode("done") : setStep(step + 1));
-  const sizeHint = suggestedHead(spec);
 
   return (
     <div className="pd-wizard">
       <div className="pd-wizard__main">
         <ol className="pd-steps" aria-label="Steps">
           {steps.map((s, i) => (
-            <li key={s} className={i === step ? "is-cur" : i < step ? "is-done" : ""}>
-              <button type="button" className="link" disabled={i > step} onClick={() => setStep(i)}>{STEP_NAME[s]}</button>
+            <li key={s} className={i === step ? "is-cur" : i < step ? "is-done" : ""} aria-current={i === step ? "step" : undefined}>
+              <button type="button" disabled={i > step} onClick={() => setStep(i)} title={STEP_NAME[s]} aria-label={`Step ${i + 1}: ${STEP_NAME[s]}`}>
+                <span className="pd-steps__n" aria-hidden="true">{i < step ? <svg viewBox="0 0 16 16"><path d="M3.5 8.5 L6.5 11.5 L12.5 4.5" /></svg> : i + 1}</span>
+                <span className="pd-steps__name">{STEP_NAME[s]}</span>
+              </button>
             </li>
           ))}
         </ol>
@@ -111,7 +116,7 @@ export function VariantA({ state, setSpec, setGraph, qty, onQty }: VariantProps)
               <h3>How many legs?</h3>
               <div className="pd-choices">
                 {[1, 2, 3, 4].map((n) => <Choice key={n} on={spec.legs === n} onClick={() => { set(withLegs(spec, n)); setStep(1); }}>{n} {n === 1 ? "leg" : "legs"}</Choice>)}
-                <Choice on={false} onClick={() => { setGraph({ nodes: [], legs: [] }); setMode("freehand"); }}>Other shape (freehand)</Choice>
+                <Choice on={false} onClick={() => { setGraph({ nodes: [], legs: [] }); setMode("freehand"); }}>Other shape (Custom)</Choice>
               </div>
             </>
           )}
@@ -147,12 +152,9 @@ export function VariantA({ state, setSpec, setGraph, qty, onQty }: VariantProps)
                 ))}
               </div>
               <div className="pd-fields">
-                <label>Size<input value={spec.headSize} onChange={(e) => set({ ...spec, headSize: e.target.value })} placeholder={sizeHint} /></label>
+                <label>Size<input value={spec.headSize} onChange={(e) => set({ ...spec, headSize: e.target.value })} placeholder="e.g. 25B7" /></label>
                 <label>Type code<input value={spec.headCode} onChange={(e) => set({ ...spec, headCode: e.target.value })} placeholder="e.g. Gunnebo" /></label>
               </div>
-              {sizeHint && spec.headSize !== sizeHint && (
-                <p className="pd-suggest">Suggested: <strong>{sizeHint}</strong> for {spec.legs} legs of {spec.rope.size}mm {chain ? "chain" : "rope"} (placeholder table until C&amp;C's is in). <button type="button" className="link" onClick={() => set({ ...spec, headSize: sizeHint })}>Use it</button></p>
-              )}
               {chain && (
                 <>
                   <h4 className="pd-subq">Joined to the chain with</h4>
@@ -261,7 +263,7 @@ export function VariantA({ state, setSpec, setGraph, qty, onQty }: VariantProps)
           {cur === "qty" && (
             <>
               <h3>How many?</h3>
-              <label className="pd-big-input"><input type="number" min={1} value={parseInt(qty, 10) || ""} autoFocus onChange={(e) => onQty(`${e.target.value} ${spec.unit}`)} /> {spec.unit}</label>
+              <label className="pd-big-input"><input type="number" min={1} value={parseInt(qty, 10) || ""} autoFocus onChange={(e) => onQty(qtyText({ qty: e.target.value, unit: spec.unit }))} /> {spec.unit}</label>
             </>
           )}
         </div>

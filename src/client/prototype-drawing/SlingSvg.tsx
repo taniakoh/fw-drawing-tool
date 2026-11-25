@@ -128,7 +128,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
   const isSel = (t: Target) => !!selected && selected.type === t.type && selected.id === t.id && (t.type !== "end" || (selected.type === "end" && selected.which === t.which));
   const legLabelSeen = new Set<string>();
   return (
-    <svg ref={svgRef} className="pd-svg" viewBox={`0 0 600 ${height}`} role="img" aria-label="Sling drawing" {...svgProps}>
+    <svg ref={svgRef} className="pd-svg" viewBox={`0 0 600 ${height + 30}`} role="img" aria-label="Sling drawing" {...svgProps}>
       {graph.nodes.length === 0 && graph.legs.length === 0 && empty}
       {graph.nodes.map((n) => (
         <g key={n.id} transform={`translate(${n.x} ${n.y})`} className={`pd-part${isSel({ type: "node", id: n.id }) ? " is-sel" : ""}`}
@@ -148,7 +148,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
           })()}
         </g>
       ))}
-      {graph.legs.map((l) => {
+      {graph.legs.map((l, li) => {
         const { A, B, ux, uy, bodyA, bodyB } = legGeometry(graph, l);
         const deg = (Math.atan2(uy, ux) * 180) / Math.PI;
         const fromNode = "node" in l.a;
@@ -179,7 +179,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
             })}
             <text x={mid.x + nx * 18 * side} y={mid.y + ny * 18 * side + 5} textAnchor="middle" className="pd-len">{l.length ? `${l.length} m` : "? m"}</text>
             {showRope && <text x={mid.x - nx * 18 * side} y={mid.y - ny * 18 * side + 5} textAnchor="middle" className="pd-label pd-label--quiet">{rt}</text>}
-            {labB && <EndText x={B.x + ux * 10} y={B.y + uy * 10 + (Math.abs(uy) > 0.5 ? 14 : 4)} anchor={Math.abs(uy) > 0.5 ? "middle" : "start"} text={labB} />}
+            {labB && <EndText x={B.x + ux * 10} y={B.y + uy * 10 + (Math.abs(uy) > 0.5 ? 14 + (graph.legs.length > 2 && li % 2 ? 30 : 0) : 4)} anchor={Math.abs(uy) > 0.5 ? "middle" : "start"} text={labB} />}
             {labA && !fromNode && <EndText x={A.x - ux * 10} y={A.y - uy * 10 + 4} anchor="end" text={labA} />}
           </g>
         );

@@ -3,6 +3,7 @@ import { MaterialsPanel, SampleLoader } from "./common";
 import { FreehandEditor } from "./Freehand";
 import { blankSpec, end, withLegs } from "./model";
 import type { VariantProps } from "./types";
+import { qtyText } from "./model";
 
 export function VariantC({ state, setSpec, setGraph, qty, onQty }: VariantProps) {
   const start = (n: number, chain: boolean) => {
@@ -22,7 +23,7 @@ export function VariantC({ state, setSpec, setGraph, qty, onQty }: VariantProps)
       {[2, 4].map((n) => <button key={`c${n}`} type="button" onClick={() => start(n, true)}>{n}-leg chain</button>)}
       <button type="button" className="link" onClick={() => setGraph({ nodes: [], legs: [] })}>Clear</button>
       <span className="pd-grow" />
-      <SampleLoader onLoad={(s) => { setSpec(s); onQty(`${s.qty} ${s.unit}`); }} />
+      <SampleLoader onLoad={(s) => { setSpec(s); onQty(qtyText(s)); }} />
     </div>
   );
   return (

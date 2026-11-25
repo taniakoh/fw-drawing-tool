@@ -1,0 +1,298 @@
+---
+name: FW drawing tool
+description: C&C Fabrication Worksheets on screen, where every sling is a stamped ID tag that fills in as you answer.
+colors:
+  cc-blue: "#003da5"
+  cc-blue-deep: "#002a73"
+  cc-sky: "#49b6f1"
+  cc-pale: "#eaf5ff"
+  focus-halo: "#cfe6ff"
+  cc-ground: "#f6f9fd"
+  cc-card: "#ffffff"
+  cc-ink: "#1d2633"
+  cc-ink-2: "#4a5666"
+  disabled-ink: "#6f7b8b"
+  cc-line: "#d6dfeb"
+  cc-line-strong: "#a9bbd2"
+  tag-neutral: "#d3deeb"
+  wire-ink: "#0b2540"
+  cc-warn-bg: "#fff4d6"
+  cc-warn-ink: "#7a4b00"
+  cc-ok: "#1d7a46"
+  ok-wash: "#e3f4ea"
+  staging: "#ffd86b"
+  staging-ink: "#3d2a00"
+typography:
+  headline:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "28px"
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "-0.01em"
+  question:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "22px"
+    fontWeight: 600
+    lineHeight: 1.3
+  tag-label:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "20px"
+    fontWeight: 600
+    letterSpacing: "0.04em"
+  stamp:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "17px"
+    fontWeight: 600
+    letterSpacing: "0.06em"
+    fontFeature: "tnum"
+  body:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.5
+  control:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "15px"
+    fontWeight: 500
+  label:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "13.5px"
+    fontWeight: 600
+rounded:
+  input: "8px"
+  note: "10px"
+  card: "12px"
+  pane: "14px"
+  big-choice: "16px"
+  tag: "18px"
+  pill: "999px"
+spacing:
+  xs: "6px"
+  sm: "10px"
+  md: "16px"
+  lg: "22px"
+  xl: "28px"
+components:
+  button-primary:
+    backgroundColor: "{colors.cc-blue}"
+    textColor: "{colors.cc-card}"
+    typography: "{typography.control}"
+    rounded: "{rounded.pill}"
+    padding: "0 18px"
+    height: "42px"
+  button-primary-hover:
+    backgroundColor: "{colors.cc-blue-deep}"
+  button-secondary:
+    backgroundColor: "{colors.cc-card}"
+    textColor: "{colors.cc-blue}"
+    typography: "{typography.control}"
+    rounded: "{rounded.pill}"
+    padding: "0 18px"
+    height: "42px"
+  button-secondary-hover:
+    backgroundColor: "{colors.cc-pale}"
+  button-disabled:
+    backgroundColor: "#eef2f7"
+    textColor: "{colors.disabled-ink}"
+  input:
+    backgroundColor: "{colors.cc-card}"
+    textColor: "{colors.cc-ink}"
+    rounded: "{rounded.input}"
+    padding: "0 12px"
+    height: "42px"
+  toggle-chip-on:
+    backgroundColor: "{colors.cc-pale}"
+    textColor: "{colors.cc-blue}"
+    rounded: "{rounded.pill}"
+    height: "46px"
+  card:
+    backgroundColor: "{colors.cc-card}"
+    rounded: "{rounded.card}"
+    padding: "20px 22px"
+  sling-tag:
+    backgroundColor: "{colors.cc-card}"
+    rounded: "{rounded.tag}"
+    padding: "22px 26px 24px"
+  tag-strip-wire:
+    backgroundColor: "{colors.cc-sky}"
+    textColor: "{colors.wire-ink}"
+    height: "58px"
+  tag-strip-chain:
+    backgroundColor: "{colors.cc-blue}"
+    textColor: "{colors.cc-card}"
+    height: "58px"
+  tag-strip-empty:
+    backgroundColor: "{colors.tag-neutral}"
+    textColor: "{colors.cc-ink}"
+    height: "58px"
+  choice-card:
+    backgroundColor: "{colors.cc-card}"
+    textColor: "{colors.cc-ink}"
+    rounded: "{rounded.card}"
+    padding: "12px 14px"
+    height: "92px"
+  choice-card-on:
+    backgroundColor: "{colors.cc-pale}"
+    textColor: "{colors.cc-blue}"
+  note-check:
+    backgroundColor: "{colors.cc-warn-bg}"
+    textColor: "{colors.cc-warn-ink}"
+    rounded: "{rounded.note}"
+    padding: "9px 12px"
+  note-suggestion:
+    backgroundColor: "{colors.cc-pale}"
+    textColor: "{colors.cc-blue}"
+    rounded: "{rounded.note}"
+    padding: "9px 12px"
+  note-plain:
+    backgroundColor: "{colors.cc-ground}"
+    textColor: "{colors.cc-ink-2}"
+    rounded: "{rounded.note}"
+    padding: "9px 12px"
+  top-bar:
+    backgroundColor: "{colors.cc-blue}"
+    textColor: "{colors.cc-card}"
+    padding: "0 28px"
+    height: "64px"
+---
+
+# Design System: FW drawing tool
+
+Scope: screen only. Print stays the paper form, untouched: every rule below lives inside `@media screen`, and nothing here may change the printed FW.
+
+## Overview
+
+**Creative North Star: "The Stamped Sling Tag"**
+
+Each sling is a hanging ID tag of the kind C&C fixes to finished gear: a white card with a punched hole and a coloured head strip, its spec stamped on in tracked capitals as the requestor answers. The rest of the screen is a calm, cool-white workbench in C&C's own blues, so the tags are the loudest thing on it.
+
+The world is roomy and plain for a mixed-age office staff: big pill buttons and 42 to 48px targets, one question at a time, labels in plain words above every field. Colour always travels with a word or a shape; nothing is told by colour alone.
+
+**Key Characteristics:**
+- Cool white ground, white cards, one soft shadow.
+- C&C blue for the shell bar, primary actions, selection borders and every line drawing.
+- Sling tags with an item-coloured head strip, punched hole and stamped caps spec line.
+- Pill controls, 42px minimum height, 3px sky focus ring.
+- Green means done and nothing else.
+
+## Colors
+
+C&C's website blues on a cool near-white, with amber reserved for checks and green reserved for done.
+
+### Primary
+- **C&C Blue** (cc-blue): shell bar, primary buttons, selected borders, link text, step-rail done discs, the chain tag strip, and the stroke of every sling drawing and choice glyph.
+- **Deep Harbour Blue** (cc-blue-deep): primary hover only.
+
+### Secondary
+- **Wire Sky** (cc-sky): the wire tag strip (always with Wire Ink text and the word WIRE) and the focus ring.
+- **Pale Selection Blue** (cc-pale): hover wash, selected chips and choice cards, Suggestion notes, the halo around the current step.
+- **Focus Halo** (focus-halo): input focus ring and text selection.
+
+### Tertiary (status)
+- **Check Amber** (cc-warn-bg / cc-warn-ink): Check notes only, always with the triangle icon and the word "Check".
+- **Done Green** (cc-ok / ok-wash): the DRAWN pill on a finished tag and "· current" in version history. Recommended-choice hints ("usual for 4 legs") also use it.
+- **Staging Yellow** (staging / staging-ink): the "Staging · made-up data" pill in the bar, nowhere else.
+
+### Neutral
+- **Workbench Ground** (cc-ground): page background, drawing panes, the punched hole, plain Notes.
+- **Card White** (cc-card): cards, tags, inputs, secondary buttons.
+- **Ink** (cc-ink) / **Ink 2** (cc-ink-2): text and secondary text (labels, customer name, column heads).
+- **Disabled Ink** (disabled-ink): disabled buttons and not-yet-reached steps.
+- **Line** (cc-line) / **Line Strong** (cc-line-strong): input and table borders / button, chip and choice borders, dashed "add sling" outline.
+- **Blank Tag** (tag-neutral): head strip of a tag with no item chosen yet.
+
+### Named Rules
+**The Green Means Done Rule.** Green is for finished things (DRAWN, current version, the recommended pick). Plain notes are neutral grey, never green.
+
+**The Word Beside Colour Rule.** Every colour state carries a word or icon: WIRE/CHAIN on the strip, Check/Suggestion/Note on notes, a tick in DRAWN and done steps.
+
+## Typography
+
+**Body Font:** Poppins 400/500/600, self-hosted via @fontsource (with system-ui, Segoe UI fallback). Never a CDN: the app runs offline on C&C's server.
+
+**Character:** one geometric sans in three weights; hierarchy comes from size and the tracked-caps stamp, not a second face.
+
+### Hierarchy
+- **Headline** (600, 28px, -0.01em; 24px under 600px): the FW D/O No. and page titles. Customer sits beside it at 20px/500 in Ink 2.
+- **Question** (600, 22px): the Guided question. The Guided/Custom start question is 20px.
+- **Tag Label** (600, 20px, 0.04em, caps; 18px on phones): "SLING A" on the strip.
+- **Stamp** (600, 17px, 0.06em, caps, tabular figures; 15px on phones): the spec line, separated by trailing dots so a wrapped line never starts with one.
+- **Body** (400, 16px, 1.5): running text; controls and inputs at 15px/500.
+- **Label** (600, 13.5px, Ink 2): field labels above inputs. Table heads 12px/600 caps, 0.06em.
+
+### Named Rules
+**The Stamp Rule.** Large tracked caps (17px and up) belong to the tag: label, item, spec line, DRAWN. Elsewhere caps appear only as small 11 to 12px labels (table heads, the Check/Suggestion/Note word).
+
+## Layout
+
+Single column page, max 1280px, padding 28px (16px at 860px and below). The editor is the FW head (back link, D/O No. + customer, Save/Print right) over the header card (two field columns, one at 860px), the test ticks as a wrapping row of toggle chips, then the stack of sling tags, with a 300px sticky Version history card on the right that drops below at 860px.
+
+Inside a tag, Guided is two columns (questions | live drawing pane) and a finished tag is drawing (1.45fr) | materials and notes (1fr); both collapse to one column when the tag is under 760px (container query). Guided choices are an auto-fill grid of cards at least 150px wide. Spacing steps of 6, 10, 16, 22 and 28px; tags stack 18px apart.
+
+## Elevation & Depth
+
+Flat cards on a tinted ground with one soft shadow; depth otherwise comes from the ground colour showing through (drawing panes, the punched hole).
+
+### Shadow Vocabulary
+- **Card lift** (`box-shadow: 0 1px 2px rgba(10,37,80,0.06), 0 8px 24px -12px rgba(10,37,80,0.18)`): FW list table, header/footer cards, sling tags, version history.
+
+### Named Rules
+**The One Shadow Rule.** There is one shadow and it is soft and blue-tinted. No hard offsets, no stacked elevations.
+
+## Shapes
+
+Soft and rounded, scaled with importance: inputs 8px, notes 10px, cards and choice cards 12px, drawing panes 14px, Guided/Custom cards 16px, sling tags 18px (head strip rounded 18px on the top corners only). Every button, chip, search field and status pill is a full pill. The tag hole is a 24px circle filled with the ground colour, punched through the head strip at its left.
+
+## Components
+
+### Buttons
+- **Shape:** full pill, 42px minimum height, 18px side padding, 1.5px border; Guided Back/Next are 48px tall and at least 110px wide.
+- **Primary:** C&C Blue fill, white text; hover Deep Harbour Blue.
+- **Secondary:** white with Line Strong border and C&C Blue text; hover Pale fill and blue border.
+- **Link:** blue 500 text, underline on hover. The "Add sling" link is a 56px dashed 18px-radius drop zone.
+- **Disabled:** #eef2f7 fill, Disabled Ink text, Line border, full opacity.
+- **Focus:** 3px Wire Sky outline, 2px offset, everywhere. Inline SVG icons (18px, 2.2 stroke, round caps) may sit inside buttons.
+
+### Chips (test ticks)
+- **Style:** 46px pill, Line Strong border, real checkbox (20px, blue accent) after the word.
+- **State:** on = Pale fill, blue border, blue text, ticked box.
+
+### Cards / Containers
+- **Corner Style:** 12px. **Background:** Card White. **Shadow:** Card lift. **Border:** none. **Padding:** 20px 22px.
+
+### Inputs / Fields
+- **Style:** white, 1.5px Line border, 8px radius, 42px tall, 15px text. Search is a 50px pill.
+- **Focus:** border turns C&C Blue with a 3px Focus Halo ring.
+
+### Navigation
+- **Top bar:** 64px C&C Blue; the C&C mark (24px/600, white) and "Fabrication Worksheets" (15px/500, #dbe9ff; hidden under 600px), Staging pill.
+- **Step rail:** 26px numbered discs joined by short connectors. Done = blue disc with white tick and name; current = blue ring with pale halo and bold name; later steps show the number only.
+
+### Sling Tag (signature)
+White card, 18px radius, Card lift. A 58px head strip runs edge to edge: Blank Tag grey before an item is picked, Wire Sky with Wire Ink for wire, C&C Blue with white for chain, always with an outlined WIRE/CHAIN badge (4px radius). The strip holds the punched hole, SLING A, and the stamp line (size and construction or grade · legs · lengths · Qty). Each stamp animates in (0.34s, scale 1.4 to 0.96 to 1 with a 2px blur clearing, ease cubic-bezier(0.2,0.9,0.25,1)); prefers-reduced-motion removes the animation. A finished tag shows a green DRAWN pill with a tick at the right of the strip.
+
+### Choice Cards
+Guided answers: 92px white cards, 12px radius, Line Strong border, a C&C Blue line glyph over the word. Selected = 2px blue border, Pale fill, blue text. Guided/Custom start cards are 150px tall, 16px radius, 52px blue icon, 20px blue title, Ink 2 description.
+
+### Notes (materials and rules)
+Rows of 14px text, 10px radius, icon + word + text: **Check** amber cream with a triangle; **Suggestion** Pale with blue text and a circled i; **Note** Ground with Ink 2. Materials sit in a plain ruled table above them.
+
+### Line Drawings
+Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) on a Ground pane, labelled in Poppins (lengths 16px, labels 13.5px, quiet labels 12.5px).
+
+## Do's and Don'ts
+
+### Do:
+- **Do** keep every screen rule inside `@media screen`; print stays the paper form, untouched.
+- **Do** pair every colour state with a word or icon (WIRE/CHAIN, Check/Suggestion/Note, DRAWN tick).
+- **Do** keep targets at 42px or more (46px chips, 48px Guided nav) and use pills for every button and chip.
+- **Do** use the 3px Wire Sky focus ring on every focusable element.
+- **Do** bundle fonts and icons locally; inline SVG icons only.
+- **Do** keep the stamp animation behind a prefers-reduced-motion opt-out.
+
+### Don't:
+- **Don't** use green for anything that is not done or recommended; plain notes are grey.
+- **Don't** set large tracked caps (headings, questions, buttons) outside the sling tag.
+- **Don't** add hard offset shadows or a second shadow level.
+- **Don't** load fonts or assets from a CDN.
+- **Don't** colour the tag strip without the WIRE or CHAIN word on it.

@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-25T00:00:00Z",
+  "title": "Design System: FW drawing tool",
+  "extensions": {
+    "colorMeta": {
+      "cc-blue": { "role": "primary", "displayName": "C&C Blue", "canonical": "#003da5", "tonalRamp": ["#001233", "#001e57", "#002a73", "#003da5", "#2f62c0", "#6f93d6", "#b3c8ec", "#e6eefa"] },
+      "cc-blue-deep": { "role": "primary", "displayName": "Deep Harbour Blue", "canonical": "#002a73", "tonalRamp": ["#000c24", "#00163f", "#002a73", "#1c4590", "#4d6fae", "#8aa2cb", "#c3d0e6", "#ecf1f8"] },
+      "cc-sky": { "role": "secondary", "displayName": "Wire Sky", "canonical": "#49b6f1", "tonalRamp": ["#08304a", "#0d5580", "#1683c0", "#49b6f1", "#78c9f5", "#a6dbf8", "#d4edfc", "#eef8fe"] },
+      "cc-pale": { "role": "secondary", "displayName": "Pale Selection Blue", "canonical": "#eaf5ff", "tonalRamp": ["#1d3550", "#3e6489", "#6d95bd", "#9fc2e3", "#cfe6ff", "#dcedff", "#eaf5ff", "#f6fbff"] },
+      "focus-halo": { "role": "secondary", "displayName": "Focus Halo", "canonical": "#cfe6ff", "tonalRamp": ["#17324f", "#355c86", "#5f8bba", "#94b9e0", "#cfe6ff", "#dcedff", "#eaf5ff", "#f6fbff"] },
+      "cc-ground": { "role": "neutral", "displayName": "Workbench Ground", "canonical": "#f6f9fd", "tonalRamp": ["#1d2633", "#3a4656", "#5b6879", "#8996a8", "#b8c4d4", "#dde5ef", "#eef3f9", "#f6f9fd"] },
+      "cc-card": { "role": "neutral", "displayName": "Card White", "canonical": "#ffffff", "tonalRamp": ["#1d2633", "#3a4656", "#5b6879", "#8996a8", "#b8c4d4", "#dde5ef", "#f6f9fd", "#ffffff"] },
+      "cc-ink": { "role": "neutral", "displayName": "Ink", "canonical": "#1d2633", "tonalRamp": ["#0e131a", "#1d2633", "#323d4c", "#4a5666", "#6f7b8b", "#a3adba", "#d3d9e1", "#f1f3f6"] },
+      "cc-ink-2": { "role": "neutral", "displayName": "Ink 2", "canonical": "#4a5666", "tonalRamp": ["#151a21", "#2a333f", "#4a5666", "#66717f", "#8790a0", "#adb5c1", "#d5dae1", "#f1f3f6"] },
+      "disabled-ink": { "role": "neutral", "displayName": "Disabled Ink", "canonical": "#6f7b8b", "tonalRamp": ["#1c2129", "#353d48", "#4f5967", "#6f7b8b", "#8d97a5", "#b0b8c3", "#d6dbe2", "#f1f3f6"] },
+      "cc-line": { "role": "neutral", "displayName": "Line", "canonical": "#d6dfeb", "tonalRamp": ["#26303d", "#46546a", "#6c7d96", "#97a8bf", "#bcc9da", "#d6dfeb", "#e8eef5", "#f6f9fd"] },
+      "cc-line-strong": { "role": "neutral", "displayName": "Line Strong", "canonical": "#a9bbd2", "tonalRamp": ["#1f2a3a", "#3c4e67", "#5f7593", "#839ab6", "#a9bbd2", "#c6d3e3", "#e1e8f1", "#f4f7fb"] },
+      "tag-neutral": { "role": "neutral", "displayName": "Blank Tag", "canonical": "#d3deeb", "tonalRamp": ["#232e3c", "#435369", "#687c96", "#94a7bf", "#bccbdc", "#d3deeb", "#e6edf5", "#f6f9fd"] },
+      "wire-ink": { "role": "neutral", "displayName": "Wire Ink", "canonical": "#0b2540", "tonalRamp": ["#05111e", "#0b2540", "#173b61", "#2d5a87", "#5b83ac", "#93afcc", "#cbd9e8", "#eef3f8"] },
+      "cc-warn-bg": { "role": "tertiary", "displayName": "Check Cream", "canonical": "#fff4d6", "tonalRamp": ["#3d2a00", "#7a4b00", "#a8730f", "#d4a23a", "#f0cd78", "#fbe3a6", "#fff4d6", "#fffbef"] },
+      "cc-warn-ink": { "role": "tertiary", "displayName": "Check Amber", "canonical": "#7a4b00", "tonalRamp": ["#2b1a00", "#4f3100", "#7a4b00", "#a36a12", "#c99140", "#e3bd7e", "#f5e1bd", "#fdf6ea"] },
+      "cc-ok": { "role": "tertiary", "displayName": "Done Green", "canonical": "#1d7a46", "tonalRamp": ["#082a17", "#11492a", "#1d7a46", "#3a9862", "#6db78b", "#a3d3b6", "#d3ecdd", "#eef8f2"] },
+      "ok-wash": { "role": "tertiary", "displayName": "Done Wash", "canonical": "#e3f4ea", "tonalRamp": ["#0d3a20", "#1d7a46", "#4f9e70", "#86c2a0", "#b7dcc6", "#d1eadc", "#e3f4ea", "#f3faf6"] },
+      "staging": { "role": "tertiary", "displayName": "Staging Yellow", "canonical": "#ffd86b", "tonalRamp": ["#3d2a00", "#6b4c00", "#9c7200", "#cc9d12", "#f2c13a", "#ffd86b", "#ffe9a8", "#fff7de"] },
+      "staging-ink": { "role": "tertiary", "displayName": "Staging Ink", "canonical": "#3d2a00", "tonalRamp": ["#1a1200", "#3d2a00", "#634600", "#8a6410", "#b38c3c", "#d4b77a", "#ecdcb8", "#faf4e8"] }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "FW D/O No. and page titles; 24px under 600px." },
+      "question": { "displayName": "Question", "purpose": "The current Guided question; the Guided/Custom start question is 20px." },
+      "tag-label": { "displayName": "Tag Label", "purpose": "SLING A on the tag head strip, caps; 18px on phones." },
+      "stamp": { "displayName": "Stamp", "purpose": "The tag's spec line, caps, tabular figures; 15px on phones." },
+      "body": { "displayName": "Body", "purpose": "Running text." },
+      "control": { "displayName": "Control", "purpose": "Buttons, chips, inputs." },
+      "label": { "displayName": "Label", "purpose": "Field labels above inputs, Ink 2." }
+    },
+    "shadows": [
+      { "name": "card-lift", "value": "0 1px 2px rgba(10, 37, 80, 0.06), 0 8px 24px -12px rgba(10, 37, 80, 0.18)", "purpose": "The only shadow: FW list, header/footer cards, sling tags, version history." },
+      { "name": "focus-ring", "value": "outline: 3px solid #49b6f1; outline-offset: 2px", "purpose": "Every focus-visible element." },
+      { "name": "input-focus", "value": "0 0 0 3px #cfe6ff", "purpose": "Input, select and textarea focus, with a C&C Blue border." },
+      { "name": "current-step-halo", "value": "0 0 0 4px #eaf5ff", "purpose": "Ring around the current step disc." }
+    ],
+    "motion": [
+      { "name": "stamp-in", "value": "0.34s cubic-bezier(0.2, 0.9, 0.25, 1); scale 1.4 > 0.96 > 1, opacity 0 > 1, blur 2px > 0", "purpose": "Each spec stamp landing on the tag; removed under prefers-reduced-motion." },
+      { "name": "state-ease", "value": "0.15s ease-out", "purpose": "Background, border and colour changes on buttons, chips and inputs." },
+      { "name": "chevron-turn", "value": "transform 0.2s ease-out", "purpose": "Version history disclosure chevron." }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "600px" },
+      { "name": "narrow", "value": "860px" },
+      { "name": "tag-container", "value": "760px (container query on the tag)" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "One main action per area: New FW, Save, Next.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Save</button>",
+      "css": ".ds-btn { font-family: Poppins, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 500; cursor: pointer; transition: background 0.15s ease-out, border-color 0.15s ease-out, color 0.15s ease-out; } .ds-btn-primary { background: #003da5; border: 1.5px solid #003da5; color: #fff; } .ds-btn-primary:hover { background: #002a73; border-color: #002a73; } .ds-btn:focus-visible { outline: 3px solid #49b6f1; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Every other action: Print, Back, Guided/Custom choices.",
+      "html": "<button class=\"ds-btn2\">Print</button>",
+      "css": ".ds-btn2 { font-family: Poppins, system-ui, sans-serif; min-height: 42px; padding: 0 18px; border-radius: 999px; border: 1.5px solid #a9bbd2; background: #fff; color: #003da5; font-size: 15px; font-weight: 500; cursor: pointer; transition: background 0.15s ease-out, border-color 0.15s ease-out; } .ds-btn2:hover { border-color: #003da5; background: #eaf5ff; } .ds-btn2:focus-visible { outline: 3px solid #49b6f1; outline-offset: 2px; } .ds-btn2:disabled { color: #6f7b8b; border-color: #d6dfeb; background: #eef2f7; cursor: not-allowed; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled field: label above, 42px input.",
+      "html": "<label class=\"ds-field\"><span>Customer</span><input placeholder=\"e.g. Keppel\"></label>",
+      "css": ".ds-field { display: grid; gap: 6px; font-family: Poppins, system-ui, sans-serif; } .ds-field span { font-size: 13.5px; font-weight: 600; color: #4a5666; } .ds-field input { font: inherit; font-size: 15px; color: #1d2633; background: #fff; border: 1.5px solid #d6dfeb; border-radius: 8px; padding: 0 12px; min-height: 42px; transition: border-color 0.15s ease-out, box-shadow 0.15s ease-out; } .ds-field input:focus { outline: none; border-color: #003da5; box-shadow: 0 0 0 3px #cfe6ff; } .ds-field input::placeholder { color: #6b7686; }"
+    },
+    {
+      "name": "Toggle Chip",
+      "kind": "chip",
+      "refersTo": "toggle-chip-on",
+      "description": "Test ticks: a pill with a real checkbox after the word.",
+      "html": "<label class=\"ds-chip ds-chip-on\">MOM Test <input type=\"checkbox\" checked></label>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 18px 0 14px; border: 1.5px solid #a9bbd2; border-radius: 999px; background: #fff; font-family: Poppins, system-ui, sans-serif; font-size: 15px; font-weight: 500; color: #1d2633; cursor: pointer; transition: background 0.15s ease-out, border-color 0.15s ease-out; } .ds-chip:hover { border-color: #003da5; } .ds-chip input { width: 20px; height: 20px; accent-color: #003da5; } .ds-chip-on { background: #eaf5ff; border-color: #003da5; color: #003da5; }"
+    },
+    {
+      "name": "Sling Tag",
+      "kind": "card",
+      "refersTo": "sling-tag",
+      "description": "Signature: white tag with item-coloured head strip, punched hole, stamped caps spec and DRAWN pill when finished.",
+      "html": "<article class=\"ds-tag\"><header class=\"ds-tag__strip ds-tag__strip--chain\"><span class=\"ds-tag__label\">Sling B</span><span class=\"ds-tag__item\">Chain</span><span class=\"ds-tag__stamp\">16mm Alloy ·</span><span class=\"ds-tag__stamp\">4 legs ·</span><span class=\"ds-tag__stamp\">Qty 1 set</span><span class=\"ds-tag__done\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\"><path d=\"M3.5 8.5 6.5 11.5 12.5 4.5\" fill=\"none\" stroke=\"#1d7a46\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Drawn</span></header><div class=\"ds-tag__body\">Drawing, materials and notes</div></article>",
+      "css": ".ds-tag { position: relative; background: #fff; border-radius: 18px; box-shadow: 0 1px 2px rgba(10,37,80,0.06), 0 8px 24px -12px rgba(10,37,80,0.18); font-family: Poppins, system-ui, sans-serif; color: #1d2633; } .ds-tag::before { content: ''; position: absolute; left: 22px; top: 17px; width: 24px; height: 24px; border-radius: 50%; background: #f6f9fd; z-index: 1; } .ds-tag__strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 58px; padding: 12px 22px 12px 62px; border-radius: 18px 18px 0 0; background: #d3deeb; } .ds-tag__strip--wire { background: #49b6f1; color: #0b2540; } .ds-tag__strip--chain { background: #003da5; color: #fff; } .ds-tag__label { font-size: 20px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; } .ds-tag__item { font-size: 12.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; border: 1.5px solid currentColor; border-radius: 4px; padding: 2px 9px; } .ds-tag__stamp { font-size: 17px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; animation: ds-stamp 0.34s cubic-bezier(0.2,0.9,0.25,1) backwards; } .ds-tag__done { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; background: #e3f4ea; color: #1d7a46; padding: 4px 12px; border-radius: 999px; } .ds-tag__body { padding: 20px 26px 24px; color: #4a5666; } @keyframes ds-stamp { 0% { transform: scale(1.4); opacity: 0; filter: blur(2px); } 55% { transform: scale(0.96); opacity: 1; filter: blur(0); } 100% { transform: scale(1); } } @media (prefers-reduced-motion: reduce) { .ds-tag__stamp { animation: none; } }"
+    },
+    {
+      "name": "Choice Card",
+      "kind": "custom",
+      "refersTo": "choice-card",
+      "description": "One Guided answer: blue line glyph over the word; selected gets a 2px blue border.",
+      "html": "<div class=\"ds-choices\"><button class=\"ds-choice\"><svg viewBox=\"0 0 84 46\" width=\"84\" height=\"46\"><ellipse cx=\"42\" cy=\"23\" rx=\"7\" ry=\"12\" fill=\"none\" stroke=\"#003da5\" stroke-width=\"1.6\"/></svg>Masterlink</button><button class=\"ds-choice ds-choice-on\"><svg viewBox=\"0 0 84 46\" width=\"84\" height=\"46\"><ellipse cx=\"42\" cy=\"14\" rx=\"5\" ry=\"9\" fill=\"none\" stroke=\"#003da5\" stroke-width=\"1.6\"/><ellipse cx=\"37\" cy=\"33\" rx=\"3\" ry=\"6\" fill=\"none\" stroke=\"#003da5\" stroke-width=\"1.6\"/><ellipse cx=\"47\" cy=\"33\" rx=\"3\" ry=\"6\" fill=\"none\" stroke=\"#003da5\" stroke-width=\"1.6\"/></svg>Masterlink assembly<small>usual for 4 legs</small></button></div>",
+      "css": ".ds-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; } .ds-choice { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 6px; min-height: 92px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid #a9bbd2; background: #fff; color: #1d2633; font-family: Poppins, system-ui, sans-serif; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer; transition: background 0.15s ease-out, border-color 0.15s ease-out; } .ds-choice:hover { border-color: #003da5; background: #eaf5ff; } .ds-choice:focus-visible { outline: 3px solid #49b6f1; outline-offset: 2px; } .ds-choice-on { border: 2px solid #003da5; background: #eaf5ff; color: #003da5; font-weight: 600; padding: 11.5px 13.5px; } .ds-choice small { color: #1d7a46; font-size: 12.5px; font-weight: 600; }"
+    },
+    {
+      "name": "Rule Notes",
+      "kind": "custom",
+      "refersTo": "note-check",
+      "description": "Check (amber, triangle), Suggestion (pale blue), Note (neutral grey); always icon + word + text.",
+      "html": "<ul class=\"ds-notes\"><li class=\"ds-note ds-note--check\"><svg viewBox=\"0 0 20 20\"><path d=\"M10 2.5 L18.5 17 H1.5 Z\"/><path d=\"M10 8v4M10 14.5v.5\"/></svg><b>Check</b><span>Ferrule size not given.</span></li><li class=\"ds-note ds-note--suggest\"><svg viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"8\"/><path d=\"M10 9v5M10 6v.5\"/></svg><b>Suggestion</b><span>Use matching grade 80 hooks.</span></li><li class=\"ds-note ds-note--note\"><svg viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"8\"/><path d=\"M10 9v5M10 6v.5\"/></svg><b>Note</b><span>Lengths are finished lengths.</span></li></ul>",
+      "css": ".ds-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-family: Poppins, system-ui, sans-serif; } .ds-note { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; padding: 9px 12px; border-radius: 10px; } .ds-note svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .ds-note b { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding-top: 1px; } .ds-note--check { background: #fff4d6; color: #7a4b00; } .ds-note--suggest { background: #eaf5ff; color: #003da5; } .ds-note--note { background: #f6f9fd; color: #4a5666; }"
+    },
+    {
+      "name": "Step Rail",
+      "kind": "nav",
+      "refersTo": "button-secondary",
+      "description": "Guided progress: done = blue disc with tick, current = ring with halo, later = number only.",
+      "html": "<ol class=\"ds-steps\"><li class=\"done\"><span class=\"n\"><svg viewBox=\"0 0 16 16\"><path d=\"M3.5 8.5 6.5 11.5 12.5 4.5\"/></svg></span>Legs</li><li class=\"done\"><span class=\"n\"><svg viewBox=\"0 0 16 16\"><path d=\"M3.5 8.5 6.5 11.5 12.5 4.5\"/></svg></span>Size</li><li class=\"cur\"><span class=\"n\">3</span>Top</li><li><span class=\"n\">4</span></li></ol>",
+      "css": ".ds-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; font-family: Poppins, system-ui, sans-serif; font-size: 13.5px; font-weight: 500; color: #4a5666; } .ds-steps li { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; } .ds-steps li:not(:last-child)::after { content: ''; width: 14px; height: 2px; background: #d6dfeb; margin: 0 2px 0 4px; } .ds-steps li.done:not(:last-child)::after { background: #003da5; } .ds-steps .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; border: 2px solid #a9bbd2; color: #6f7b8b; background: #fff; } .ds-steps .n svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .ds-steps li.done { color: #003da5; } .ds-steps li.done .n { background: #003da5; border-color: #003da5; } .ds-steps li.cur { color: #1d2633; font-weight: 600; } .ds-steps li.cur .n { border-color: #003da5; color: #003da5; box-shadow: 0 0 0 4px #eaf5ff; }"
+    },
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "refersTo": "top-bar",
+      "description": "C&C Blue shell bar with the mark (text stand-in until C&C supplies the logo file), product name and Staging pill.",
+      "html": "<header class=\"ds-bar\"><span class=\"ds-bar__mark\">C&amp;C</span><span class=\"ds-bar__name\">Fabrication Worksheets</span><span class=\"ds-bar__staging\">Staging · made-up data</span></header>",
+      "css": ".ds-bar { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 28px; background: #003da5; color: #fff; font-family: Poppins, system-ui, sans-serif; } .ds-bar__mark { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; } .ds-bar__name { font-size: 15px; font-weight: 500; color: #dbe9ff; } .ds-bar__staging { margin-left: auto; background: #ffd86b; color: #3d2a00; font-size: 12.5px; font-weight: 600; padding: 4px 12px; border-radius: 999px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Stamped Sling Tag",
+    "overview": "Each sling is a hanging ID tag of the kind C&C fixes to finished gear: a white card with a punched hole and a coloured head strip, its spec stamped on in tracked capitals as the requestor answers. The rest of the screen is a calm, cool-white workbench in C&C's own blues, so the tags are the loudest thing on it.\n\nThe world is roomy and plain for a mixed-age office staff: big pill buttons and 42 to 48px targets, one question at a time, labels in plain words above every field. Colour always travels with a word or a shape; nothing is told by colour alone.",
+    "keyCharacteristics": [
+      "Cool white ground, white cards, one soft shadow.",
+      "C&C blue for the shell bar, primary actions, selection borders and every line drawing.",
+      "Sling tags with an item-coloured head strip, punched hole and stamped caps spec line.",
+      "Pill controls, 42px minimum height, 3px sky focus ring.",
+      "Green means done and nothing else."
+    ],
+    "rules": [
+      { "name": "The Green Means Done Rule", "body": "Green is for finished things (DRAWN, current version, the recommended pick). Plain notes are neutral grey, never green.", "section": "colors" },
+      { "name": "The Word Beside Colour Rule", "body": "Every colour state carries a word or icon: WIRE/CHAIN on the strip, Check/Suggestion/Note on notes, a tick in DRAWN and done steps.", "section": "colors" },
+      { "name": "The Stamp Rule", "body": "Large tracked caps (17px and up) belong to the tag: label, item, spec line, DRAWN. Elsewhere caps appear only as small 11 to 12px labels (table heads, the Check/Suggestion/Note word).", "section": "typography" },
+      { "name": "The One Shadow Rule", "body": "There is one shadow and it is soft and blue-tinted. No hard offsets, no stacked elevations.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep every screen rule inside `@media screen`; print stays the paper form, untouched.",
+      "Do pair every colour state with a word or icon (WIRE/CHAIN, Check/Suggestion/Note, DRAWN tick).",
+      "Do keep targets at 42px or more (46px chips, 48px Guided nav) and use pills for every button and chip.",
+      "Do use the 3px Wire Sky focus ring on every focusable element.",
+      "Do bundle fonts and icons locally; inline SVG icons only.",
+      "Do keep the stamp animation behind a prefers-reduced-motion opt-out."
+    ],
+    "donts": [
+      "Don't use green for anything that is not done or recommended; plain notes are grey.",
+      "Don't set large tracked caps (headings, questions, buttons) outside the sling tag.",
+      "Don't add hard offset shadows or a second shadow level.",
+      "Don't load fonts or assets from a CDN.",
+      "Don't colour the tag strip without the WIRE or CHAIN word on it."
+    ]
+  }
+}

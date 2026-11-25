@@ -192,3 +192,6 @@ export const SAMPLES: { name: string; spec: Spec }[] = [
   { name: "Altech A", spec: { legs: 4, rope: wire(16, "6x36 IWRC"), head: "assembly", headSize: "25", headCode: "", top: end("thimble-eye"), bottoms: Array.from({ length: 4 }, () => end("thimble-eye", "shackle", "4.75T", "Bow Sp")), lengths: [2, 2, 2, 2], qty: "2", unit: "sets" } },
   { name: "Altech B", spec: { legs: 4, rope: { material: "chain", size: 16, construction: "", finish: "", grade: "Alloy" }, head: "assembly", headSize: "38", headCode: "", top: end("none", "hammerlock", "16", "+ 3 link"), bottoms: [end("none", "grab-hook", "16", "(LHS)"), end("none", "grab-hook", "16", "(LHS)"), end("none", "clevis-hook", "16", "Bk"), end("none", "clevis-hook", "16", "Bk")], lengths: [6, 6, 6, 6], qty: "1", unit: "sets" } },
 ];
+
+/** "2 sets", "1 set", "4 lengths", "1 length". */
+export const qtyText = (s: { qty: string; unit: string }) => `${s.qty} ${s.qty.trim() === "1" ? s.unit.replace(/s$/, "") : s.unit}`;

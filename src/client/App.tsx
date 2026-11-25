@@ -8,6 +8,12 @@ const fmtDate = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "")
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
+
+const Icon = {
+  back: () => <svg className="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 L7 10 L12.5 15.5" /></svg>,
+  plus: () => <svg className="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>,
+};
+
 type View = { kind: "list" } | { kind: "new" } | { kind: "fw"; id: number };
 
 export function App() {
@@ -16,7 +22,8 @@ export function App() {
     <div className="app">
       <header className="topbar no-print">
         <button className="brand" onClick={() => setView({ kind: "list" })}>
-          C&amp;C · Fabrication Worksheets
+          <span className="brand__mark" aria-hidden="true">C&amp;C</span>
+          <span className="brand__name">Fabrication Worksheets</span>
         </button>
         <span className="staging">Staging · made-up data</span>
       </header>
@@ -38,9 +45,9 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
   }, [q]);
   return (
     <main className="page">
-      <div className="row between">
+      <div className="row between list-head">
         <h1>Fabrication Worksheets</h1>
-        <button className="primary" onClick={onNew}>New FW</button>
+        <button className="primary" onClick={onNew}><Icon.plus />New FW</button>
       </div>
       <input className="search" placeholder="Search D/O No. or customer" value={q} onChange={(e) => setQ(e.target.value)} />
       {rows === null ? null : rows.length === 0 ? (
@@ -53,7 +60,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} onClick={() => onOpen(r.id)}>
-                <td><button className="link" onClick={() => onOpen(r.id)}>{r.doNo || "(no D/O No.)"}</button></td>
+                <td><button className="link do-no" onClick={() => onOpen(r.id)}>{r.doNo || "(no D/O No.)"}</button></td>
                 <td>{r.customer}</td>
                 <td>v{r.currentVersion}</td>
                 <td>{fmtStamp(r.updatedAt)}</td>
@@ -107,8 +114,12 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
   return (
     <main className="page editor">
       {(import.meta.env.DEV || new URLSearchParams(location.search).has("variant")) && <PrototypeSwitcher />}
-      <div className="row between no-print">
-        <button className="link" onClick={onBack}>← All FWs</button>
+      <div className="row between no-print editor-bar">
+        <div className="fw-head">
+          <button className="link back" onClick={onBack}><Icon.back />All FWs</button>
+          <h1>{data.doNo ? <>D/O {data.doNo}</> : fw ? "No D/O No." : "New FW"}{data.customer && <span className="fw-head__cust">{data.customer}</span>}</h1>
+          {fw && <span className="fw-head__ver">FW-{fw.id} · version {fw.currentVersion}</span>}
+        </div>
         <div className="row">
           {dirty && <span className="muted">Unsaved changes</span>}
           {fw && <button disabled={busy || dirty} onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</button>}
@@ -121,8 +132,8 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
 
       <div className="layout">
         <section className="sheet">
-          <h2 className="company">C &amp; C International Trading Pte Ltd</h2>
-          <div className="row between sheet-title">
+          <h2 className="company paper-only">C &amp; C International Trading Pte Ltd</h2>
+          <div className="row between sheet-title paper-only">
             <strong>Internal Fabrication Worksheet</strong>
             <strong>{fw ? `FW-${fw.id} · v${fw.currentVersion}` : "New FW"}</strong>
           </div>
@@ -139,7 +150,7 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
 
           <div className="ticks">
             {TEST_TICKS.map((t) => (
-              <label key={t.key}>
+              <label key={t.key} className={data.ticks[t.key] ? "is-on" : ""}>
                 {t.label}
                 <input type="checkbox" checked={data.ticks[t.key]} onChange={(e) => set("ticks", { ...data.ticks, [t.key]: e.target.checked })} />
               </label>
@@ -150,29 +161,32 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
             <div className="drawing">
               {data.slings.map((s, i) => (
                 <div key={i} className="sling">
-                  <DrawingPrototype qty={s.quantity} onQty={(q) => setSling(i, "quantity", q)} />
-                  <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
+                  <DrawingPrototype label={`Sling ${String.fromCharCode(65 + i)}`} qty={s.quantity} onQty={(q) => setSling(i, "quantity", q)} />
+                  <label className="desc">
+                    <span className="desc__label no-print">Description <span className="muted">(prints on the FW)</span></span>
+                    <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
+                  </label>
                   <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
                   {data.slings.length > 1 && (
                     <button className="link no-print" onClick={() => set("slings", data.slings.filter((_, j) => j !== i))}>Remove sling</button>
                   )}
                 </div>
               ))}
-              <button className="link no-print" onClick={() => set("slings", [...data.slings, { description: "", quantity: "" }])}>+ Add sling</button>
+              <button className="link no-print add-sling" onClick={() => set("slings", [...data.slings, { description: "", quantity: "" }])}><Icon.plus />Add sling</button>
             </div>
-            <div className="qc"><strong>QC</strong><span>Item / Size</span><span>Quantity / Others</span></div>
+            <div className="qc paper-only"><strong>QC</strong><span>Item / Size</span><span>Quantity / Others</span></div>
           </div>
 
           <div className="grid footer">
             <Field label="Requestor"><input value={data.requestor} onChange={(e) => set("requestor", e.target.value)} /></Field>
-            <Field label="Approving Manager*"><span /></Field>
+            <Field label="Approving Manager*" className="paper-only"><span /></Field>
           </div>
-          <p className="note">*Must see Manager's signature before start work, 必须看到有经理的签名才可以始工.</p>
+          <p className="note paper-only">*Must see Manager's signature before start work, 必须看到有经理的签名才可以始工.</p>
         </section>
 
         {fw && (
-          <aside className="history no-print">
-            <h3>Version history</h3>
+          <details className="history no-print">
+            <summary><svg className="icon chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 L13 10 L7.5 15.5" /></svg>Version history <span className="muted">({fw.versions.length})</span></summary>
             <ol>
               {fw.versions.map((v) => (
                 <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
@@ -184,16 +198,16 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
                 </li>
               ))}
             </ol>
-          </aside>
+          </details>
         )}
       </div>
     </main>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <label className="field">
+    <label className={`field${className ? ` ${className}` : ""}`}>
       <span className="label">{label}:</span>
       <span className="value">{children}</span>
     </label>

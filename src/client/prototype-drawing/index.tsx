@@ -36,7 +36,32 @@ export function useVariant(): [string, (v: string) => void] {
   return [v, set];
 }
 
-export function DrawingPrototype({ qty, onQty }: { qty: string; onQty: (q: string) => void }) {
+/** The sling's ID tag: what has been decided so far, stamped in as each answer lands. */
+function TagHead({ label, state, qty }: { label: string; state: ProtoState; qty: string }) {
+  const legs = state.graph.legs;
+  const first = legs[0];
+  const stamps: string[] = [];
+  if (state.source && first) {
+    const r = first.rope;
+    stamps.push(r.material === "chain" ? `${r.size}mm ${r.grade}` : `${r.size}mm ${r.construction}`.trim());
+    stamps.push(`${legs.length} leg${legs.length > 1 ? "s" : ""}`);
+    const lens = [...new Set(legs.map((l) => l.length).filter(Boolean))];
+    if (lens.length) stamps.push(lens.map((m) => `${m} m`).join(" / "));
+  }
+  if (qty.trim()) stamps.push(`Qty ${qty.replace(/^1 (set|length)s$/, "1 $1")}`);
+  const item = state.source && first ? first.rope.material : null;
+  return (
+    <div className="pd-tag no-print">
+      <span className="pd-tag__label">{label}</span>
+      {item && <span className={`pd-tag__item pd-tag__item--${item}`}>{item === "chain" ? "Chain" : "Wire"}</span>}
+      <span className="pd-tag__specs">
+        {stamps.length === 0 ? <span className="pd-tag__empty">Not drawn yet</span> : stamps.map((s) => <span key={s} className="pd-tag__stamp">{s}</span>)}
+      </span>
+    </div>
+  );
+}
+
+export function DrawingPrototype({ label, qty, onQty }: { label: string; qty: string; onQty: (q: string) => void }) {
   const [variant] = useVariant();
   const [state, setState] = useState<ProtoState>(() => { const spec = blankSpec(); return { spec, graph: toGraph(spec), source: null }; });
   const setSpec = (spec: Spec) => setState({ spec, graph: toGraph(spec), source: "guided" });
@@ -44,6 +69,7 @@ export function DrawingPrototype({ qty, onQty }: { qty: string; onQty: (q: strin
   const props = { state, setSpec, setGraph, qty, onQty };
   return (
     <div className="pd" data-variant={variant}>
+      <TagHead label={label} state={state} qty={qty} />
       {variant === "A" && <VariantA key="A" {...props} />}
       {variant === "B" && <VariantB key="B" {...props} />}
       {variant === "C" && <VariantC key="C" {...props} />}
