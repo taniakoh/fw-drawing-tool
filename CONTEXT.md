@@ -58,8 +58,12 @@ What the workshop must draw from stock to build an FW: wire rope or chain by siz
 **Unspecified part**:
 A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, but the materials list shows it as unspecified.
 
+**Part lists**:
+The sizes and codes staff pick from (wire rope sizes and constructions, chain sizes and grades, masterlink, hammerlock and shackle sizes). Anyone can add, rename or hide an entry; part types themselves are fixed.
+_Avoid_: catalogue (for these lists), stock list
+
 **Not-stock item**:
-An item the requestor typed in because it is not in the catalogue ("*Others"). Flagged on the materials list.
+An item the requestor typed in because it is not in the part lists ("*Others"). Flagged on the materials list.
 
 ## Relationships
 
