@@ -66,13 +66,24 @@ export function ChoiceCard({ selected, onSelect, title, description, glyph, hint
   );
 }
 
-/** Numbered steps for Guided. Every step shows its name so staff can see what is coming.
- *  Done steps show a tick and can be revisited; later steps are greyed until reached. */
-export function StepRail({ steps, current, onJump }: { steps: string[]; current: number; onJump: (i: number) => void }) {
+/** Numbered steps for Guided, on one row. Every step shows its name so staff can see what is coming.
+ *  Steps up to `reached` show a tick and can be revisited; later steps are greyed until reached.
+ *  On a narrow screen the row slides sideways and keeps the current step in view. */
+export function StepRail({ steps, current, reached = current, onJump }: { steps: string[]; current: number; reached?: number; onJump: (i: number) => void }) {
+  const ref = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    const cur = row?.querySelector<HTMLElement>("[aria-current]");
+    if (!row || !cur || row.scrollWidth <= row.clientWidth) return;
+    const left = cur.offsetLeft - row.offsetLeft;
+    if (left < row.scrollLeft || left + cur.offsetWidth > row.scrollLeft + row.clientWidth) {
+      row.scrollLeft = Math.max(0, left - (row.clientWidth - cur.offsetWidth) / 2);
+    }
+  }, [current, steps.length]);
   return (
-    <ol className="ui-steps" aria-label="Steps">
+    <ol ref={ref} className="ui-steps" aria-label="Steps">
       {steps.map((s, i) => {
-        const state = i < current ? "done" : i === current ? "cur" : "next";
+        const state = i === current ? "cur" : i < current || i <= reached ? "done" : "next";
         return (
           <li key={s} className={`is-${state}`} aria-current={state === "cur" ? "step" : undefined}>
             <button type="button" disabled={state === "next"} onClick={() => onJump(i)} aria-label={`Step ${i + 1}: ${s}`}>
