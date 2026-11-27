@@ -33,7 +33,7 @@ export type Spec = {
   unit: "lengths" | "sets";
   /** "Different per leg" was chosen for the bottom ends and add-ons. Otherwise every leg copies leg 1. */
   bottomsPerLeg?: boolean;
-  /** "One length per leg" was chosen. Otherwise every leg copies leg 1's length. */
+  /** "Length per leg" was chosen. Otherwise every leg copies leg 1's length. */
   lengthsPerLeg?: boolean;
 };
 

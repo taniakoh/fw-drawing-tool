@@ -233,11 +233,13 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
               {data.slings.map((s, i) => (
                 <div key={i} id={`sling-panel-${i}`} role="tabpanel" aria-labelledby={`sling-tab-${i}`} className={`sling${i === cur ? "" : " sling--off"}`}>
                   <SlingEditor label={`Sling ${letter(i)}`} sling={s} onChange={(next) => setSlingDraft(i, next)}>
-                  <label className="desc">
-                    <span className="desc__label no-print">Description <span className="muted">(prints on the FW)</span></span>
-                    <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
-                  </label>
-                  <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
+                  <Printed sling={s} panelId={`printed-${i}`}>
+                    <label className="desc">
+                      <span className="desc__label no-print">Description</span>
+                      <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
+                    </label>
+                    <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
+                  </Printed>
                   {data.slings.length > 1 && (
                     <Button variant="quiet" className="no-print remove-sling" onClick={() => void removeSling(i)}>Remove sling {letter(i)}</Button>
                   )}
@@ -269,6 +271,23 @@ function slingSummary(s: SlingDraft): string {
   return s.description.trim() ? "Not drawn yet" : "Empty";
 }
 
+/** The description and quantity as they print, as one folded line under a finished sling.
+ *  Always starts closed; hidden while Guided is open (sling.css). Screen only: the printed FW always shows both. */
+function Printed({ sling, panelId, children }: { sling: SlingDraft; panelId: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const preview = sling.description.trim().split("\n")[0] || "No description yet";
+  return (
+    <div className={`printed${open ? " printed--open" : ""}`}>
+      <button type="button" className="printed__toggle no-print" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+        <span className="printed__chev"><Icon name="chevron" size={16} /></span>
+        <span className="printed__name">Printed description</span>
+        {!open && <span className="printed__preview">{preview}</span>}
+      </button>
+      <div id={panelId} className="printed__body">{children}</div>
+    </div>
+  );
+}
+
 /** Switches which sling is on screen. Screen only: the printed FW lists every sling. */
 function SlingTabs({ slings, active, onPick, onAdd }: { slings: SlingDraft[]; active: number; onPick: (i: number) => void; onAdd?: () => void }) {
   const move = (e: React.KeyboardEvent, i: number) => {
@@ -287,8 +306,8 @@ function SlingTabs({ slings, active, onPick, onAdd }: { slings: SlingDraft[]; ac
             tabIndex={i === active ? 0 : -1} className="sling-tab" onClick={() => onPick(i)} onKeyDown={(e) => move(e, i)}>
             <span className="sling-tab__name">Sling {letter(i)}</span>
             <span className="sling-tab__sum">
-              {s.drawing?.finished && <Icon name="check" size={14} />}
-              {s.drawing?.finished ? `Drawn · ${slingSummary(s)}` : slingSummary(s)}
+              {s.drawing?.finished && <><Icon name="check" size={14} /><span className="sr-only">Drawn: </span></>}
+              {slingSummary(s)}
             </span>
           </button>
         ))}

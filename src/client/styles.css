@@ -51,7 +51,7 @@ table.list th {
 }
 table.list td { padding: 10px 8px; border-bottom: 1px solid var(--line); }
 table.list tbody tr { cursor: pointer; }
-table.list tbody tr:hover { background: var(--wash); }
+@media (hover: hover) and (pointer: fine) { table.list tbody tr:hover { background: var(--wash); } }
 
 .editor > .row { margin-bottom: 16px; }
 .layout { display: flex; gap: 20px; align-items: flex-start; }
@@ -102,6 +102,7 @@ table.list tbody tr:hover { background: var(--wash); }
 .history li.current { font-weight: 500; }
 
 .print-only { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 860px) {
   .layout { flex-direction: column; }

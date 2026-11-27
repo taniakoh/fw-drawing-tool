@@ -30,36 +30,28 @@ typography:
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: "-0.01em"
-  question:
-    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
-    fontSize: "22px"
-    fontWeight: 600
-    lineHeight: 1.3
-  tag-label:
+  title:
     fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
     fontSize: "20px"
     fontWeight: 600
-    letterSpacing: "0.04em"
-  stamp:
-    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
-    fontSize: "17px"
-    fontWeight: 600
-    letterSpacing: "0.06em"
-    fontFeature: "tnum"
+    lineHeight: 1.3
   body:
     fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
-  control:
+  small:
     fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
-    fontSize: "15px"
-    fontWeight: 500
-  label:
-    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
-    fontSize: "13.5px"
+    fontSize: "14px"
     fontWeight: 600
+  caps:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "12px"
+    fontWeight: 600
+    letterSpacing: "0.06em"
 rounded:
+  mark: "4px"
+  inner: "6px"
   input: "8px"
   note: "10px"
   card: "12px"
@@ -77,7 +69,7 @@ components:
   button-primary:
     backgroundColor: "{colors.cc-blue}"
     textColor: "{colors.cc-card}"
-    typography: "{typography.control}"
+    typography: "{typography.body}"
     rounded: "{rounded.pill}"
     padding: "0 18px"
     height: "42px"
@@ -86,7 +78,7 @@ components:
   button-secondary:
     backgroundColor: "{colors.cc-card}"
     textColor: "{colors.cc-blue}"
-    typography: "{typography.control}"
+    typography: "{typography.body}"
     rounded: "{rounded.pill}"
     padding: "0 18px"
     height: "42px"
@@ -214,21 +206,23 @@ C&C's website blues on a cool near-white, with amber reserved for checks and gre
 **Character:** one geometric sans in three weights; hierarchy comes from size and the tracked-caps stamp, not a second face.
 
 ### Hierarchy
-- **Headline** (600, 28px, -0.01em; 24px under 600px): the FW D/O No. and page titles. Customer sits beside it at 20px/500 in Ink 2.
-- **Question** (600, 22px): the Guided question. The Guided/Custom start question is 20px.
-- **Tag Label** (600, 20px, 0.04em, caps; 18px on phones): "SLING A" on the strip.
-- **Stamp** (600, 17px, 0.06em, caps, tabular figures; 15px on phones): the spec line, separated by trailing dots so a wrapped line never starts with one.
-- **Body** (400, 16px, 1.5): running text; controls and inputs at 15px/500.
-- **Label** (600, 13.5px, Ink 2): field labels above inputs. Table heads 12px/600 caps, 0.06em.
+Five sizes, one job each (tokens `--t-headline` · `--t-title` · `--t-body` · `--t-small` · `--t-caps`; `--t-question`, `--t-control` and `--t-label` are role aliases onto them). Nothing on screen uses a size outside these, except the C&C mark (24px, it's the logo), the phone headline (24px) and the drawing's own labels (in drawing units, shared with print).
+- **Headline 28** (600, -0.01em; 24px under 600px): the FW D/O No. and page titles; also the big length and quantity numbers in Guided.
+- **Title 20** (600): the Guided question, dialog titles, the customer beside the D/O No. (500, Ink 2), the "m" beside the length.
+- **Body 16** (400, 1.5; controls 500): running text, every button, input and chip, the stamp line (tracked caps), Materials and Notes headings (600).
+- **Small 14** (Ink 2): field labels (600), notes, the materials table, tab summaries, version and status lines.
+- **Caps 12** (600, tracked): CHECK / SUGGESTION / NOTE, DRAWN, WIRE / CHAIN, the Staging pill, table heads.
+
+Headings run H1 (the FW) then H2 (each Guided question, Materials, Notes), with no skipped levels.
 
 ### Named Rules
-**The Stamp Rule.** Large tracked caps (17px and up) belong to the tag: label, item, spec line, DRAWN. Elsewhere caps appear only as small 11 to 12px labels (table heads, the Check/Suggestion/Note word).
+**The Stamp Rule.** Tracked caps at body size belong to the tag's spec line. Elsewhere caps appear only at 12px (table heads, the Check/Suggestion/Note word, DRAWN, WIRE/CHAIN).
 
 ## Layout
 
 Single column page, max 1280px, padding 28px (16px at 860px and below). The editor is the FW head (back link, D/O No. + customer, Save/Print right) over the header card (four fields in one row from 1100px, two columns below, one under 600px), the test ticks as a wrapping row of toggle chips, then the sling tabs and the one selected sling tag, with a 300px sticky Version history card on the right that drops below at 860px.
 
-Inside a tag, Guided is two columns (questions | live drawing pane) and a finished tag is drawing (1.45fr) | materials and notes (1fr); both collapse to one column when the tag is under 760px (container query). Guided choices are an auto-fill grid of cards at least 150px wide. Spacing steps of 6, 10, 16, 22 and 28px; tags stack 18px apart.
+Inside a tag, Guided is two columns (questions 1fr, at least 320px | live drawing 1.6fr) and a finished tag is drawing (2fr) | materials and notes (1fr); both collapse to one column when the tag is under 760px (container query). The drawing waits until legs and wire or chain are answered (before that it would only show guesses), and the tag shows no WIRE/CHAIN badge until then. A 1-leg sling draws as a short wide strip, so in Guided it sits across the top (up to 760px) with the questions under it (up to 720px); finished, it sits beside the materials like any other sling. Guided asks one thing per step: Legs, Wire or chain, Size, Masterlink (multi-leg), Top end, Bottom end, Add-ons (wire), Length, Quantity. Choice cards sit in a grid that never leaves one card alone on a row: 2 answers in 2 columns, 3 in 3, 4 as 2 × 2, 5 as 3 + 2, and 2 columns when the question is under 340px, where an odd last answer spans the row. Per-leg rows are one grid with the column heads (Fitting, Size, Type code) said once above them. Spacing steps of 6, 10, 16, 22 and 28px; tags stack 18px apart.
 
 ## Elevation & Depth
 
@@ -242,7 +236,7 @@ Flat cards on a tinted ground with one soft shadow; depth otherwise comes from t
 
 ## Shapes
 
-Soft and rounded, scaled with importance: inputs 8px, notes 10px, cards and choice cards 12px, drawing panes 14px, Guided/Custom cards 16px, sling tags 18px (head strip rounded 18px on the top corners only). Every button, chip, search field and status pill is a full pill. The tag hole is a 24px circle filled with the ground colour, punched through the head strip at its left.
+Soft and rounded, scaled with importance: tiny marks inside a control (date segments, the NOT STOCK flag) 4px, a control nested inside an input or popover 6px (outer radius minus padding), inputs 8px, notes 10px, cards and choice cards 12px, drawing panes 14px, Guided/Custom cards 16px, sling tags 18px (head strip rounded 18px on the top corners only). Every button, chip, search field and status pill is a full pill. The tag hole is a 24px circle filled with the ground colour, punched through the head strip at its left.
 
 ## Components
 
@@ -266,7 +260,7 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 `Picker`, the confirm dialog and `PopoverButton` take their keyboard and screen-reader behaviour from React Aria Components (ADR 0002); everything else is plain React. New hard controls (menus, tooltips, tabs) also come from React Aria, styled here.
 
 ### Buttons
-- **Shape:** full pill, 42px minimum height, 18px side padding, 1.5px border; Guided Back/Next are 48px tall and at least 110px wide.
+- **Shape:** full pill, 42px minimum height, 18px side padding, 1.5px border; Guided Back/Next are 48px tall and at least 110px wide; Back is left out on the first question.
 - **Primary:** C&C Blue fill, white text; hover Deep Harbour Blue.
 - **Secondary:** white with Line Strong border and C&C Blue text; hover Pale fill and blue border.
 - **Link:** blue 500 text, underline on hover. The "Add sling" link is a 56px dashed 18px-radius drop zone.
@@ -281,25 +275,25 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 - **Corner Style:** 12px. **Background:** Card White. **Shadow:** Card lift. **Border:** none. **Padding:** 20px 22px.
 
 ### Inputs / Fields
-- **Style:** white, 1.5px Line border, 8px radius, 42px tall, 15px text. Search is a 50px pill.
+- **Style:** white, 1.5px Line border, 8px radius, 42px tall, 16px text. Search is a 50px pill.
 - **Focus:** border turns C&C Blue with a 3px Focus Halo ring.
 
 ### Navigation
-- **Top bar:** 64px C&C Blue; the C&C mark (24px/600, white) and "Fabrication Worksheets" (15px/500, #dbe9ff; hidden under 600px), Staging pill.
-- **Step rail:** a wrapping row of 36px pills, every step named. Done = Pale pill, blue tick disc, blue name, click to go back; current = solid C&C Blue pill, white number disc, bold white name; later = Line outline, outlined number, Disabled Ink name, not clickable yet (full opacity: the global disabled fade would fail contrast).
+- **Top bar:** 64px C&C Blue; the C&C mark (24px/600, white) and "Fabrication Worksheets" (16px/500, #dbe9ff; hidden under 600px), Staging pill.
+- **Step rail:** "Step 3 of 7" (label size, Ink 2) over a thin bar of one 6px segment per step in a 24px-tall button. Done and current = C&C Blue, later = Line. Done segments go back on click (they thicken on hover and say "Back to Size" as a tooltip); later ones wait. Steps already answered but ahead of the current one (after going back, or after "Change answers", which opens every step) are Line Strong and open to click ("Go to Length"), so going back never loses the way forward and the tag keeps its stamps. The question below names the step, so the rail doesn't. (Replaced the row of named step pills, Nov 2026, as too loud.)
 - **Date and time:** React Aria DatePicker / TimeField, never the browser's own inputs (they clip in Poppins and differ per browser). Typed segments dd/mm/yyyy and 12:00 pm (en-SG), 42px, Line border, focused segment solid blue; a calendar button opens a month popover with 40px day circles, selected = solid blue. Screen only; the print shows plain text.
 
 ### Sling Tag (signature)
-One sling on screen at a time. A row of sling tabs (Sling A, B…: name plus a short "Chain · 2 legs" / "Drawn" line, 58px, 12px radius; selected = white with a 2px blue border) sits above the tag, with "+ Add sling" at its end; the printed FW still lists every sling. The tag itself is a white card, 18px radius, Card lift, with a calm white header (1px Line underneath): "Sling A" at 20px/600, a small pill badge WIRE (wire-wash #dcf0fc, Wire Ink) or CHAIN (Pale, C&C Blue), then the stamp line in Ink 2 tracked caps (15px). A stamp animates in once, when its answer is first given (0.34s, scale 1.4 to 0.96 to 1 with a 2px blur clearing, ease cubic-bezier(0.2,0.9,0.25,1)); editing a value, switching slings or opening a saved FW never re-stamps. The DRAWN pill stamps in the same way when the sling is finished. prefers-reduced-motion removes the animation. A finished tag shows a green DRAWN pill with a tick at the right of the header. No coloured head strip and no punched hole (dropped Nov 2026 as too loud).
+One sling on screen at a time. A row of underline sling tabs (Sling A, B…: name plus a short "Chain · 2 legs" line, 58px, no box; one 1px Line rule under the row, selected = 3px C&C Blue underline) sits above the tag, with "+ Add sling" at its end; the printed FW still lists every sling. The tab names the sling and says "Chain · 2 legs" (a green tick when drawn); the tag header does not repeat the name. The tag itself is a white card, 18px radius, Card lift, with a calm white header (1px Line underneath): a small pill badge WIRE (wire-wash #dcf0fc, Wire Ink) or CHAIN (Pale, C&C Blue), then the stamp line in Ink 2 tracked caps (16px). A stamp animates in once, when its answer is first given (0.34s, scale 1.4 to 0.96 to 1 with a 2px blur clearing, ease cubic-bezier(0.2,0.9,0.25,1)); editing a value, switching slings or opening a saved FW never re-stamps. The DRAWN pill stamps in the same way when the sling is finished. prefers-reduced-motion removes the animation. A finished tag shows a green DRAWN pill with a tick at the right of the header. No coloured head strip and no punched hole (dropped Nov 2026 as too loud). Under the finished sling, "Printed description" is one folded line showing the text's start; it opens to the editable description. Folding is screen only (print always shows it), and it is hidden while Guided is open.
 
 ### Choice Cards
-Guided answers: 92px white cards, 12px radius, Line Strong border, a C&C Blue line glyph over the word. Selected = 2px blue border, Pale fill, blue text. Guided/Custom start cards are 150px tall, 16px radius, 52px blue icon, 20px blue title, Ink 2 description.
+Guided answers: 92px white cards, 12px radius, Line Strong border, a C&C Blue line glyph over the word. Every Guided card carries a glyph at 132 × 72: legs (one rope with two eyes, or 2 to 4 legs fanning from a masterlink), wire or chain, the ends, the fittings ("Nothing" has none). Selected = 2px blue border, Pale fill, blue text. A question seen for the first time shows nothing as picked: the answer Guided will use unless someone picks another carries a green "Usual" hint (the masterlink says "Usual for 4 legs"), and turns into a normal picked card once someone answers or the question is passed. Legs and Wire or chain have no usual answer. Wire ends show the four common ones (Thimble eye, Soft eye, Solid thimble, Plain) with a quiet "More ends…" button for the rest; a sling already using a rarer end opens with all of them. "Same for every leg / Different per leg" is not an answer, so it is a small two-way switch instead: 38px pill buttons on a Ground track with a Line border, the chosen side white with blue text and a 1.5px blue inset ring. Guided/Custom start cards are 150px tall, 16px radius, 52px blue icon, 20px blue title, Ink 2 description.
 
 ### Notes (materials and rules)
-Rows of 14px text, 10px radius, icon + word + text: **Check** amber cream with a triangle; **Suggestion** Pale with blue text and a circled i; **Note** Ground with Ink 2. Materials sit in a plain ruled table above them.
+In Guided, a question's notes wait for Next: the first press on a question with a Check or Suggestion shows its notes and stays, and the button then reads "Next anyway" (or "Finish drawing anyway"); a Note alone never holds. Notes show straight away on a question visited again. Enter in any Guided field means Next. Rows of 14px text, 10px radius, icon + word + text: **Check** amber cream with a triangle; **Suggestion** Pale with blue text and a circled i; **Note** Ground with Ink 2. Materials sit in a plain ruled table above them.
 
 ### Line Drawings
-Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) on a Ground pane, labelled in Poppins (lengths 16px, labels 13.5px, quiet labels 12.5px).
+Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) straight on the white tag (no tinted pane), labelled in Poppins (lengths 16, labels 13.5, quiet labels 12.5, in drawing units). Guided and the finished sling draw in the same frame (steadyViewBox), so labels keep their size when a sling is finished. The frame is cropped to the widest sling of that kind and no wider (1 leg 640 × 115, multi-leg 550 × 510), so labels read at 13px or more from 1024px wide.
 
 ## Do's and Don'ts
 

@@ -66,23 +66,25 @@ export function ChoiceCard({ selected, onSelect, title, description, glyph, hint
   );
 }
 
-/** Numbered steps for Guided. Every step shows its name so staff can see what is coming.
- *  Done steps show a tick and can be revisited; later steps are greyed until reached. */
-export function StepRail({ steps, current, onJump }: { steps: string[]; current: number; onJump: (i: number) => void }) {
+/** Where Guided is: "Step 3 of 7" over a thin bar, one segment per step (the question below names the step).
+ *  Done segments can be clicked to go back and say their name on hover. Later ones wait until reached;
+ *  ones already answered (up to `reached`) stay open, so going back never loses the way forward. */
+export function StepRail({ steps, current, reached = current, onJump }: { steps: string[]; current: number; reached?: number; onJump: (i: number) => void }) {
   return (
-    <ol className="ui-steps" aria-label="Steps">
-      {steps.map((s, i) => {
-        const state = i < current ? "done" : i === current ? "cur" : "next";
-        return (
-          <li key={s} className={`is-${state}`} aria-current={state === "cur" ? "step" : undefined}>
-            <button type="button" disabled={state === "next"} onClick={() => onJump(i)} aria-label={`Step ${i + 1}: ${s}`}>
-              <span className="ui-steps__n" aria-hidden="true">{state === "done" ? <Icon name="check" size={14} /> : i + 1}</span>
-              <span className="ui-steps__name">{s}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="ui-steps">
+      <p className="ui-steps__count">Step {current + 1} of {steps.length}</p>
+      <ol className="ui-steps__bar" aria-label="Steps">
+        {steps.map((s, i) => {
+          const state = i < current ? "done" : i === current ? "cur" : i <= reached ? "open" : "next";
+          return (
+            <li key={s} className={`is-${state}`} aria-current={state === "cur" ? "step" : undefined}>
+              <button type="button" disabled={state === "next"} onClick={() => onJump(i)} aria-label={`Step ${i + 1}: ${s}`}
+                title={state === "done" ? `Back to ${s}` : state === "open" ? `Go to ${s}` : s} />
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -115,7 +117,7 @@ export function SlingTag({ label, item, stamps, done, actions, children }: {
   return (
     <section className={`ui-tag${item ? ` ui-tag--${item}` : ""}`} aria-label={label}>
       <header className="ui-tag__strip no-print">
-        <span className="ui-tag__label">{label}</span>
+        {/* The sling tab above names the sling; the header only says what it is. */}
         {item && <span className="ui-tag__item">{item === "chain" ? "Chain" : "Wire"}</span>}
         {stamps.length === 0
           ? <span className="ui-tag__empty">Not drawn yet</span>

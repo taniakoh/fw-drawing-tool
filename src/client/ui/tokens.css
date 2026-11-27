@@ -34,6 +34,8 @@
   --cc-staging-ink: #3d2a00;
 
   /* shape */
+  --r-mark: 4px;   /* tiny marks inside a control: date segments, the NOT STOCK flag */
+  --r-inner: 6px;  /* a control nested inside an 8px input or a 12px popover (outer radius minus padding) */
   --r-input: 8px;
   --r-note: 10px;
   --r-card: 12px;
@@ -46,14 +48,15 @@
 
   /* type: Poppins is bundled (no CDN; the server is offline) */
   --font: "Poppins", system-ui, "Segoe UI", sans-serif;
-  --t-headline: 28px;
-  --t-question: 22px;
-  --t-tag: 20px;
-  --t-stamp: 17px;
-  --t-body: 16px;
-  --t-control: 15px;
-  --t-label: 13.5px;
-  --t-caps: 12px;
+  /* Five sizes, one job each. The role names below are aliases onto them. */
+  --t-headline: 28px;  /* page headline; the big length and quantity numbers */
+  --t-title: 20px;     /* questions, dialog titles, the customer beside the D/O No. */
+  --t-body: 16px;      /* running text and every control */
+  --t-small: 14px;     /* labels, notes, tables, small details */
+  --t-caps: 12px;      /* small tracked caps: CHECK, DRAWN, flags, table heads */
+  --t-question: var(--t-title);
+  --t-control: var(--t-body);
+  --t-label: var(--t-small);
 
   /* sizes: large targets for mixed-comfort staff */
   --h-control: 42px;

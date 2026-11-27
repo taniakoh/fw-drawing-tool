@@ -13,57 +13,77 @@
 
 @media screen {
   .ui-tag__body { container-type: inline-size; }
-  /* Guided asks the quantity itself; the description and quantity fields wait until the drawing is done */
-  .ui-tag:has(.guided) .desc, .ui-tag:has(.guided) .qty, .ui-tag:has(.sling-done) .qty { display: none; }
+  /* Guided asks the quantity itself, so the Qty field is print only; the description waits until the drawing is done */
+  .ui-tag .qty, .ui-tag:has(.guided) .printed { display: none; }
   .pd-svg { color: var(--cc-blue); }
   .pd-svg .pd-len { fill: var(--cc-ink); paint-order: stroke; stroke: var(--cc-card); stroke-width: 5px; stroke-linejoin: round; }
   .pd-svg .pd-label--quiet { fill: var(--cc-ink-2); opacity: 1; }
-  .sling-glyph, .sling-icon { color: var(--cc-blue); }
-  .sling-icon { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
-  .ui-choice:disabled .sling-icon, .ui-choice:disabled .sling-glyph { color: var(--cc-ink-disabled); }
+  .sling-glyph { color: var(--cc-blue); }
+  .ui-choice:disabled .sling-glyph { color: var(--cc-ink-disabled); }
 
-  .sling-start { display: grid; gap: 16px; }
-  .sling-start__options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-
-  .guided { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.35fr); gap: 28px; align-items: start; }
+  .guided { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.6fr); gap: 28px; align-items: start; }
   .guided__main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
   .guided__q { margin: 0 0 14px; font-size: var(--t-question); font-weight: 600; }
-  .guided__q--second { margin-top: 22px; }
-  .guided__choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .guided__choices--dense { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .guided__question { container-type: inline-size; }
+  /* --cols is set per question (4 answers sit 2 x 2, 5 sit 3 + 2), so no card is left alone on a row */
+  .guided__choices { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 10px; }
+  .guided__choices .sling-glyph { max-width: 100%; height: auto; }
+  .guided__more { margin-top: 8px; }
+  .guided__choices + .guided__fields { margin-top: 16px; }
   .guided__fields { display: flex; flex-wrap: wrap; gap: 14px; }
   .guided__fields label { display: grid; gap: 6px; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
-  .guided__fields select { min-width: 9em; }
-  .guided__big { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 500; color: var(--cc-ink-2); }
-  .guided__big input { font-size: 26px; min-height: 58px; width: 4.5em; font-weight: 600; color: var(--cc-ink); }
+  .guided__big { display: inline-flex; align-items: center; gap: 10px; font-size: var(--t-title); font-weight: 500; color: var(--cc-ink-2); }
+  .guided__big input { font-size: var(--t-headline); min-height: 58px; width: 4.5em; font-weight: 600; color: var(--cc-ink); font-variant-numeric: tabular-nums; }
   .guided__fields--after { margin-top: 14px; }
-  .guided__fields input { min-width: 8em; }
-  .guided__seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; max-width: 460px; }
+  /* fields share a row, wrapping only when the column is too narrow for two */
+  .guided__fields > label { flex: 1 1 9em; max-width: 16em; }
+  .guided__fields input, .guided__fields select { width: 100%; min-width: 0; }
+  /* Same / Different per leg: a small two-way switch on a ground track */
+  .guided__seg { display: flex; width: fit-content; gap: 2px; padding: 3px; margin-bottom: 14px; border-radius: var(--r-pill); background: var(--cc-ground); border: 1px solid var(--cc-line); }
+  .guided__seg button {
+    min-height: 38px; padding: 0 16px; border: 0; border-radius: var(--r-pill); white-space: nowrap; background: transparent; color: var(--cc-ink-2);
+    font: inherit; font-size: var(--t-label); font-weight: 600; cursor: pointer; transition: background var(--dur) ease-out, color var(--dur) ease-out;
+  }
+  .guided__seg button[aria-pressed="true"] { background: var(--cc-card); color: var(--cc-blue); box-shadow: inset 0 0 0 1.5px var(--cc-blue); }
   .perleg { display: grid; gap: 10px; }
-  .perleg__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .perleg__row select { min-width: 11em; }
-  .perleg__row input:not([type="number"]) { width: 8.5em; }
-  .perleg__field { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
+  .perleg__row { display: flex; align-items: center; gap: 10px; }
   .perleg__leg { min-width: 3.6em; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
-  .guided__big select { font-size: 18px; min-height: 58px; }
+  /* Ends and fittings per leg: one grid, column heads said once, so every row lines up */
+  .perleg--term, .perleg--fitting { grid-template-columns: 3.6em minmax(0, 14em); column-gap: 10px; row-gap: 8px; }
+  .perleg--fitting { grid-template-columns: 3.6em minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .perleg--term > *, .perleg--fitting > * { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+  .perleg__head { font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
+  .perleg--term select, .perleg--fitting select, .perleg--fitting input { width: 100%; min-width: 0; }
+  .guided__big select { font-size: var(--t-title); min-height: 58px; }
   .guided__nav { display: flex; gap: 12px; }
-  .guided__preview, .sling-done__drawing { background: var(--cc-ground); border-radius: var(--r-pane); padding: 8px; position: sticky; top: 16px; }
+  .guided__preview, .sling-done__drawing { position: sticky; top: 16px; }
   .guided__preview .pd-svg, .sling-done__drawing .pd-svg { max-height: 68vh; }
+  /* A 1-leg sling draws as a short wide strip: in Guided it sits across the top and the questions get the full width;
+     finished, it sits beside the materials like any other sling, without the sticky pane it doesn't need */
+  .guided--one { grid-template-columns: minmax(0, 1fr); }
+  .guided--one .guided__preview { order: -1; position: static; width: 100%; max-width: 760px; justify-self: start; }
+  .guided--one .guided__main { max-width: 720px; }
+  .sling-done--one .sling-done__drawing { position: static; }
 
   .sling-done { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 28px; align-items: start; }
   .sling-done__side { display: grid; gap: 14px; }
-  .materials__title { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
-  .materials__title .muted { font-size: 14px; font-weight: 400; }
+  .materials__title { margin: 0 0 6px; font-size: var(--t-body); font-weight: 600; }
+  .materials__title .muted { font-size: var(--t-small); font-weight: 400; }
   .materials__table { width: 100%; border-collapse: collapse; }
-  .materials__table td { padding: 9px 4px; border-bottom: 1px solid var(--cc-line); font-size: 14.5px; vertical-align: top; }
+  .materials__table td { padding: 9px 4px; border-bottom: 1px solid var(--cc-line); font-size: var(--t-small); vertical-align: top; }
   .materials__qty { text-align: right; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .materials__note { font-size: 13px; }
+  .materials__note { font-size: var(--t-small); }
 }
 
 @media screen {
 @container (max-width: 760px) {
-  .guided, .sling-done, .sling-start__options { grid-template-columns: minmax(0, 1fr); }
+  .guided, .sling-done { grid-template-columns: minmax(0, 1fr); }
   .guided__preview, .sling-done__drawing { position: static; }
+}
+@container (max-width: 340px) {
+  .guided__choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* two columns on a phone: an odd last answer spans the row instead of sitting alone */
+  .guided__choices > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 }
 

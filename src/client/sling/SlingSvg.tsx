@@ -115,9 +115,10 @@ function EndAt({ at, dirDeg, e }: { at: { x: number; y: number }; dirDeg: number
 
 /**
  * A fixed frame for the Guided preview, by leg count, so the drawing keeps a steady size between steps
- * instead of re-cropping as parts and labels are added. Wide enough for the longest end labels.
+ * instead of re-cropping as parts and labels are added. Wide enough for the longest end labels, and no wider,
+ * so the labels stay as large as the pane allows. Screen only.
  */
-export const steadyViewBox = (legs: number) => (legs === 1 ? "-70 40 740 230" : "-30 -10 680 600");
+export const steadyViewBox = (legs: number) => (legs === 1 ? "40 90 640 115" : "25 15 550 510");
 
 type Props = {
   graph: Graph;
