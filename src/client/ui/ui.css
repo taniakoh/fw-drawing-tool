@@ -188,7 +188,9 @@
   .brand__mark { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
   .brand__name { font-size: var(--t-control); font-weight: 500; color: #dbe9ff; }
   .staging { background: var(--cc-staging); color: var(--cc-staging-ink); font-size: var(--t-caps); font-weight: 600; padding: 4px 12px; border-radius: var(--r-pill); }
-  .page { max-width: 1560px; padding: 28px 28px 96px; }
+  /* The page fills the screen up to a very wide monitor; the side gutter grows with the window. */
+  :root { --page-max: 2160px; --page-pad: clamp(28px, 3vw, 64px); }
+  .page { max-width: var(--page-max); padding: 28px var(--page-pad) 96px; }
 
   /* FW list */
   .list-head { margin-bottom: 4px; flex-wrap: wrap; }
@@ -400,10 +402,10 @@
   /* notch / home indicator: paint edge to edge, pad content away from the insets */
   .topbar {
     height: calc(64px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px);
-    padding-left: max(28px, env(safe-area-inset-left, 0px)); padding-right: max(28px, env(safe-area-inset-right, 0px));
+    padding-left: max(var(--page-pad), env(safe-area-inset-left, 0px)); padding-right: max(var(--page-pad), env(safe-area-inset-right, 0px));
   }
   .page {
-    padding-left: max(28px, env(safe-area-inset-left, 0px)); padding-right: max(28px, env(safe-area-inset-right, 0px));
+    padding-left: max(var(--page-pad), env(safe-area-inset-left, 0px)); padding-right: max(var(--page-pad), env(safe-area-inset-right, 0px));
     padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
   .ui-overlay {
