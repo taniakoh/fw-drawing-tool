@@ -13,16 +13,20 @@
 
 @media screen {
   .ui-tag__body { container-type: inline-size; }
-  /* Guided asks the quantity itself, so the Qty field is print only; the description waits until the drawing is done */
-  .ui-tag .qty, .ui-tag:has(.guided) .printed { display: none; }
+  /* Guided asks the quantity itself; the description and quantity fields wait until the drawing is done */
+  .ui-tag:has(.guided) .desc, .ui-tag:has(.guided) .desc-line, .ui-tag:has(.guided) .qty, .ui-tag:has(.sling-done) .qty { display: none; }
   .pd-svg { color: var(--cc-blue); }
   .pd-svg .pd-len { fill: var(--cc-ink); paint-order: stroke; stroke: var(--cc-card); stroke-width: 5px; stroke-linejoin: round; }
   .pd-svg .pd-label--quiet { fill: var(--cc-ink-2); opacity: 1; }
   .sling-glyph { color: var(--cc-blue); }
   .ui-choice:disabled .sling-glyph { color: var(--cc-ink-disabled); }
 
-  .guided { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.6fr); gap: 28px; align-items: start; }
-  .guided__main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+  /* Step row full width on top; question and live drawing side by side under it. */
+  .guided { display: grid; gap: 22px; }
+  .guided > .ui-steps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; scroll-behavior: smooth; }
+  .guided__body { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.6fr); gap: 28px; align-items: start; }
+  .guided__question { min-width: 0; }
   .guided__q { margin: 0 0 14px; font-size: var(--t-question); font-weight: 600; }
   .guided__question { container-type: inline-size; }
   /* --cols is set per question (4 answers sit 2 x 2, 5 sit 3 + 2), so no card is left alone on a row */
@@ -55,14 +59,23 @@
   .perleg__head { font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .perleg--term select, .perleg--fitting select, .perleg--fitting input { width: 100%; min-width: 0; }
   .guided__big select { font-size: var(--t-title); min-height: 58px; }
-  .guided__nav { display: flex; gap: 12px; }
+  /* Back / Next bar pinned to the bottom of the screen while a Guided question is open. */
+  .guided__nav {
+    position: fixed; inset: auto 0 0 0; z-index: 20; background: var(--cc-card);
+    border-top: 1px solid var(--cc-line); box-shadow: 0 -8px 24px -16px rgba(10, 37, 80, 0.25);
+    padding: 12px 28px calc(12px + env(safe-area-inset-bottom));
+  }
+  .guided__nav-in { max-width: 1504px; margin: 0 auto; display: flex; align-items: center; gap: 16px; }
+  .guided__nav-in > .ui-btn--primary { margin-left: auto; }
+  .guided__nav-where { font-size: var(--t-control); color: var(--cc-ink-2); font-variant-numeric: tabular-nums; }
+  .page:has(.guided) { padding-bottom: 120px; }
   .guided__preview, .sling-done__drawing { position: sticky; top: 16px; }
   .guided__preview .pd-svg, .sling-done__drawing .pd-svg { max-height: 68vh; }
   /* A 1-leg sling draws as a short wide strip: in Guided it sits across the top and the questions get the full width;
      finished, it sits beside the materials like any other sling, without the sticky pane it doesn't need */
-  .guided--one { grid-template-columns: minmax(0, 1fr); }
+  .guided--one .guided__body { grid-template-columns: minmax(0, 1fr); }
   .guided--one .guided__preview { order: -1; position: static; width: 100%; max-width: 760px; justify-self: start; }
-  .guided--one .guided__main { max-width: 720px; }
+  .guided--one .guided__question { max-width: 720px; }
   .sling-done--one .sling-done__drawing { position: static; }
 
   .sling-done { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 28px; align-items: start; }
@@ -77,7 +90,7 @@
 
 @media screen {
 @container (max-width: 760px) {
-  .guided, .sling-done { grid-template-columns: minmax(0, 1fr); }
+  .guided__body, .sling-done { grid-template-columns: minmax(0, 1fr); }
   .guided__preview, .sling-done__drawing { position: static; }
 }
 @container (max-width: 340px) {
@@ -91,4 +104,8 @@
   .rule-notes { display: grid; gap: 8px; margin-top: 16px; }
   .rule-notes .materials__title { margin-bottom: 0; }
   .rule-notes__fix { margin-top: 6px; }
+  .materials__qty-field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 10px; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
+  .materials__qty-field input { width: 6em; font-size: var(--t-body); font-weight: 600; color: var(--cc-ink); }
+  .materials__qty-field input:not([type="number"]) { width: 10em; }
+  @media (max-width: 600px) { .guided__nav { padding-inline: 16px; } .guided__nav-where { display: none; } }
 }

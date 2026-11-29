@@ -98,21 +98,25 @@
   .ui-choice__desc { font-size: var(--t-control); font-weight: 400; color: var(--cc-ink-2); line-height: 1.45; text-wrap: pretty; }
 
   /* ---------- step rail ---------- */
-  /* "Step 3 of 7" over a thin segmented bar. Done = blue, click to go back; current = blue; later = line grey. */
-  .ui-steps { display: grid; gap: 4px; }
-  .ui-steps__count { margin: 0; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); font-variant-numeric: tabular-nums; }
-  .ui-steps__bar { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; }
-  .ui-steps__bar li { flex: 1; display: flex; }
-  /* a 6px bar inside a 24px-tall button, so the click target is bigger than the line */
-  .ui-steps__bar button { flex: 1; min-height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; }
-  .ui-steps__bar button::before {
-    content: ""; flex: 1; height: 6px; border-radius: var(--r-pill); background: var(--cc-line);
-    transition: background var(--dur) ease-out, height var(--dur) ease-out;
+  .ui-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 6px; font-size: var(--t-label); }
+  .ui-steps li { display: flex; }
+  .ui-steps button {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px 0 5px;
+    border: 1.5px solid transparent; border-radius: var(--r-pill); background: none; color: var(--cc-ink-2);
+    font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer;
+    transition: background var(--dur) ease-out, border-color var(--dur) ease-out;
   }
-  .ui-steps .is-done button::before, .ui-steps .is-cur button::before { background: var(--cc-blue); }
-  /* answered but ahead of the current question: open to jump to, quieter than done */
-  .ui-steps .is-open button::before { background: var(--cc-line-strong); }
-  .ui-steps .is-cur button, .ui-steps .is-next button { cursor: default; opacity: 1; }
+  .ui-steps__n {
+    width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+    font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .ui-steps .is-done button { color: var(--cc-blue); background: var(--cc-pale); }
+  .ui-steps .is-done button:hover { border-color: var(--cc-blue); }
+  .ui-steps .is-done .ui-steps__n { background: var(--cc-blue); color: #fff; }
+  .ui-steps .is-cur button { background: var(--cc-blue); color: #fff; font-weight: 600; cursor: default; }
+  .ui-steps .is-cur .ui-steps__n { background: #fff; color: var(--cc-blue); }
+  .ui-steps .is-next button { border-color: var(--cc-line); color: var(--cc-ink-disabled); cursor: default; opacity: 1; }
+  .ui-steps .is-next .ui-steps__n { border: 1.5px solid var(--cc-line-strong); }
 
   /* ---------- sling tag ---------- */
   .ui-tag { position: relative; background: var(--cc-card); border-radius: var(--r-tag); box-shadow: var(--shadow-card); overflow: clip; }
@@ -233,18 +237,6 @@
   .drawing { padding: 0; gap: 18px; }
   .sling { border: 0; padding: 0; gap: 0; }
   .sling-placeholder { min-height: 160px; display: grid; place-items: center; text-align: center; padding: 16px; border: 2px dashed var(--cc-line); border-radius: var(--r-pane); color: var(--cc-ink-2); text-wrap: pretty; }
-  /* Printed description: one quiet line until opened. Screen only; print always shows the text. */
-  .printed { border-top: 1px solid var(--cc-line); padding-top: 6px; }
-  .printed__toggle {
-    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 4px; text-align: left;
-    border: 0; border-radius: var(--r-input); background: transparent; color: var(--cc-ink-2); font: inherit; font-size: var(--t-control); cursor: pointer;
-  }
-  .printed__chev { display: inline-flex; color: var(--cc-blue); transition: transform var(--dur) ease-out; }
-  .printed--open .printed__chev { transform: rotate(90deg); }
-  .printed__name { font-weight: 600; color: var(--cc-ink); white-space: nowrap; }
-  .printed__preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .printed:not(.printed--open) .printed__body { display: none; }
-  .printed__body { display: grid; gap: 14px; padding: 6px 0 4px; }
   .desc { display: grid; gap: 6px; }
   .desc__label { font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .sling textarea { min-height: 64px; border: 1.5px solid var(--cc-line); color: var(--cc-ink); }
@@ -258,21 +250,37 @@
   /* Sling switcher: one sling on screen at a time; all of them still print. */
   .sling--off { display: none; }
   /* Plain underline tabs on one ruled line, so they never look like answer cards. */
-  .sling-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 18px; margin-top: 8px; border-bottom: 1px solid var(--cc-line); }
-  .sling-tabs__list { display: flex; flex-wrap: wrap; gap: 0 8px; }
+  .sling-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 8px; }
+  .sling-tabs__list { display: flex; flex-wrap: wrap; gap: 10px; }
   .sling-tab {
-    display: grid; gap: 1px; justify-items: start; min-width: 120px; min-height: 58px; padding: 8px 14px 9px; margin-bottom: -1px; text-align: left;
-    border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: var(--cc-ink-2); font: inherit; cursor: pointer;
-    transition: border-color var(--dur) ease-out;
+    display: inline-flex; align-items: center; gap: 6px; min-width: 120px; min-height: 48px; padding: 8px 18px; text-align: left;
+    border: 1.5px solid var(--cc-line); border-radius: var(--r-card); background: transparent; color: var(--cc-ink-2); font: inherit; cursor: pointer;
+    transition: background var(--dur) ease-out, border-color var(--dur) ease-out;
   }
-  .sling-tab[aria-selected="true"] { border-bottom-color: var(--cc-blue); }
+  .sling-tab:hover { background: var(--cc-card); border-color: var(--cc-line-strong); }
+  .sling-tab[aria-selected="true"] { background: var(--cc-card); border: 2px solid var(--cc-blue); padding: 7.5px 17.5px; box-shadow: var(--shadow-card); }
   .sling-tab__name { font-size: var(--t-body); font-weight: 600; color: var(--cc-ink); }
   .sling-tab[aria-selected="true"] .sling-tab__name { color: var(--cc-blue); }
-  .sling-tab__sum { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
-  .sling-tab__sum .ui-icon { color: var(--cc-ok); }
-  .sling-tabs__add { font-size: var(--t-control); font-weight: 600; min-height: 44px; margin-bottom: 7px; }
-  .sling-tabs__full { font-size: var(--t-small); margin-bottom: 18px; }
+  .sling-tab .ui-icon { color: var(--cc-ok); stroke-width: 2.6; }
+  .sling-tabs__add { font-size: var(--t-control); font-weight: 600; min-height: 44px; }
+  .sling-tabs__full { font-size: 14px; }
   .remove-sling { color: var(--cc-danger); }
+
+  /* FW details fold to one line once D/O No. and Customer are in (screen only: the fields still print). */
+  .grid.header.is-folded, .ticks.is-folded { display: none; }
+  .fw-details { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; background: var(--cc-card); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 12px 14px 12px 22px; }
+  .fw-details__line { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0; flex: 1 1 auto; font-size: var(--t-body); color: var(--cc-ink); font-variant-numeric: tabular-nums; }
+  .fw-details__line > span:not(:last-child)::after { content: "·"; margin: 0 12px; color: var(--cc-ink-2); }
+  .fw-details--open { background: none; box-shadow: none; padding: 0; margin-bottom: -8px; }
+  .fw-details__title { flex: 1; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
+
+  /* Description: one line on screen with Edit; the text box opens on Edit (and always prints). */
+  .desc.is-closed { display: none; }
+  .desc-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: var(--t-control); color: var(--cc-ink); }
+  .desc-line__label { font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
+  .desc-line__text { min-width: 0; overflow-wrap: anywhere; }
+  .desc-line__btn { font-size: var(--t-control); font-weight: 600; }
+  div.desc-line { align-items: center; justify-content: space-between; }
 
   @media (max-width: 860px) {
     .page { padding: 20px 16px 96px; }
@@ -363,9 +371,7 @@
   .ui-iconbtn:hover:not(:disabled) { border-color: var(--cc-blue); background: var(--cc-pale); }
   .ui-chip:hover { border-color: var(--cc-blue); }
   .ui-choice:hover:not(:disabled) { border-color: var(--cc-blue); background: var(--cc-pale); }
-  .ui-steps .is-done button:hover::before, .ui-steps .is-open button:hover::before { height: 10px; }
   table.list tbody tr:hover { background: var(--cc-pale); }
-  .sling-tab:hover:not([aria-selected="true"]) { border-bottom-color: var(--cc-line-strong); }
   .ticks .ui-chip:hover { border-color: var(--cc-blue); }
   .ui-dt:hover:not([data-focus-within]) { border-color: var(--cc-line-strong); }
 }
@@ -384,8 +390,6 @@
   }
   .ui-btn:active:not(:disabled), .ui-iconbtn:active:not(:disabled), .ui-choice:active:not(:disabled),
   .ui-chip:active { border-color: var(--cc-blue); background: var(--cc-pale); }
-  .sling-tab:active { border-bottom-color: var(--cc-blue); }
-  .ui-steps .is-done button:active::before, .ui-steps .is-open button:active::before { background: var(--cc-blue-deep); }
   .ui-btn--primary:active:not(:disabled) { background: var(--cc-blue-deep); border-color: var(--cc-blue-deep); }
   .ui-btn--quiet:active:not(:disabled) { background: none; text-decoration: underline; }
   /* a small press; colour above stays the static cue. Not on text links or the big start cards. */

@@ -2,16 +2,6 @@
   "detector": {
     "ignoreRules": [],
     "ignoreFiles": [],
-    "ignoreValues": [
-      {
-        "rule": "border-accent-on-rounded",
-        "value": "*",
-        "files": [
-          "src/client/ui/ui.css"
-        ],
-        "createdAt": "2026-11-26T19:38:49.488Z",
-        "reason": "Claude triage: .sling-tab sets border-radius: 0; the 3px bottom border is an underline tab indicator, not an accent on a rounded card"
-      }
-    ]
+    "ignoreValues": []
   }
 }

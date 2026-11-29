@@ -66,25 +66,34 @@ export function ChoiceCard({ selected, onSelect, title, description, glyph, hint
   );
 }
 
-/** Where Guided is: "Step 3 of 7" over a thin bar, one segment per step (the question below names the step).
- *  Done segments can be clicked to go back and say their name on hover. Later ones wait until reached;
- *  ones already answered (up to `reached`) stay open, so going back never loses the way forward. */
+/** Numbered steps for Guided, on one row. Every step shows its name so staff can see what is coming.
+ *  Steps up to `reached` show a tick and can be revisited; later steps are greyed until reached.
+ *  On a narrow screen the row slides sideways and keeps the current step in view. */
 export function StepRail({ steps, current, reached = current, onJump }: { steps: string[]; current: number; reached?: number; onJump: (i: number) => void }) {
+  const ref = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    const cur = row?.querySelector<HTMLElement>("[aria-current]");
+    if (!row || !cur || row.scrollWidth <= row.clientWidth) return;
+    const left = cur.offsetLeft - row.offsetLeft;
+    if (left < row.scrollLeft || left + cur.offsetWidth > row.scrollLeft + row.clientWidth) {
+      row.scrollLeft = Math.max(0, left - (row.clientWidth - cur.offsetWidth) / 2);
+    }
+  }, [current, steps.length]);
   return (
-    <div className="ui-steps">
-      <p className="ui-steps__count">Step {current + 1} of {steps.length}</p>
-      <ol className="ui-steps__bar" aria-label="Steps">
-        {steps.map((s, i) => {
-          const state = i < current ? "done" : i === current ? "cur" : i <= reached ? "open" : "next";
-          return (
-            <li key={s} className={`is-${state}`} aria-current={state === "cur" ? "step" : undefined}>
-              <button type="button" disabled={state === "next"} onClick={() => onJump(i)} aria-label={`Step ${i + 1}: ${s}`}
-                title={state === "done" ? `Back to ${s}` : state === "open" ? `Go to ${s}` : s} />
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+    <ol ref={ref} className="ui-steps" aria-label="Steps">
+      {steps.map((s, i) => {
+        const state = i === current ? "cur" : i < current || i <= reached ? "done" : "next";
+        return (
+          <li key={s} className={`is-${state}`} aria-current={state === "cur" ? "step" : undefined}>
+            <button type="button" disabled={state === "next"} onClick={() => onJump(i)} aria-label={`Step ${i + 1}: ${s}`}>
+              <span className="ui-steps__n" aria-hidden="true">{state === "done" ? <Icon name="check" size={14} /> : i + 1}</span>
+              <span className="ui-steps__name">{s}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
