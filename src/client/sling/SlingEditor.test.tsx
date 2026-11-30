@@ -68,7 +68,7 @@ describe("Guided drawing of a 1-leg wire sling", () => {
     expect(within(tag).getByText("Drawn")).toBeTruthy();
     expect(stampsOf()).toEqual(["20mm 6x24 FC", "1 leg", "4 m", "Qty 2 lengths"]);
     expect(materialRows()).toEqual([
-      "Wire rope 20mm 6x24 FC galv1 × 4 m, × 28 m finished",
+      "Wire rope, 20mm thick (6x24 FC galv)1 leg × 4 m, × 2 lengths, measured end to end8 m total",
       "Thimble 20mm (JIS)4",
       "Ferrule 20mm aluminium4",
     ]);
@@ -121,7 +121,7 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     expect(within(tag).getByText("Drawn")).toBeTruthy();
     expect(stampsOf()).toEqual(["16mm Alloy", "4 legs", "6 m", "Qty 1 set"]);
     expect(materialRows()).toEqual([
-      "Chain 16mm Alloy4 × 6 m24 m finished",
+      "Chain, 16mm thick (Alloy)4 legs × 6 m, measured end to end24 m total",
       "Masterlink assembly 38mm1",
       "Hammerlock 16mm + 3 link4",
       "Clevis grab hook 16mm (LHS)2",
@@ -378,5 +378,39 @@ describe("Finished sling", () => {
     await user.click(screen.getByRole("button", { name: "Step 8: Quantity" }));
     await user.click(screen.getByRole("button", { name: "Finish drawing" }));
     expect(screen.getByTestId("description").textContent).toBe("Per customer drawing 4471");
+  });
+});
+
+describe("Printed FW", () => {
+  const printedDrawing = () => document.querySelector(".paper-only.sling-print__drawing svg");
+  const printedMaterials = () => screen.queryByRole("region", { name: "Printed materials" });
+
+  it("prints a finished sling's drawing and materials, print-only, with the description and qty between them", () => {
+    const s = SAMPLE_SPECS.altechA;
+    render(<Harness start={{ description: "Altech A", quantity: "2 sets", drawing: { source: "guided", spec: s, graph: layout(s), finished: true } }} />);
+    const drawing = printedDrawing();
+    const mats = printedMaterials();
+    expect(drawing).not.toBeNull();
+    expect(mats?.closest(".paper-only")).not.toBeNull();
+    // drawing, then the sling's own fields, then materials
+    const desc = screen.getByTestId("description");
+    expect(drawing!.compareDocumentPosition(desc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(desc.compareDocumentPosition(mats!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // same lines as the Materials list on screen
+    const rows = (name: string) => within(screen.getByRole("region", { name })).getAllByRole("row").map((r) => r.textContent);
+    expect(rows("Printed materials")).toEqual(rows("Materials"));
+  });
+
+  it("prints a drawing changed in Custom", () => {
+    const s = SAMPLE_SPECS.holeeA;
+    render(<Harness start={{ description: "", quantity: "1 set", drawing: { source: "custom", spec: s, graph: layout(s), finished: true } }} />);
+    expect(printedDrawing()).not.toBeNull();
+    expect(printedMaterials()).not.toBeNull();
+  });
+
+  it("prints nothing for a Guided drawing that isn't finished, since it still holds default answers", () => {
+    render(<Harness />);
+    expect(printedDrawing()).toBeNull();
+    expect(printedMaterials()).toBeNull();
   });
 });

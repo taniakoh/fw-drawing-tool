@@ -270,8 +270,10 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
                     <span className="desc__label no-print">Description <span className="muted">(prints on the FW)</span></span>
                     <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length"
                       autoFocus={editingDesc === i} />
+                    {/* a textarea doesn't grow on paper, so the description prints as text */}
+                    <span className="paper-only desc__print">{s.description}</span>
                   </label>
-                  <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
+                  <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /><span className="paper-only qty__print">{s.quantity}</span></label>
                   {data.slings.length > 1 && (
                     <Button variant="quiet" className="no-print remove-sling" onClick={() => void removeSling(i)}>Remove sling {letter(i)}</Button>
                   )}

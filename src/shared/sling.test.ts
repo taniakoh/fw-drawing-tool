@@ -31,8 +31,8 @@ describe("layout", () => {
 
 describe("materials", () => {
   it("lists the rope and one thimble and ferrule per thimble eye (Singmar, 2 lengths)", () => {
-    expect(materials(layout(singmar), "2")).toEqual([
-      { item: "Wire rope 20mm 6x24 FC galv", qty: "8 m finished", note: "1 × 4 m, × 2" },
+    expect(materials(layout(singmar), "2 lengths")).toEqual([
+      { item: "Wire rope, 20mm thick (6x24 FC galv)", qty: "8 m total", note: "1 leg × 4 m, × 2 lengths, measured end to end" },
       { item: "Thimble 20mm (JIS)", qty: "4" },
       { item: "Ferrule 20mm aluminium", qty: "4" },
     ]);
@@ -45,8 +45,8 @@ describe("materials", () => {
       bottoms: [{ ...singmar.bottoms[0]!, term: "plain" }],
       lengths: [6], qty: "1",
     };
-    expect(materials(layout(sms), "1")).toEqual([
-      { item: "Wire rope 10mm 6x37 FC galv", qty: "6 m finished", note: "1 × 6 m" },
+    expect(materials(layout(sms), "1 length")).toEqual([
+      { item: "Wire rope, 10mm thick (6x37 FC galv)", qty: "6 m total", note: "1 leg × 6 m, measured end to end" },
       { item: "Thimble 10mm (JIS)", qty: "1" },
       { item: "Ferrule 10mm aluminium", qty: "1" },
     ]);
@@ -77,8 +77,8 @@ describe("multi-leg and chain slings (sample FWs)", () => {
   });
 
   it("lists Altech B's chain, assembly, 4 hammerlocks, 2 grab hooks (LHS) and 2 clevis hooks Bk", () => {
-    expect(materials(layout(SAMPLE_SPECS.altechB), "1")).toEqual([
-      { item: "Chain 16mm Alloy", qty: "24 m finished", note: "4 × 6 m" },
+    expect(materials(layout(SAMPLE_SPECS.altechB), "1 set")).toEqual([
+      { item: "Chain, 16mm thick (Alloy)", qty: "24 m total", note: "4 legs × 6 m, measured end to end" },
       { item: "Masterlink assembly 38mm", qty: "1" },
       { item: "Hammerlock 16mm + 3 link", qty: "4" },
       { item: "Clevis grab hook 16mm (LHS)", qty: "2" },
@@ -89,8 +89,8 @@ describe("multi-leg and chain slings (sample FWs)", () => {
   it("lists Ho Lee A's rope as 2 × 6 m + 2 × 8.5 m on a single 45mm Gunnebo PO masterlink", () => {
     const g = layout(SAMPLE_SPECS.holeeA);
     expect(g.nodes.map((n) => [n.kind, n.size, n.code])).toEqual([["masterlink", "45", "Gunnebo PO"]]);
-    expect(materials(g, "1")).toEqual([
-      { item: "Wire rope 24mm 6x36 IWRC galv", qty: "29 m finished", note: "2 × 6 m + 2 × 8.5 m" },
+    expect(materials(g, "1 set")).toEqual([
+      { item: "Wire rope, 24mm thick (6x36 IWRC galv)", qty: "29 m total", note: "2 legs × 6 m + 2 legs × 8.5 m, measured end to end" },
       { item: "Masterlink 45mm Gunnebo PO", qty: "1" },
       { item: "Thimble 24mm (JIS)", qty: "8" },
       { item: "Ferrule 24mm aluminium", qty: "8" },
@@ -98,8 +98,8 @@ describe("multi-leg and chain slings (sample FWs)", () => {
   });
 
   it("multiplies Altech A's materials by 2 sets", () => {
-    expect(materials(layout(SAMPLE_SPECS.altechA), "2")).toEqual([
-      { item: "Wire rope 16mm 6x36 IWRC galv", qty: "16 m finished", note: "4 × 2 m, × 2" },
+    expect(materials(layout(SAMPLE_SPECS.altechA), "2 sets")).toEqual([
+      { item: "Wire rope, 16mm thick (6x36 IWRC galv)", qty: "16 m total", note: "4 legs × 2 m, × 2 sets, measured end to end" },
       { item: "Masterlink assembly 25mm", qty: "2" },
       { item: "Thimble 16mm (JIS)", qty: "16" },
       { item: "Ferrule 16mm aluminium", qty: "16" },
@@ -108,8 +108,8 @@ describe("multi-leg and chain slings (sample FWs)", () => {
   });
 
   it("gives Ho Lee B four lengths' worth of soft-eye ferrules", () => {
-    expect(materials(layout(SAMPLE_SPECS.holeeB), "4")).toEqual([
-      { item: "Wire rope 26mm 6x36 IWRC galv", qty: "24 m finished", note: "1 × 6 m, × 4" },
+    expect(materials(layout(SAMPLE_SPECS.holeeB), "4 lengths")).toEqual([
+      { item: "Wire rope, 26mm thick (6x36 IWRC galv)", qty: "24 m total", note: "1 leg × 6 m, × 4 lengths, measured end to end" },
       { item: "Ferrule 26mm aluminium", qty: "8" },
     ]);
   });

@@ -106,8 +106,12 @@ export function layout(s: Spec): Graph {
   return { nodes: [head], legs };
 }
 
-const ropeName = (r: RopeSpec) =>
-  r.material === "chain" ? `Chain ${r.size}mm ${r.grade}`.trim() : `Wire rope ${r.size}mm ${r.construction} ${r.finish}`.trim();
+/** In plain words for the materials list: "Wire rope, 16mm thick (6x36 IWRC galv)", "Chain, 16mm thick (Alloy)". */
+const ropeName = (r: RopeSpec) => {
+  const kind = r.material === "chain" ? [r.grade] : [r.construction, r.finish];
+  const extra = kind.filter(Boolean).join(" ");
+  return `${r.material === "chain" ? "Chain" : "Wire rope"}, ${r.size}mm thick${extra ? ` (${extra})` : ""}`;
+};
 /** A part on the materials list: "Shackle 4.75T Bow Sp", "Masterlink assembly 38mm". */
 const listItem = (label: string, size: string, code: string) => [label, size ? sized(size) : "(no size)", code].filter(Boolean).join(" ");
 /** A part in the description line: "4.75T shackle Bow Sp", "38mm masterlink assembly". */
@@ -128,9 +132,12 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
   for (const [name, lens] of byRope) {
     const groups = new Map<number, number>();
     lens.forEach((m) => groups.set(m, (groups.get(m) ?? 0) + 1));
-    const desc = [...groups].map(([m, c]) => `${c} × ${metres(m)}`).join(" + ");
+    const desc = [...groups].map(([m, c]) => `${c} ${c === 1 ? "leg" : "legs"} × ${metres(m)}`).join(" + ");
     const total = lens.reduce((a, b) => a + b, 0) * qty;
-    lines.push({ item: name, qty: `${metres(total)} finished`, note: `${desc}${qty > 1 ? `, × ${qty}` : ""}` });
+    // "× 2 sets" / "× 4 lengths", in the unit the quantity was written in
+    const unit = qtyText.match(/\b(sets?|lengths?)\b/i)?.[1]?.toLowerCase().replace(/s$/, "");
+    const times = qty > 1 ? `, × ${qty}${unit ? ` ${unit}s` : ""}` : "";
+    lines.push({ item: name, qty: `${metres(total)} total`, note: `${desc}${times}, measured end to end` });
   }
   for (const n of g.nodes) add(listItem(NODE_LABEL[n.kind], n.size, n.code));
   for (const l of g.legs) {
