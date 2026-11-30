@@ -169,7 +169,7 @@
 
   /* ========== app shell ========== */
   .topbar { background: var(--cc-blue); border-bottom: 0; padding: 0 28px; height: 64px; color: #fff; }
-  .topbar .brand { display: flex; align-items: baseline; gap: 12px; color: #fff; min-height: 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+  .topbar .brand { display: flex; align-items: baseline; gap: 12px; color: #fff; min-height: 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; text-decoration: none; }
   .brand__mark { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
   .brand__name { font-size: var(--t-control); font-weight: 500; color: #dbe9ff; }
   .staging { background: var(--cc-staging); color: var(--cc-staging-ink); font-size: 12.5px; font-weight: 600; padding: 4px 12px; border-radius: var(--r-pill); }
@@ -184,7 +184,8 @@
   table.list td:last-child { white-space: nowrap; }
   table.list tbody tr:last-child td { border-bottom: 0; }
   table.list tbody tr:hover { background: var(--cc-pale); }
-  .do-no { font-size: var(--t-body); font-weight: 600; letter-spacing: 0.02em; }
+  .do-no { font-size: var(--t-body); font-weight: 600; letter-spacing: 0.02em; color: var(--cc-blue); text-decoration: none; text-underline-offset: 3px; }
+  .do-no:hover { text-decoration: underline; }
 
   /* FW editor */
   .editor-bar { align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
