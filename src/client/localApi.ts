@@ -17,7 +17,8 @@ interface Store {
   fws: StoredFw[];
 }
 
-const KEY = "fw-demo-v1";
+// v2: the samples come with drawings; a browser that stored v1 starts fresh so it sees them (v1 is left as it was).
+const KEY = "fw-demo-v2";
 let memory: Store | null = null;
 
 function load(): Store {
