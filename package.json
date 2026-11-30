@@ -9,6 +9,7 @@
     "test": "vitest run",
     "dev": "concurrently -n api,web \"tsx watch src/server/main.ts\" \"vite\"",
     "build": "vite build && tsup src/server/main.ts --format esm --out-dir dist/server --external better-sqlite3",
+    "build:demo": "vite build --mode demo && node -e \"require('fs').copyFileSync('dist/demo/index.html', 'dist/demo/404.html')\"",
     "start": "node dist/server/main.js",
     "typecheck": "tsc"
   },

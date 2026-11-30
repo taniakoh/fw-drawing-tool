@@ -1,0 +1,111 @@
+/**
+ * Frontend-only stand-in for the server API (`npm run build:demo`).
+ * Same rules as src/server/repo.ts: every save is a new version, a revert
+ * copies an old version forward, nothing is overwritten or deleted.
+ * Data lives in this browser's localStorage, or in memory if that's blocked.
+ */
+import { emptyFw, type FwData, type FwDetail, type FwSummary, type FwVersionInfo } from "../shared/fw";
+import { SAMPLES } from "../shared/samples";
+
+interface StoredFw {
+  id: number;
+  createdAt: string;
+  versions: (FwVersionInfo & { data: FwData })[];
+}
+interface Store {
+  nextId: number;
+  fws: StoredFw[];
+}
+
+const KEY = "fw-demo-v1";
+let memory: Store | null = null;
+
+function load(): Store {
+  if (memory) return memory;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return (memory = JSON.parse(raw) as Store);
+  } catch {
+    // localStorage blocked (sandboxed frame): fall through to a fresh store
+  }
+  memory = { nextId: 1, fws: [] };
+  for (const s of SAMPLES) insert(memory, { ...emptyFw(s.date ?? ""), ...s }, "Sample");
+  persist();
+  return memory;
+}
+
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(memory));
+  } catch {
+    // in-memory only
+  }
+}
+
+const now = () => new Date().toISOString();
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+function current(fw: StoredFw) {
+  return fw.versions[fw.versions.length - 1]!;
+}
+
+function summary(fw: StoredFw): FwSummary {
+  const v = current(fw);
+  return { id: fw.id, doNo: v.data.doNo, customer: v.data.customer, currentVersion: v.version, updatedAt: v.savedAt };
+}
+
+function detail(fw: StoredFw): FwDetail {
+  return {
+    ...summary(fw),
+    data: clone(current(fw).data),
+    versions: [...fw.versions].reverse().map(({ version, savedAt, note }) => ({ version, savedAt, note })),
+  };
+}
+
+function insert(store: Store, data: FwData, note: string): StoredFw {
+  const ts = now();
+  const fw: StoredFw = { id: store.nextId++, createdAt: ts, versions: [{ version: 1, savedAt: ts, note, data: clone(data) }] };
+  store.fws.push(fw);
+  return fw;
+}
+
+function find(id: number): StoredFw {
+  const fw = load().fws.find((f) => f.id === id);
+  if (!fw) throw new Error("404 Not found");
+  return fw;
+}
+
+function save(id: number, data: FwData, note: string): FwDetail {
+  const fw = find(id);
+  fw.versions.push({ version: current(fw).version + 1, savedAt: now(), note, data: clone(data) });
+  persist();
+  return detail(fw);
+}
+
+export const localApi = {
+  list: async (q: string): Promise<FwSummary[]> => {
+    const term = q.trim().toLowerCase();
+    return load()
+      .fws.map(summary)
+      .filter((s) => !term || s.doNo.toLowerCase().includes(term) || s.customer.toLowerCase().includes(term))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  },
+  get: async (id: number): Promise<FwDetail> => detail(find(id)),
+  create: async (data: FwData): Promise<FwDetail> => {
+    const fw = insert(load(), data, "Created");
+    persist();
+    return detail(fw);
+  },
+  save: async (id: number, data: FwData): Promise<FwDetail> => save(id, data, "Saved"),
+  revert: async (id: number, v: number): Promise<FwDetail> => {
+    const old = find(id).versions.find((x) => x.version === v);
+    if (!old) throw new Error("404 Not found");
+    return save(id, old.data, `Reverted to version ${v}`);
+  },
+  duplicate: async (id: number): Promise<FwDetail> => {
+    const src = detail(find(id));
+    const fw = insert(load(), src.data, `Duplicated from ${src.doNo || `FW ${id}`}`);
+    persist();
+    return detail(fw);
+  },
+};

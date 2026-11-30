@@ -6,7 +6,8 @@ import { SlingEditor } from "./sling/SlingEditor";
 import { FwBar } from "./FwBar";
 import { useConfirm } from "./ui/aria";
 import { UiKit } from "./ui/UiKit";
-import { useRoute } from "./route";
+import { hrefOf, useRoute } from "./route";
+import { envLabel } from "./env";
 import { tagStamps } from "../shared/sling";
 import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
@@ -55,11 +56,11 @@ function Screens() {
 function AppTopbar({ onHome }: { onHome: () => void }) {
   return (
     <header className="topbar no-print">
-      <a className="brand" href="/" onClick={(e) => { if (plainClick(e)) { e.preventDefault(); onHome(); } }}>
+      <a className="brand" href={hrefOf({ kind: "list" })} onClick={(e) => { if (plainClick(e)) { e.preventDefault(); onHome(); } }}>
         <span className="brand__mark" aria-hidden="true">C&amp;C</span>
         <span className="brand__name">Fabrication Worksheets</span>
       </a>
-      <span className="staging">Staging · made-up data</span>
+      <span className="staging">{envLabel}</span>
     </header>
   );
 }
@@ -93,7 +94,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
             {rows.map((r) => (
               <tr key={r.id} onClick={() => onOpen(r.id)}>
                 <td>
-                  <a className="do-no" href={`/fw/${r.id}`} onClick={(e) => { e.stopPropagation(); if (plainClick(e)) { e.preventDefault(); onOpen(r.id); } }}>
+                  <a className="do-no" href={hrefOf({ kind: "fw", id: r.id })} onClick={(e) => { e.stopPropagation(); if (plainClick(e)) { e.preventDefault(); onOpen(r.id); } }}>
                     {r.doNo || "(no D/O No.)"}
                   </a>
                 </td>

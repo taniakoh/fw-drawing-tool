@@ -5,6 +5,7 @@ import { TEST_TICKS, type FwData } from "../shared/fw";
 import { IconPopoverButton } from "./ui/aria";
 import { ToggleChip } from "./ui/controls";
 import { Icon } from "./ui/Icon";
+import { envLabel } from "./env";
 
 type Set = <K extends keyof FwData>(k: K, v: FwData[K]) => void;
 
@@ -97,7 +98,7 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, save, mo
       </div>
       {meta && <span className="fw-bar__meta">{meta}</span>}
       <div className="fw-bar__right">
-        <span className="staging">Staging · made-up data</span>
+        <span className="staging">{envLabel}</span>
         {unsaved && <span className="unsaved" role="status">Unsaved changes</span>}
         {save}
         <IconPopoverButton label="More actions" icon="more">{more}</IconPopoverButton>
