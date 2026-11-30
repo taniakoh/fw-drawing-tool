@@ -21,6 +21,19 @@ export function pathOf(view: View): string {
   return "/";
 }
 
+/** Where the app is served from: "" normally, "/fw-drawing-tool" for the GitHub Pages demo. */
+const BASE = import.meta.env.BASE_URL.replace(/\/+$/, "");
+
+/** The real address of a view, including the base path. Use for hrefs and history. */
+export function hrefOf(view: View): string {
+  return BASE + pathOf(view);
+}
+
+function currentView(): View {
+  const p = location.pathname;
+  return parseRoute(BASE && p.startsWith(BASE) ? p.slice(BASE.length) || "/" : p);
+}
+
 type Go = (next: View, opts?: { replace?: boolean }) => void;
 export type LeaveGuard = { isDirty: () => boolean; confirmLeave: () => Promise<boolean> };
 
@@ -29,7 +42,7 @@ export type LeaveGuard = { isDirty: () => boolean; confirmLeave: () => Promise<b
  * With unsaved changes, leaving (in-app links or the browser's Back/Forward) asks first.
  */
 export function useRoute(guard: LeaveGuard): [View, Go] {
-  const [view, setView] = useState<View>(() => parseRoute(location.pathname));
+  const [view, setView] = useState<View>(currentView);
   const viewRef = useRef(view);
   const guardRef = useRef(guard);
   guardRef.current = guard;
@@ -41,8 +54,8 @@ export function useRoute(guard: LeaveGuard): [View, Go] {
   }, []);
 
   const go = useCallback<Go>(async (next, opts) => {
-    const path = pathOf(next);
-    if (path === pathOf(viewRef.current)) return;
+    const path = hrefOf(next);
+    if (path === hrefOf(viewRef.current)) return;
     // Replacing is for "same screen, new address" (a new FW just got its id): nothing to lose.
     if (!opts?.replace && guardRef.current.isDirty() && !(await guardRef.current.confirmLeave())) return;
     if (opts?.replace) history.replaceState(null, "", path);
@@ -52,7 +65,7 @@ export function useRoute(guard: LeaveGuard): [View, Go] {
 
   useEffect(() => {
     const onPop = async () => {
-      const target = parseRoute(location.pathname);
+      const target = currentView();
       if (leaving.current || !guardRef.current.isDirty()) {
         leaving.current = false;
         show(target);
@@ -60,7 +73,7 @@ export function useRoute(guard: LeaveGuard): [View, Go] {
       }
       // The browser has already moved. Put this screen's address back while we ask.
       // The target entry is then directly behind it, so a confirmed leave is one step back.
-      history.pushState(null, "", pathOf(viewRef.current));
+      history.pushState(null, "", hrefOf(viewRef.current));
       if (!(await guardRef.current.confirmLeave())) return;
       leaving.current = true;
       history.back();
