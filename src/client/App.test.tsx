@@ -84,6 +84,24 @@ describe("Every FW has its own address", () => {
     expect(location.pathname).toBe("/");
   });
 
+  it("says what's missing when Create FW is pressed without a D/O No.", async () => {
+    const user = userEvent.setup();
+    start("/fw/new");
+    await user.type(await screen.findByLabelText("Customer"), "Singmar");
+    await user.click(screen.getByRole("button", { name: "Create FW" }));
+
+    expect(screen.getByText("Needed to save")).toBeTruthy();
+    const doNo = screen.getByLabelText("D/O No.");
+    expect(doNo.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(doNo);
+    expect(location.pathname).toBe("/fw/new");
+
+    await user.type(doNo, "10/0002");
+    await user.click(screen.getByRole("button", { name: "Create FW" }));
+    await screen.findByText(/FW-2 · version 1/);
+    expect(location.pathname).toBe("/fw/2");
+  });
+
   it("says so when the address names an FW that doesn't exist", async () => {
     start("/fw/999");
     expect(await screen.findByRole("heading", { name: "FW-999 not found" })).toBeTruthy();

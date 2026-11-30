@@ -230,6 +230,12 @@
   .fw-details__pair input[type="time"] { max-width: 8em; }
   .fw-details__tests { display: flex; flex-wrap: wrap; gap: 8px; }
   .fw-details__tests .ui-chip { justify-content: flex-start; padding: 0 14px 0 12px; }
+  /* Save pressed with a required field empty: red line + words (never colour alone) */
+  .fw-details__field.is-missing input { border-color: var(--cc-danger); }
+  .fw-details__field.is-missing input:focus { box-shadow: 0 0 0 3px var(--cc-danger-line); }
+  .fw-details__label { display: grid; gap: 6px; min-width: 0; }
+  .fw-details__label > span { font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
+  .fw-details__need { margin: 0; font-size: var(--t-label); font-weight: 600; color: var(--cc-danger); }
   .fw-details__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; min-height: var(--h-control); font-size: var(--t-label); }
   @media (prefers-reduced-motion: reduce) { .fw-bar__title > .ui-icon { transition: none; } }
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TEST_TICKS, type FwData } from "../shared/fw";
 import { IconPopoverButton } from "./ui/aria";
-import { ToggleChip } from "./ui/controls";
+import { Button, ToggleChip } from "./ui/controls";
 import { Icon } from "./ui/Icon";
 import { envLabel } from "./env";
 
@@ -12,7 +12,7 @@ type Set = <K extends keyof FwData>(k: K, v: FwData[K]) => void;
 const fmt = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
 const missing = (d: FwData) => !d.doNo.trim() || !d.customer.trim();
 
-export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, save, more }: {
+export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, onSave, more }: {
   data: FwData;
   set: Set;
   /** a new FW not yet created: its details open pinned, since D/O No. and customer are needed to save */
@@ -23,7 +23,10 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, save, mo
   meta: string | null;
   onHome: () => void;
   unsaved: boolean;
-  save: ReactNode;
+  /** a save is in flight */
+  busy: boolean;
+  /** called by Save / Create FW once D/O No. and customer are filled in */
+  onSave: () => void;
   /** the More menu's contents: Print, Duplicate, version history */
   more: ReactNode;
 }) {
@@ -32,6 +35,16 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, save, mo
   const timer = useRef<number | undefined>(undefined);
   const job = useRef<HTMLDivElement>(null);
   const open = pinned || hover;
+  // Save/Create FW was pressed with D/O No. or customer empty: show which, and where.
+  const [tried, setTried] = useState(false);
+  const [focusField, setFocusField] = useState<"doNo" | "customer" | null>(null);
+  const doNoRef = useRef<HTMLInputElement>(null);
+  const customerRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focusField) return;
+    (focusField === "doNo" ? doNoRef : customerRef).current?.focus();
+    setFocusField(null);
+  }, [focusField, open]);
 
   // Pinned: Esc or a click outside closes it.
   useEffect(() => {
@@ -50,6 +63,19 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, save, mo
   const close = () => { setPinned(false); setHover(false); };
 
   const title = data.doNo ? `D/O ${data.doNo}` : saved ? "No D/O No." : "New FW";
+  const needDoNo = !data.doNo.trim();
+  const needCustomer = !data.customer.trim();
+  // Never a dead button: with D/O No. or customer missing, Save opens the details at the empty field.
+  const submit = () => {
+    if (needDoNo || needCustomer) {
+      setTried(true);
+      setPinned(true);
+      setFocusField(needDoNo ? "doNo" : "customer");
+      return;
+    }
+    onSave();
+  };
+  const nothingToSave = saved && !unsaved;
   const tests = TEST_TICKS.filter((t) => data.ticks[t.key]).length;
 
   return (
@@ -71,8 +97,21 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, save, mo
         {open && (
           <div className="fw-details" id="fw-details" role="group" aria-label="FW details">
             <div className="fw-details__grid">
-              <label className="fw-details__field"><span>D/O No.</span><input value={data.doNo} onChange={(e) => set("doNo", e.target.value)} placeholder="09/0974" /></label>
-              <label className="fw-details__field"><span>Customer</span><input value={data.customer} onChange={(e) => set("customer", e.target.value)} /></label>
+              {/* the hint sits outside the label so it describes the field without becoming part of its name */}
+              <div className={`fw-details__field${tried && needDoNo ? " is-missing" : ""}`}>
+                <label className="fw-details__label"><span>D/O No.</span>
+                  <input ref={doNoRef} value={data.doNo} onChange={(e) => set("doNo", e.target.value)} placeholder="e.g. 09/0974"
+                    aria-invalid={tried && needDoNo} aria-describedby={tried && needDoNo ? "need-dono" : undefined} />
+                </label>
+                {tried && needDoNo && <p className="fw-details__need" id="need-dono">Needed to save</p>}
+              </div>
+              <div className={`fw-details__field${tried && needCustomer ? " is-missing" : ""}`}>
+                <label className="fw-details__label"><span>Customer</span>
+                  <input ref={customerRef} value={data.customer} onChange={(e) => set("customer", e.target.value)}
+                    aria-invalid={tried && needCustomer} aria-describedby={tried && needCustomer ? "need-customer" : undefined} />
+                </label>
+                {tried && needCustomer && <p className="fw-details__need" id="need-customer">Needed to save</p>}
+              </div>
               <label className="fw-details__field"><span>Date</span><input type="date" value={data.date} onChange={(e) => set("date", e.target.value)} /></label>
               <div className="fw-details__field"><span>Required by</span>
                 <div className="fw-details__pair">
@@ -100,7 +139,9 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, save, mo
       <div className="fw-bar__right">
         <span className="staging">{envLabel}</span>
         {unsaved && <span className="unsaved" role="status">Unsaved changes</span>}
-        {save}
+        <Button variant="primary" icon="save" disabled={busy || nothingToSave} title={nothingToSave ? "No changes to save" : undefined} onClick={submit}>
+          {saved ? "Save" : "Create FW"}
+        </Button>
         <IconPopoverButton label="More actions" icon="more">{more}</IconPopoverButton>
       </div>
     </header>

@@ -162,7 +162,6 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
     setSel((n) => (n >= i ? Math.max(0, n - 1) : n));
   };
 
-  const canSave = dirty && data.doNo.trim() !== "" && data.customer.trim() !== "";
   const run = async (fn: () => Promise<FwDetail>) => {
     setBusy(true);
     try {
@@ -219,7 +218,7 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
     <>
     <FwBar data={data} set={set} isNew={id === undefined} saved={!!fw} meta={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : null}
       onHome={onBack} unsaved={dirty} more={more}
-      save={<Button variant="primary" icon="save" disabled={!canSave || busy} onClick={() => void save()}>{fw ? "Save" : "Create FW"}</Button>} />
+      busy={busy} onSave={() => void save()} />
     <main className="page editor">
       <div className="layout">
         <section className="sheet">
