@@ -51,7 +51,7 @@ table.list th {
 }
 table.list td { padding: 10px 8px; border-bottom: 1px solid var(--line); }
 table.list tbody tr { cursor: pointer; }
-table.list tbody tr:hover { background: var(--wash); }
+@media (hover: hover) and (pointer: fine) { table.list tbody tr:hover { background: var(--wash); } }
 
 .editor > .row { margin-bottom: 16px; }
 .layout { display: flex; gap: 20px; align-items: flex-start; }
@@ -102,6 +102,7 @@ table.list tbody tr:hover { background: var(--wash); }
 .history li.current { font-weight: 500; }
 
 .print-only { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Screen only: an A4 page is narrower than 860px, and print must keep the paper's 4 ticks across and QC beside the drawing. */
 @media screen and (max-width: 860px) {
@@ -130,16 +131,38 @@ table.list tbody tr:hover { background: var(--wash); }
   .grid.header .field:last-child { border-right: 0 !important; }
   .body { min-height: 180mm; }
 
-  /* each sling: drawing, then description and qty, then materials; keep a sling on one page */
+  /* each sling: the drawing on the left, description, qty and materials beside it, so two multi-leg slings
+     fit one A4 page with the header and footer. A 1-leg drawing is wide and short, so it takes the full width.
+     A sling never splits across pages. */
   .sling { break-inside: avoid; }
-  .sling-print__drawing .pd-svg { color: #000; max-height: 70mm; }
-  .sling-print__materials .materials__title { margin: 4px 0 2px; font-size: 11pt; font-weight: 600; }
+  .sling .ui-tag__body { display: grid; grid-template-columns: 50% 1fr; column-gap: 5mm; align-content: start; }
+  .sling .ui-tag__body > * { grid-column: 2; }
+  .sling .ui-tag__body > .sling-print__drawing { grid-column: 1; grid-row: 1 / span 5; }
+  .sling .ui-tag__body > .sling-print__drawing--wide { grid-column: 1 / -1; grid-row: auto; }
+  .sling .ui-tag__body > .sling-print__drawing--wide ~ * { grid-column: 1 / -1; }
+  .sling-print__drawing .pd-svg { color: #000; max-height: 62mm; }
+  .sling textarea { display: none; }
+  .desc__print { white-space: pre-wrap; color: var(--brand); font-size: 10.5pt; line-height: 1.3; }
+  /* Qty prints in the QC column beside its sling, where requestors write it on the paper form.
+     The QC column is 140px wide, past the drawing area's 12px padding and its own 1px border and 8px padding. */
+  .sling { position: relative; }
+  .sling .qty { position: absolute; top: 50%; left: calc(100% + 21px); width: 123px; display: block; font-size: 10.5pt; color: var(--brand); }
+  .sling .qty input { display: none; }
+  .qty__print { white-space: pre-wrap; }
+  /* labels stay readable at print size */
+  .sling-print__drawing .pd-svg text { font-size: 19px; }
+  .sling-print__drawing .pd-svg .pd-len { font-size: 22px; }
+  .sling-print__drawing .pd-svg .pd-label--quiet { font-size: 17px; opacity: 1; }
+  .sling-print__materials .materials__title { margin: 2px 0 1px; font-size: 10pt; font-weight: 600; }
   .sling-print__materials .materials__title .muted { font-weight: 400; }
-  .sling-print__materials .materials__table { width: 100%; border-collapse: collapse; font-size: 10pt; }
-  .sling-print__materials td { padding: 2px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .sling-print__materials .materials__table { width: 100%; border-collapse: collapse; font-size: 9.5pt; line-height: 1.25; }
+  .sling-print__materials td { padding: 1px 3px; border-bottom: 1px solid var(--line); vertical-align: top; }
   .sling-print__materials .materials__qty { text-align: right; white-space: nowrap; font-weight: 600; }
   .sling-print__materials .materials__note { font-size: 9pt; }
 }
 
 /* Sling contents keep the paper layout in print; the screen look is in ui/ui.css. */
 .ui-tag__body { display: flex; flex-direction: column; gap: 8px; }
+
+/* Read by screen readers, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

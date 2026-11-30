@@ -16,6 +16,7 @@ colors:
   cc-line-strong: "#c3c9d1"
   tag-neutral: "#d3deeb"
   wire-ink: "#0b2540"
+  wire-wash: "#dcf0fc"
   cc-warn-bg: "#fff4d6"
   cc-warn-ink: "#7a4b00"
   cc-ok: "#1d7a46"
@@ -50,7 +51,7 @@ typography:
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
-  control:
+  small:
     fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
     fontSize: "14px"
     fontWeight: 500
@@ -58,7 +59,14 @@ typography:
     fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
     fontSize: "13px"
     fontWeight: 600
+  caps:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "12px"
+    fontWeight: 600
+    letterSpacing: "0.06em"
 rounded:
+  mark: "4px"
+  inner: "6px"
   input: "8px"
   note: "10px"
   card: "12px"
@@ -228,7 +236,7 @@ C&C's website blues on a cool near-white, with amber reserved for checks and gre
 
 Workspace editor: an FW has one bar and no app top bar (the C&C top bar with "Fabrication Worksheets" shows only on the FW list and the "not found" page). The FW bar (52px, white, 1px bottom line, full window width): the C&C mark (20px/600, C&C Blue; back to the list) | a 1px divider | the FW title as an h1 button (D/O No. at 16px/600, customer 15px Ink 2, a 13px Ink 2 summary "Due 28/09 · 2 tests" or an amber "Add D/O No. and customer", and a chevron) | "FW-4 · version 1" in 11.5px Ink 2 | on the right the Staging pill, the amber dot + "Unsaved changes", Save (Create FW on a new FW, the only filled button) and a 40px More button (three dots) whose panel holds Print and Duplicate as borderless rows, then a "VERSION HISTORY (n)" caps label and the version list with Revert. The job details (D/O No., Customer, Date, Required by date + time, Tests as toggle chips, Requestor) live in a panel that hangs from the title over the drawing (max 640px, two columns, one under 860px): hovering the title opens it and it tucks away 200ms after the pointer leaves (the gap is bridged); clicking the title pins it open (aria-expanded), and Done, Esc or a click outside closes it. A new FW opens with it pinned. Below the bar (900px and up) the page is exactly one window, min 560px: the selected sling fills it (at least 380px; a long Guided panel scrolls inside), and the slim strip sits at the bottom: the "SLINGS ON THIS FW · n of 4" caps label inline, then one 220px card per sling (name, Drawn / In progress / Not drawn, the spec line; no thumbnail) and a dashed 120px Add sling card. Only the selected sling shows on screen. The paper header (date, D/O No., customer, required by, ticks) and footer (requestor, manager) are print-only copies in the sheet, so print always shows every field and every sling.
 
-Inside a sling: the canvas is a Canvas grey (#f6f7f9) pane with a 24px grid in #e9ecf0, the drawing fitted and centred. The side panel holds what the sling needs next: nothing yet (before a method is picked the canvas is hidden and the sling body is one column: "How do you want to draw this sling?" at 22px, Guided and Custom as two side-by-side cards that stretch to fill the height, then the printed fields as one row, Description | Qty, and Remove at the bottom, so nothing scrolls); or the Guided step rail (only the current step named), one question and Back/Next pinned to the panel bottom; or the materials table and Change answers. The description, Qty and Remove sling sit under it when not in Guided. Guided choices are an auto-fill grid of cards at least 150px wide (two across in the panel). Spacing steps of 6, 10, 16, 22 and 28px.
+Inside a sling, Guided is the step row across the full width over two columns (questions 1fr, at least 320px | live drawing 1.6fr), with Back / Next in a bar pinned to the bottom of the screen; a finished tag is drawing (2fr) | materials and notes (1fr); both collapse to one column when the tag is under 760px (container query). The drawing waits until legs and wire or chain are answered (before that it would only show guesses), and the tag shows no WIRE/CHAIN badge until then. A 1-leg sling draws as a short wide strip, so in Guided it sits across the top (up to 1120px) with the questions under it (up to 900px); finished, it sits beside the materials like any other sling. Guided asks one thing per step: Legs, Wire or chain, Size, Top (multi-leg: masterlink or assembly), then for chain Joined with (Top on a 1-leg chain) and Ends, for wire Top end, Bottom end and Add-ons, then Length and Quantity. A new sling opens straight on Legs (Custom isn't built yet, so there is no Guided/Custom choice). Choice cards sit in a grid that never leaves one card alone on a row: 2 answers in 2 columns, 3 in 3, 4 as 2 × 2, 5 as 3 + 2, and 2 columns when the question is under 340px, where an odd last answer spans the row. Per-leg rows are one grid with the column heads (Fitting, Size, Type code) said once above them. Spacing steps of 6, 10, 16, 22 and 28px; tags stack 18px apart.
 
 **Editor hierarchy** (what the eye should land on, in order): 1) the selected sling: its head ("Sling A" 16px/600, spec line) and the panel's current task (task title or Guided question, one primary button); 2) Save, the only filled button in the bar, with the amber dot + "Unsaved changes" beside it; 3) the slim sling strip; 4) the FW title and its summary in the bar, with the job details one hover away; 5) reference info (FW number, version, field labels) in Ink 2. The side panel always runs task → "On the printed FW" (Description, Qty, under a small caps label and a 1px line) → "Remove Sling A" in danger red; the printed fields hide during Guided.
 
@@ -268,7 +276,7 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 `Picker`, the confirm dialog and `PopoverButton` take their keyboard and screen-reader behaviour from React Aria Components (ADR 0002); everything else is plain React. New hard controls (menus, tooltips, tabs) also come from React Aria, styled here.
 
 ### Buttons
-- **Shape:** 8px corners, 40px minimum height, 16px side padding, 1.5px border; Guided Back/Next are 44px tall and at least 110px wide.
+- **Shape:** 8px corners, 40px minimum height, 16px side padding, 1.5px border; Guided Back/Next are 48px tall and at least 110px wide, in a white bar pinned to the bottom of the screen with "Sling A · Step 3 of 9" between them. Next names where it goes ("Next: Bottom end"); Back is left out on the first question.
 - **Primary:** C&C Blue fill, white text; hover Deep Harbour Blue.
 - **Secondary:** white with Line Strong border and C&C Blue text; hover Pale fill and blue border.
 - **Link:** blue 500 text, underline on hover. The "Add sling" link is a 56px dashed 18px-radius drop zone.
@@ -288,19 +296,19 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 
 ### Navigation
 - **Top bar:** on the FW list only: 52px white with a 1px bottom line; the C&C mark (20px/600, C&C Blue) and "Fabrication Worksheets" (14px/500, Ink 2; hidden under 600px), Staging pill. An FW uses the FW bar instead (see Workspace editor).
-- **Step rail:** 26px numbered discs joined by short connectors. Done = blue disc with white tick and name; current = blue ring with pale halo and bold name; later steps show the number only.
+- **Step rail:** one row of numbered step pills across the Guided pane, each naming its step. Current = solid C&C Blue with white text; done = Pale with blue text and a ticked blue number, click to go back; later = Line border, disabled ink, waiting. Steps already answered ahead of the current one (after going back, or after "Change answers", which opens every step) stay ticked and open, so going back never loses the way forward and the tag keeps its stamps. On a narrow screen the row slides sideways and keeps the current step in view.
 
 ### Sling Tag (signature)
 White card, 12px radius, 1px Line border. A 48px white head with a 1px bottom line holds SLING A, an outlined WIRE (deep sky #0a5d93) or CHAIN (C&C Blue) badge (4px radius), and the stamp line in Ink 2 (size and construction or grade · legs · lengths · Qty). No coloured strip and no punched hole: the badge word tells wire from chain. Each stamp animates in (0.34s, scale 1.4 to 0.96 to 1 with a 2px blur clearing, ease cubic-bezier(0.2,0.9,0.25,1)); prefers-reduced-motion removes the animation. A finished sling shows a green tick + "Drawn" (13px/600, no pill) at the right of the head, the same as on its strip card.
 
 ### Choice Cards
-Guided answers: 92px white cards, 12px radius, Line Strong border, a C&C Blue line glyph over the word. Selected = 2px blue border, Pale fill, blue text. A new sling starts with one primary "Draw with Guided questions" button and a one-line hint; Custom joins it as a second button when built, so no disabled card takes space.
+Guided answers: 92px white cards, 12px radius, Line Strong border, a C&C Blue line glyph over the word. Every Guided card carries a glyph at 132 × 72: legs (one rope with two eyes, or 2 to 4 legs fanning from a masterlink), wire or chain, the ends, the fittings ("Nothing" has none). Selected = 2px blue border, Pale fill, blue text. A question seen for the first time shows nothing as picked: the answer Guided will use unless someone picks another carries a green "Usual" hint (the masterlink says "Usual for 4 legs"), and turns into a normal picked card once someone answers or the question is passed. Legs and Wire or chain have no usual answer. Wire ends show the four common ones (Thimble eye, Soft eye, Solid thimble, Plain) with a quiet "More ends…" button for the rest; a sling already using a rarer end opens with all of them. "Same for every leg / Different per leg" is not an answer, so it is a small two-way switch instead: 38px pill buttons on a Ground track with a Line border, the chosen side white with blue text and a 1.5px blue inset ring.
 
 ### Notes (materials and rules)
-Rows of 14px text, 10px radius, icon + word + text: **Check** amber cream with a triangle; **Suggestion** Pale with blue text and a circled i; **Note** Ground with Ink 2. Materials sit in a plain ruled table above them.
+In Guided, a question's notes wait for Next: the first press on a question with a Check or Suggestion shows its notes and stays, and the button then reads "Next anyway" (or "Finish drawing anyway"); a Note alone never holds. Notes show straight away on a question visited again. Enter in any Guided field means Next. Rows of 14px text, 10px radius, icon + word + text: **Check** amber cream with a triangle; **Suggestion** Pale with blue text and a circled i; **Note** Ground with Ink 2. Materials sit in a plain ruled table above them.
 
 ### Line Drawings
-Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) on a Ground pane, labelled in Poppins (lengths 16px, labels 13.5px, quiet labels 12.5px).
+Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) straight on the white tag (no tinted pane), labelled in Poppins (lengths 16, labels 13.5, quiet labels 12.5, in drawing units). Guided and the finished sling draw in the same frame (steadyViewBox), so labels keep their size when a sling is finished. The frame is cropped to the widest sling of that kind and no wider (1 leg 640 × 115, multi-leg 550 × 510), so labels read at 13px or more from 1024px wide.
 
 ## Do's and Don'ts
 

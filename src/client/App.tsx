@@ -250,15 +250,17 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
             <div className="drawing">
               {data.slings.map((s, i) => (
                 <div key={i} className={`sling${i === cur ? " is-active" : ""}`}>
-                  <SlingEditor label={`Sling ${String.fromCharCode(65 + i)}`} sling={s} onChange={(next) => setSlingDraft(i, next)}>
+                  <SlingEditor label={`Sling ${String.fromCharCode(65 + i)}`} sling={s} active={i === cur} onChange={(next) => setSlingDraft(i, next)}>
                   {/* the fields that print on the FW, apart from the drawing task above them */}
                   <div className="panel__section">
                   <h4 className="panel__label no-print">On the printed FW</h4>
                   <label className="desc">
                     <span className="desc__label no-print">Description</span>
                     <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
+                    {/* a textarea doesn't grow on paper, so the description prints as text */}
+                    <span className="paper-only desc__print">{s.description}</span>
                   </label>
-                  <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
+                  <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /><span className="paper-only qty__print">{s.quantity}</span></label>
                   </div>
                   {data.slings.length > 1 && (
                     <Button variant="quiet" className="no-print panel__remove" onClick={() => void removeSling(i)}>Remove Sling {letter(i)}</Button>

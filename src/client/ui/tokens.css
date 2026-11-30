@@ -22,7 +22,8 @@
 
   /* sling tag */
   --cc-tag-neutral: #d3deeb;   /* strip before wire or chain is chosen */
-  --cc-wire-ink: #0b2540;      /* text on the sky wire strip */
+  --cc-wire-ink: #0b2540;      /* text on the wire badge */
+  --cc-wire-wash: #dcf0fc;     /* wire badge fill (a light wash of cc-sky) */
 
   /* states: amber = check, green = done only */
   --cc-warn-bg: #fff4d6;
@@ -35,6 +36,8 @@
   --cc-staging-ink: #3d2a00;
 
   /* shape */
+  --r-mark: 4px;   /* tiny marks inside a control: date segments, the NOT STOCK flag */
+  --r-inner: 6px;  /* a control nested inside an 8px input or a 12px popover (outer radius minus padding) */
   --r-input: 8px;
   --r-note: 10px;
   --r-card: 12px;
@@ -56,6 +59,9 @@
   --t-control: 14px;
   --t-label: 13px;
   --t-caps: 11.5px;
+  /* names the sling screens use, on the same scale: a question title and small detail text */
+  --t-title: var(--t-question);
+  --t-small: var(--t-label);
 
   /* sizes: large targets for mixed-comfort staff */
   --h-control: 40px;

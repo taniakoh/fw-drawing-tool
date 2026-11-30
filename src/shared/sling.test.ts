@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describe as describeSling, graphBounds, layout, materials, SAMPLE_SPECS, type Spec } from "./sling.js";
+import { description, layout, materials, newSpec, SAMPLE_SPECS, withLegs, withMaterial, withRopeSize, type Spec } from "./sling.js";
 
 const singmar: Spec = {
   legs: 1,
@@ -31,8 +31,8 @@ describe("layout", () => {
 
 describe("materials", () => {
   it("lists the rope and one thimble and ferrule per thimble eye (Singmar, 2 lengths)", () => {
-    expect(materials(layout(singmar), "2")).toEqual([
-      { item: "Wire rope 20mm 6x24 FC galv", qty: "8 m finished", note: "1 × 4 m, × 2" },
+    expect(materials(layout(singmar), "2 lengths")).toEqual([
+      { item: "Wire rope, 20mm thick (6x24 FC galv)", qty: "8 m total", note: "1 leg × 4 m, × 2 lengths, measured end to end" },
       { item: "Thimble 20mm (JIS)", qty: "4" },
       { item: "Ferrule 20mm aluminium", qty: "4" },
     ]);
@@ -45,8 +45,8 @@ describe("materials", () => {
       bottoms: [{ ...singmar.bottoms[0]!, term: "plain" }],
       lengths: [6], qty: "1",
     };
-    expect(materials(layout(sms), "1")).toEqual([
-      { item: "Wire rope 10mm 6x37 FC galv", qty: "6 m finished", note: "1 × 6 m" },
+    expect(materials(layout(sms), "1 length")).toEqual([
+      { item: "Wire rope, 10mm thick (6x37 FC galv)", qty: "6 m total", note: "1 leg × 6 m, measured end to end" },
       { item: "Thimble 10mm (JIS)", qty: "1" },
       { item: "Ferrule 10mm aluminium", qty: "1" },
     ]);
@@ -65,21 +65,113 @@ describe("materials", () => {
   });
 });
 
-describe("describe", () => {
-  it("words the sample slings like the paper FW", () => {
-    expect(describeSling(SAMPLE_SPECS.singmar)).toBe("20mm (6x24 FC) galv, thimble eye both ends, 4 mtr");
-    expect(describeSling(SAMPLE_SPECS.sms)).toBe("10mm (6x37 FC) galv, thimble eye one end, plain other end, 6 mtr");
+describe("multi-leg and chain slings (sample FWs)", () => {
+  it("lays Altech B out on an assembly with the grab hooks on legs 1-2 (left) and clevis hooks on 3-4", () => {
+    const g = layout(SAMPLE_SPECS.altechB);
+    expect(g.nodes.map((n) => [n.kind, n.size])).toEqual([["assembly", "38"]]);
+    expect(g.legs.every((l) => "node" in l.a && l.a.node === g.nodes[0]!.id)).toBe(true);
+    expect(g.legs.map((l) => l.endB.fitting)).toEqual(["grab-hook", "grab-hook", "clevis-hook", "clevis-hook"]);
+    const xs = g.legs.map((l) => ("x" in l.b ? l.b.x : NaN));
+    expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+    expect(g.legs.map((l) => l.endA.fitting)).toEqual(["hammerlock", "hammerlock", "hammerlock", "hammerlock"]);
   });
-  it("leaves the length out until one is given", () => {
-    expect(describeSling({ ...SAMPLE_SPECS.singmar, lengths: [0] })).toBe("20mm (6x24 FC) galv, thimble eye both ends");
+
+  it("lists Altech B's chain, assembly, 4 hammerlocks, 2 grab hooks (LHS) and 2 clevis hooks Bk", () => {
+    expect(materials(layout(SAMPLE_SPECS.altechB), "1 set")).toEqual([
+      { item: "Chain, 16mm thick (Alloy)", qty: "24 m total", note: "4 legs × 6 m, measured end to end" },
+      { item: "Masterlink assembly 38mm", qty: "1" },
+      { item: "Hammerlock 16mm + 3 link", qty: "4" },
+      { item: "Clevis grab hook 16mm (LHS)", qty: "2" },
+      { item: "Clevis hook 16mm Bk", qty: "2" },
+    ]);
+  });
+
+  it("lists Ho Lee A's rope as 2 × 6 m + 2 × 8.5 m on a single 45mm Gunnebo PO masterlink", () => {
+    const g = layout(SAMPLE_SPECS.holeeA);
+    expect(g.nodes.map((n) => [n.kind, n.size, n.code])).toEqual([["masterlink", "45", "Gunnebo PO"]]);
+    expect(materials(g, "1 set")).toEqual([
+      { item: "Wire rope, 24mm thick (6x36 IWRC galv)", qty: "29 m total", note: "2 legs × 6 m + 2 legs × 8.5 m, measured end to end" },
+      { item: "Masterlink 45mm Gunnebo PO", qty: "1" },
+      { item: "Thimble 24mm (JIS)", qty: "8" },
+      { item: "Ferrule 24mm aluminium", qty: "8" },
+    ]);
+  });
+
+  it("multiplies Altech A's materials by 2 sets", () => {
+    expect(materials(layout(SAMPLE_SPECS.altechA), "2 sets")).toEqual([
+      { item: "Wire rope, 16mm thick (6x36 IWRC galv)", qty: "16 m total", note: "4 legs × 2 m, × 2 sets, measured end to end" },
+      { item: "Masterlink assembly 25mm", qty: "2" },
+      { item: "Thimble 16mm (JIS)", qty: "16" },
+      { item: "Ferrule 16mm aluminium", qty: "16" },
+      { item: "Shackle 4.75T Bow Sp", qty: "8" },
+    ]);
+  });
+
+  it("gives Ho Lee B four lengths' worth of soft-eye ferrules", () => {
+    expect(materials(layout(SAMPLE_SPECS.holeeB), "4 lengths")).toEqual([
+      { item: "Wire rope, 26mm thick (6x36 IWRC galv)", qty: "24 m total", note: "1 leg × 6 m, × 4 lengths, measured end to end" },
+      { item: "Ferrule 26mm aluminium", qty: "8" },
+    ]);
+  });
+
+  it("draws longer legs lower when lengths differ, and all legs level when they match", () => {
+    const y = (s: Spec) => layout(s).legs.map((l) => ("y" in l.b ? l.b.y : NaN));
+    const [a, b, c, d] = y(SAMPLE_SPECS.holeeA);
+    expect(a).toBe(b);
+    expect(c).toBe(d);
+    expect(c!).toBeGreaterThan(a!);
+    expect(new Set(y(SAMPLE_SPECS.altechA)).size).toBe(1);
   });
 });
 
-describe("graphBounds", () => {
-  it("crops a 1-leg drawing around its two ends, with room for labels", () => {
-    expect(graphBounds(layout(SAMPLE_SPECS.singmar))).toBe("10 100 580 100");
+describe("description line", () => {
+  it.each([
+    ["singmar", "20mm (6x24 FC) galv, thimble eye both ends, 4 mtr"],
+    ["sms", "10mm (6x37 FC) galv, thimble eye top, plain bottom, 6 mtr"],
+    ["holeeA", "4-leg 24mm (6x36 IWRC) galv, 45mm masterlink Gunnebo PO, thimble eye both ends, 2 × 6 mtr + 2 × 8.5 mtr"],
+    ["holeeB", "26mm (6x36 IWRC) galv, soft eye both ends, 6 mtr"],
+    ["altechA", "4-leg 16mm (6x36 IWRC) galv, 25mm masterlink assembly, thimble eye both ends, 4.75T shackle Bow Sp on each leg, 2 mtr"],
+    ["altechB", "4-leg 16mm Alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 16mm clevis grab hook (LHS), legs 3-4 16mm clevis hook Bk, 6 mtr"],
+  ] as const)("describes %s from its answers", (k, text) => {
+    expect(description(SAMPLE_SPECS[k])).toBe(text);
   });
-  it("has nothing to crop when nothing is drawn", () => {
-    expect(graphBounds({ nodes: [], legs: [] })).toBeNull();
+});
+
+describe("answer helpers", () => {
+  it("defaults a masterlink for 2 legs and an assembly for 3 or 4, and lets a changed head stand", () => {
+    expect(withLegs(newSpec(), 2).head).toBe("masterlink");
+    expect(withLegs(newSpec(), 3).head).toBe("assembly");
+    const four = withLegs(newSpec(), 4);
+    expect(four.head).toBe("assembly");
+    expect(four.bottoms).toHaveLength(4);
+    expect(four.lengths).toHaveLength(4);
+    expect(four.unit).toBe("sets");
+    const single = { ...four, head: "masterlink" as const };
+    expect(withLegs(single, 4).head).toBe("masterlink");
+    expect(withLegs(four, 1)).toMatchObject({ head: "none", unit: "lengths", bottoms: [four.bottoms[0]], lengths: [0] });
+  });
+
+  it("keeps a head the requestor chose when the leg count changes, and follows the usual one otherwise", () => {
+    expect(withLegs(SAMPLE_SPECS.holeeA, 3).head).toBe("masterlink");
+    expect(withLegs(withLegs(newSpec(), 2), 4).head).toBe("assembly");
+  });
+
+  it("keeps a unit chosen by hand when the same leg count is picked again", () => {
+    const four = { ...withLegs(newSpec(), 4), unit: "lengths" as const };
+    expect(withLegs(four, 4).unit).toBe("lengths");
+  });
+
+  it("gives chain a hammerlock of the chain size at the top, and follows a chain size change", () => {
+    const chain = withMaterial(withLegs(newSpec(), 4), "chain");
+    expect(chain.rope.material).toBe("chain");
+    expect(chain.top).toMatchObject({ term: "none", fitting: "hammerlock", fittingSize: String(chain.rope.size) });
+    const bigger = withRopeSize(chain, 20);
+    expect(bigger.top.fittingSize).toBe("20");
+    expect(bigger.bottoms.every((b) => b.fitting === "none" || b.fittingSize === "20")).toBe(true);
+    // a size typed by hand is left alone
+    const odd = withRopeSize({ ...chain, top: { ...chain.top, fittingSize: "13" } }, 22);
+    expect(odd.top.fittingSize).toBe("13");
+    const wire = withMaterial(chain, "wire");
+    expect(wire.top).toMatchObject({ term: "thimble-eye", fitting: "none" });
   });
 });

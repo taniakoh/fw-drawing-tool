@@ -31,6 +31,10 @@ export type Spec = {
   lengths: number[];
   qty: string;
   unit: "lengths" | "sets";
+  /** "Different per leg" was chosen for the bottom ends and add-ons. Otherwise every leg copies leg 1. */
+  bottomsPerLeg?: boolean;
+  /** "Length per leg" was chosen. Otherwise every leg copies leg 1's length. */
+  lengthsPerLeg?: boolean;
 };
 
 export type MaterialLine = { item: string; qty: string; note?: string };
@@ -44,10 +48,18 @@ export const FITTING_LABEL: Record<FittingKind, string> = {
   none: "Nothing", hammerlock: "Hammerlock", link: "Link", "eye-hook": "Eye hook", "clevis-hook": "Clevis hook",
   "grab-hook": "Clevis grab hook", shackle: "Shackle",
 };
+export const NODE_LABEL: Record<NodeKind, string> = { masterlink: "Masterlink", assembly: "Masterlink assembly" };
+/** Fittings offered at the bottom of a leg, by what the leg is made of. */
+export const WIRE_ADDONS: FittingKind[] = ["none", "shackle", "eye-hook", "clevis-hook"];
+export const CHAIN_BOTTOMS: FittingKind[] = ["clevis-hook", "grab-hook", "eye-hook", "shackle", "none"];
+/** What joins a chain leg to the masterlink. */
+export const CHAIN_TOPS: FittingKind[] = ["hammerlock", "link", "none"];
 /** Wire rope terminations offered in Guided, in the order the paper form lists them. */
 export const WIRE_TERMS: TermKind[] = ["thimble-eye", "soft-eye", "solid-thimble", "closed-socket", "open-socket", "fused-tapered", "seizing", "plain", "stopper"];
 /** Every eye takes one ferrule, drawn or not. */
 const EYES: TermKind[] = ["thimble-eye", "soft-eye", "solid-thimble"];
+/** How many ferrules one leg takes: one per eye on a wire rope leg (as materials() lists them). */
+const ferrulesOn = (l: Leg) => (l.rope.material === "wire" ? [l.endA, l.endB].filter((e) => EYES.includes(e.term)).length : 0);
 
 /** Where a leg hangs from a node: an assembly splits its legs between its two intermediate links. */
 export function attachPoint(node: GNode, slot: number, legCount: number) {
@@ -69,16 +81,43 @@ export function anchorPoint(g: Graph, a: Anchor) {
   return a;
 }
 
-/** Lay a Guided spec out as a drawing. Not to scale: lengths are labels. */
+/** Lay a Guided spec out as a drawing. Not to scale: lengths are labels, though longer legs hang a little lower. */
 export function layout(s: Spec): Graph {
+  const n = s.legs;
   const legs: Leg[] = [];
-  if (s.legs === 1 && s.head === "none") {
-    legs.push({ id: "l1", a: { x: 70, y: 150 }, b: { x: 530, y: 150 }, endA: s.top, endB: s.bottoms[0]!, rope: s.rope, length: s.lengths[0] ?? 0 });
+  const lengthOf = (i: number) => s.lengths[i] ?? 0;
+  const bottomOf = (i: number) => s.bottoms[i] ?? s.bottoms[0]!;
+  if (n === 1 && s.head === "none") {
+    legs.push({ id: "l1", a: { x: 70, y: 150 }, b: { x: 530, y: 150 }, endA: s.top, endB: bottomOf(0), rope: s.rope, length: lengthOf(0) });
+    return { nodes: [], legs };
   }
-  return { nodes: [], legs };
+  const head: GNode = { id: "n1", kind: s.head === "none" ? "masterlink" : s.head, size: s.headSize, code: s.headCode, x: 300, y: 70 };
+  const spread = n >= 4 ? 130 : n === 3 ? 160 : 190;
+  const known = s.lengths.slice(0, n).filter((m) => m > 0);
+  const lo = Math.min(...known), hi = Math.max(...known);
+  for (let i = 0; i < n; i++) {
+    const len = lengthOf(i);
+    const drop = hi > lo && len > 0 ? ((len - lo) / (hi - lo)) * 60 : 0;
+    legs.push({
+      id: `l${i + 1}`, a: { node: head.id, slot: i }, b: { x: 300 + (i - (n - 1) / 2) * spread, y: 360 + drop },
+      endA: s.top, endB: bottomOf(i), rope: s.rope, length: len,
+    });
+  }
+  return { nodes: [head], legs };
 }
 
-const ropeName = (r: RopeSpec) => `Wire rope ${r.size}mm ${r.construction} ${r.finish}`.trim();
+/** In plain words for the materials list: "Wire rope, 16mm thick (6x36 IWRC galv)", "Chain, 16mm thick (Alloy)". */
+const ropeName = (r: RopeSpec) => {
+  const kind = r.material === "chain" ? [r.grade] : [r.construction, r.finish];
+  const extra = kind.filter(Boolean).join(" ");
+  return `${r.material === "chain" ? "Chain" : "Wire rope"}, ${r.size}mm thick${extra ? ` (${extra})` : ""}`;
+};
+/** A part on the materials list: "Shackle 4.75T Bow Sp", "Masterlink assembly 38mm". */
+const listItem = (label: string, size: string, code: string) => [label, size ? sized(size) : "(no size)", code].filter(Boolean).join(" ");
+/** A part in the description line: "4.75T shackle Bow Sp", "38mm masterlink assembly". */
+const partText = (label: string, size: string, code: string) => [size ? sized(size) : "", label.toLowerCase(), code].filter(Boolean).join(" ");
+/** "16" → "16mm"; "4.75T" stays as typed. */
+export const sized = (size: string) => (/^\d+(\.\d+)?$/.test(size.trim()) ? `${size.trim()}mm` : size.trim());
 const metres = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} m`;
 
 /** Materials for one sling, multiplied by its quantity. Ferrules and thimbles are added for every eye. */
@@ -93,10 +132,14 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
   for (const [name, lens] of byRope) {
     const groups = new Map<number, number>();
     lens.forEach((m) => groups.set(m, (groups.get(m) ?? 0) + 1));
-    const desc = [...groups].map(([m, c]) => `${c} × ${metres(m)}`).join(" + ");
+    const desc = [...groups].map(([m, c]) => `${c} ${c === 1 ? "leg" : "legs"} × ${metres(m)}`).join(" + ");
     const total = lens.reduce((a, b) => a + b, 0) * qty;
-    lines.push({ item: name, qty: `${metres(total)} finished`, note: `${desc}${qty > 1 ? `, × ${qty}` : ""}` });
+    // "× 2 sets" / "× 4 lengths", in the unit the quantity was written in
+    const unit = qtyText.match(/\b(sets?|lengths?)\b/i)?.[1]?.toLowerCase().replace(/s$/, "");
+    const times = qty > 1 ? `, × ${qty}${unit ? ` ${unit}s` : ""}` : "";
+    lines.push({ item: name, qty: `${metres(total)} total`, note: `${desc}${times}, measured end to end` });
   }
+  for (const n of g.nodes) add(listItem(NODE_LABEL[n.kind], n.size, n.code));
   for (const l of g.legs) {
     const d = l.rope.size;
     for (const e of [l.endA, l.endB]) {
@@ -104,24 +147,146 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
       else if (e.term === "solid-thimble") add(`Solid thimble for ${d}mm rope`);
       else if (e.term === "closed-socket" || e.term === "open-socket") add(`${TERM_LABEL[e.term]} for ${d}mm rope`);
       else if (e.term === "stopper") add(`Stopper ${d}mm`);
-      if (EYES.includes(e.term)) add(`Ferrule ${d}mm aluminium`);
+      if (l.rope.material === "wire" && EYES.includes(e.term)) add(`Ferrule ${d}mm aluminium`);
+      if (e.fitting !== "none") add(listItem(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode));
     }
   }
   for (const [k, c] of count) lines.push({ item: k, qty: String(c * qty) });
   return lines;
 }
 
-/** A sling's drawing as saved in the FW: how it was made, what is drawn, and whether it is finished. */
-export type SlingDrawing = { source: "guided"; spec: Spec; graph: Graph; finished: boolean };
+/** A one-click change to the ends of some legs: which end ("a" top, "b" bottom) and what to set on it. */
+export type Fix = { label: string; legs: string[]; which: "a" | "b"; set: Partial<End> };
+/**
+ * A rule note: Check (warn), Suggestion or Note (info). Notes never block saving or printing, and never print.
+ * `about` says which part of the sling it concerns, so the screen can show it beside that Guided question.
+ */
+export type Advice = {
+  level: "warn" | "suggest" | "info";
+  text: string;
+  about: "head" | "top" | "bottom" | "length" | "quantity" | "terminations";
+  fix?: Fix;
+};
+
+/** "Leg 3", "Legs 1-4", "Legs 1, 3 and 4"; null on a 1-leg sling, where there is only "the leg". */
+function whichLegs(idx: number[], total: number): string | null {
+  if (total === 1) return null;
+  if (idx.length === 1) return `Leg ${idx[0]! + 1}`;
+  const run = idx.every((v, k) => k === 0 || v === idx[k - 1]! + 1);
+  const n = idx.map((i) => i + 1);
+  return `Legs ${run ? `${n[0]}-${n[n.length - 1]}` : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`}`;
+}
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const forLegs = (who: string | null, t: string) => (who ? `${who}: ${t}` : capital(t));
+
+/** The rule notes for one sling, from its drawing and quantity. Legs that share a problem share one note. */
+export function advice(g: Graph, qtyText: string): Advice[] {
+  const warn: Advice[] = [], suggest: Advice[] = [], info: Advice[] = [];
+  const total = g.legs.length;
+  // Leg indexes grouped by problem, in the order the problems are first found.
+  type Make = (who: string | null, legIds: string[]) => Advice;
+  const groups = new Map<string, { idx: number[]; make: Make }>();
+  const onLeg = (key: string, i: number, make: Make) => {
+    const grp = groups.get(key) ?? { idx: [], make };
+    grp.idx.push(i);
+    groups.set(key, grp);
+  };
+
+  for (const n of g.nodes) {
+    if (!n.size.trim()) warn.push({ level: "warn", about: "head", text: `The ${NODE_LABEL[n.kind].toLowerCase()} has no size.` });
+  }
+  for (const which of ["a", "b"] as const) {
+    g.legs.forEach((l, i) => {
+      const e = which === "a" ? l.endA : l.endB;
+      if (e.fitting === "none") return;
+      const part = FITTING_LABEL[e.fitting].toLowerCase();
+      const where = which === "a" ? "top" : "bottom";
+      const size = e.fittingSize.trim();
+      const d = l.rope.size;
+      if (!size) {
+        onLeg(`nosize:${which}:${e.fitting}`, i, (who) => ({ level: "warn", about: where, text: forLegs(who, `the ${part} has no size.`) }));
+      } else if (l.rope.material === "chain" && e.fitting !== "shackle" && /^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
+        // Shackles are rated in tonnes, so only chain fittings sized in mm are compared with the chain.
+        onLeg(`size:${which}:${e.fitting}:${size}:${d}`, i, (who, legIds) => ({
+          level: "warn", about: where, text: forLegs(who, `the ${part} is ${sized(size)} but the chain is ${d}mm.`),
+          fix: { label: `Make it ${d}mm`, legs: legIds, which, set: { fittingSize: String(d) } },
+        }));
+      }
+    });
+  }
+  g.legs.forEach((l, i) => {
+    if (!l.length) onLeg("nolength", i, (who) => ({
+      level: "warn", about: "length", text: who ? `${who} ${who.startsWith("Legs") ? "have" : "has"} no length.` : "The leg has no length.",
+    }));
+  });
+  g.legs.forEach((l, i) => {
+    const a = l.a;
+    if (l.rope.material !== "chain" || !("node" in a) || l.endA.fitting !== "none") return;
+    const node = g.nodes.find((n) => n.id === a.node);
+    const d = l.rope.size;
+    onLeg(`join:${a.node}:${d}`, i, (_who, legIds) => ({
+      level: "suggest", about: "top",
+      text: `Join the chain to the ${NODE_LABEL[node?.kind ?? "masterlink"].toLowerCase()} with a ${d}mm hammerlock.`,
+      fix: { label: `Add ${d}mm hammerlock`, legs: legIds, which: "a", set: { fitting: "hammerlock", fittingSize: String(d) } },
+    }));
+  });
+  for (const grp of groups.values()) {
+    const a = grp.make(whichLegs(grp.idx, total), grp.idx.map((i) => g.legs[i]!.id));
+    (a.level === "warn" ? warn : suggest).push(a);
+  }
+  if (!qtyText.trim()) warn.push({ level: "warn", about: "quantity", text: "Enter the quantity." });
+
+  const qty = Math.max(1, parseInt(qtyText, 10) || 1);
+  const eyes = qty * g.legs.reduce((c, l) => c + ferrulesOn(l), 0);
+  if (eyes) info.push({ level: "info", about: "terminations", text: `${eyes} ferrule${eyes > 1 ? "s" : ""} added for the eyes (not drawn).` });
+  return [...warn, ...suggest, ...info];
+}
+
+const withFix = (e: End, fix: Fix): End => ({ ...e, ...fix.set });
+
+/** Apply a note's Fix to a drawing. */
+export function fixGraph(g: Graph, fix: Fix): Graph {
+  return {
+    ...g,
+    legs: g.legs.map((l) => (!fix.legs.includes(l.id) ? l : fix.which === "a" ? { ...l, endA: withFix(l.endA, fix) } : { ...l, endB: withFix(l.endB, fix) })),
+  };
+}
+
+/** Apply a note's Fix to Guided answers. Legs laid out from a spec are "l1", "l2"…; the top end is shared by every leg. */
+export function fixSpec(s: Spec, fix: Fix): Spec {
+  if (fix.which === "a") return { ...s, top: withFix(s.top, fix) };
+  const idx = new Set(fix.legs.map((id) => Number(id.slice(1)) - 1));
+  return { ...s, bottoms: s.bottoms.map((b, i) => (idx.has(i) ? withFix(b, fix) : b)) };
+}
+
+/**
+ * A sling's drawing as saved in the FW: how it was made, what is drawn, and whether it is finished.
+ * A Guided drawing opened in Custom keeps its answers, so "Change answers" can redraw it (after asking).
+ */
+export type SlingDrawing =
+  | { source: "guided"; spec: Spec; graph: Graph; finished: boolean }
+  | { source: "custom"; spec: Spec | null; graph: Graph; finished: boolean };
 
 export const end = (term: TermKind, fitting: FittingKind = "none", fittingSize = "", fittingCode = ""): End =>
   ({ term, fitting, fittingSize, fittingCode });
 const wire = (size: number, construction: string, finish = "galv"): RopeSpec => ({ material: "wire", size, construction, finish, grade: "" });
+const chain = (size: number, grade: string): RopeSpec => ({ material: "chain", size, construction: "", finish: "", grade });
+/** The chain a sling starts with when "Chain" is picked, before a size is chosen. */
+const CHAIN_START = chain(16, "G80");
+const each = <T,>(n: number, x: T): T[] => Array.from({ length: n }, () => x);
 
 /** The real sample FWs (docs/source/sample-worksheets.md) as Guided answers: test fixtures and "Try a sample". */
 export const SAMPLE_SPECS = {
   singmar: { legs: 1, rope: wire(20, "6x24 FC"), head: "none", headSize: "", headCode: "", top: end("thimble-eye"), bottoms: [end("thimble-eye")], lengths: [4], qty: "2", unit: "lengths" },
   sms: { legs: 1, rope: wire(10, "6x37 FC"), head: "none", headSize: "", headCode: "", top: end("thimble-eye"), bottoms: [end("plain")], lengths: [6], qty: "1", unit: "lengths" },
+  holeeA: { legs: 4, rope: wire(24, "6x36 IWRC"), head: "masterlink", headSize: "45", headCode: "Gunnebo PO", top: end("thimble-eye"), bottoms: each(4, end("thimble-eye")), lengths: [6, 6, 8.5, 8.5], qty: "1", unit: "sets", lengthsPerLeg: true },
+  holeeB: { legs: 1, rope: wire(26, "6x36 IWRC"), head: "none", headSize: "", headCode: "", top: end("soft-eye"), bottoms: [end("soft-eye")], lengths: [6], qty: "4", unit: "lengths" },
+  altechA: { legs: 4, rope: wire(16, "6x36 IWRC"), head: "assembly", headSize: "25", headCode: "", top: end("thimble-eye"), bottoms: each(4, end("thimble-eye", "shackle", "4.75T", "Bow Sp")), lengths: [2, 2, 2, 2], qty: "2", unit: "sets" },
+  altechB: {
+    legs: 4, rope: chain(16, "Alloy"), head: "assembly", headSize: "38", headCode: "", top: end("none", "hammerlock", "16", "+ 3 link"),
+    bottoms: [end("none", "grab-hook", "16", "(LHS)"), end("none", "grab-hook", "16", "(LHS)"), end("none", "clevis-hook", "16", "Bk"), end("none", "clevis-hook", "16", "Bk")],
+    lengths: [6, 6, 6, 6], qty: "1", unit: "sets", bottomsPerLeg: true,
+  },
 } satisfies Record<string, Spec>;
 
 /** Starting part lists, from C&C's requirements spreadsheet. (Editable part lists arrive with the Part lists ticket.) */
@@ -129,6 +294,8 @@ export const START_LISTS = {
   wireSizes: [6, 8, 9, 10, 12, 14, 16, 18, 19, 20, 22, 24, 26, 28, 32, 36, 38, 40],
   constructions: ["6x24 FC", "6x36 IWRC", "6x37 FC", "6x19 FC"],
   finishes: ["galv", "ungalv", "stainless"],
+  chainSizes: [6, 7, 8, 10, 13, 16, 18, 20, 22, 26, 32],
+  chainGrades: ["G80", "G100", "Alloy"],
 };
 
 /** A fresh Guided spec: one wire rope leg with thimble eyes, nothing else decided. */
@@ -142,31 +309,81 @@ export function newSpec(): Spec {
 /** "2 lengths", "1 length", "4 sets", "1 set". */
 export const qtyText = (qty: string, unit: Spec["unit"]) => (qty.trim() ? `${qty.trim()} ${qty.trim() === "1" ? unit.replace(/s$/, "") : unit}` : "");
 
-/** A box around everything drawn, for cropping a drawing without measuring the page (e.g. in print). Padding leaves room for labels. */
-export function graphBounds(g: Graph, padX = 60, padY = 50): string | null {
-  const pts = [
-    ...g.nodes.flatMap((n) => [{ x: n.x, y: n.y - 40 }, { x: n.x, y: n.y + (n.kind === "assembly" ? 80 : 40) }]),
-    ...g.legs.flatMap((l) => [anchorPoint(g, l.a), anchorPoint(g, l.b)]),
-  ];
-  if (!pts.length) return null;
-  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-  const x0 = Math.min(...xs) - padX, y0 = Math.min(...ys) - padY;
-  return `${x0} ${y0} ${Math.max(...xs) + padX - x0} ${Math.max(...ys) + padY - y0}`;
+/** The usual head for a leg count: none for 1, a masterlink for 2, a masterlink assembly for 3 or 4. */
+const usualHead = (n: number): Spec["head"] => (n === 1 ? "none" : n === 2 ? "masterlink" : "assembly");
+
+/**
+ * Answer "How many legs?": new legs copy leg 1. When the count changes, the head and unit follow the usual ones,
+ * except a head the requestor chose themselves (a single masterlink on 4 legs stays when going to 3).
+ */
+export function withLegs(s: Spec, n: number): Spec {
+  if (n === s.legs) return s;
+  const fill = <T,>(arr: T[]) => Array.from({ length: n }, (_, i) => arr[i] ?? arr[0]!);
+  const chosen = s.legs > 1 && n > 1 && s.head !== usualHead(s.legs);
+  return {
+    ...s, legs: n, head: chosen ? s.head : usualHead(n),
+    bottoms: fill(s.bottoms), lengths: fill(s.lengths), unit: n > 1 ? "sets" : "lengths",
+  };
 }
 
-/** The sling's description line, worded like the paper FW: "20mm (6x24 FC) galv, thimble eye both ends, 4 mtr". */
-export function describe(s: Spec): string {
-  const term = (t: TermKind) => (t === "none" ? "no termination" : TERM_LABEL[t].toLowerCase());
-  const top = s.top.term, bottom = s.bottoms[0]?.term ?? "none";
-  const ends = top === bottom ? `${term(top)} both ends` : `${term(top)} one end, ${term(bottom)} other end`;
-  const lens = [...new Set(s.lengths.filter(Boolean))].map((m) => `${m}`).join(" / ");
-  const rope = `${s.rope.size}mm${s.rope.construction ? ` (${s.rope.construction})` : ""} ${s.rope.finish}`.trim();
-  return [`${s.legs > 1 ? `${s.legs}-leg ` : ""}${rope}`, ends, lens && `${lens} mtr`].filter(Boolean).join(", ");
+/** Answer "Wire rope or chain?": wire starts with thimble eyes; chain with a hammerlock of the chain size at the top and clevis hooks below. */
+export function withMaterial(s: Spec, m: Material): Spec {
+  if (m === s.rope.material) return s;
+  if (m === "wire") return { ...s, rope: newSpec().rope, top: end("thimble-eye"), bottoms: s.bottoms.map(() => end("thimble-eye")) };
+  const d = String(CHAIN_START.size);
+  return { ...s, rope: CHAIN_START, top: end("none", "hammerlock", d), bottoms: s.bottoms.map(() => end("none", "clevis-hook", d)) };
 }
 
-/** What the sling tag stamps: size and construction, legs, lengths, quantity. */
+/** Change the rope or chain size. On chain, fittings that were at the old chain size (or had none) follow it. */
+export function withRopeSize(s: Spec, size: number): Spec {
+  if (s.rope.material !== "chain") return { ...s, rope: { ...s.rope, size } };
+  const follow = (e: End): End =>
+    e.fitting !== "none" && (e.fittingSize === "" || e.fittingSize === String(s.rope.size)) ? { ...e, fittingSize: String(size) } : e;
+  return { ...s, rope: { ...s.rope, size }, top: follow(s.top), bottoms: s.bottoms.map(follow) };
+}
+
+const ropeShort = (r: RopeSpec) => (r.material === "chain" ? `${r.size}mm ${r.grade} chain`.replace(/\s+/g, " ") : `${r.size}mm (${r.construction}) ${r.finish}`.trim());
+const fittingText = (e: End) => partText(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode);
+const termText = (t: TermKind) => TERM_LABEL[t].toLowerCase();
+const sameEnd = (a: End, b: End) => a.term === b.term && a.fitting === b.fitting && a.fittingSize === b.fittingSize && a.fittingCode === b.fittingCode;
+const mtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
+
+/** The FW description line from the Guided answers, in the words requestors write on the paper form. */
+export function description(s: Spec): string {
+  const isWire = s.rope.material === "wire";
+  const bottoms = s.bottoms.slice(0, s.legs);
+  const out = [`${s.legs > 1 ? `${s.legs}-leg ` : ""}${ropeShort(s.rope)}`];
+  if (s.head !== "none") out.push(partText(NODE_LABEL[s.head], s.headSize, s.headCode));
+  const bothEnds = isWire && s.top.term !== "none" && bottoms.every((b) => b.term === s.top.term);
+  if (isWire && s.top.term !== "none") out.push(`${termText(s.top.term)} ${bothEnds ? "both ends" : "top"}`);
+  if (s.top.fitting !== "none") out.push(fittingText(s.top));
+  // Bottom ends, grouped where neighbouring legs match: "legs 1-2 …, legs 3-4 …".
+  const bottomText = (e: End) =>
+    [isWire && !bothEnds && e.term !== "none" ? `${termText(e.term)} bottom` : "", e.fitting !== "none" ? fittingText(e) : ""].filter(Boolean).join(", ");
+  const groups: { from: number; to: number; e: End }[] = [];
+  bottoms.forEach((e, i) => {
+    const last = groups[groups.length - 1];
+    if (last && sameEnd(last.e, e)) last.to = i;
+    else groups.push({ from: i, to: i, e });
+  });
+  for (const g of groups) {
+    const t = bottomText(g.e);
+    if (!t) continue;
+    if (s.legs === 1) out.push(t);
+    else if (groups.length === 1) out.push(`${t} on each leg`);
+    else out.push(`${g.from === g.to ? `leg ${g.from + 1}` : `legs ${g.from + 1}-${g.to + 1}`} ${t}`);
+  }
+  const lens = s.lengths.slice(0, s.legs).filter((m) => m > 0);
+  const counts = new Map<number, number>();
+  lens.forEach((m) => counts.set(m, (counts.get(m) ?? 0) + 1));
+  if (counts.size === 1) out.push(mtr(lens[0]!));
+  else if (counts.size > 1) out.push([...counts].map(([m, c]) => `${c} × ${mtr(m)}`).join(" + "));
+  return out.join(", ");
+}
+
+/** What the sling tag stamps: size and construction (or grade), legs, lengths, quantity. */
 export function tagStamps(s: Spec, quantity: string): string[] {
-  const out = [`${s.rope.size}mm ${s.rope.construction}`.trim(), `${s.legs} leg${s.legs > 1 ? "s" : ""}`];
+  const out = [`${s.rope.size}mm ${s.rope.material === "chain" ? s.rope.grade : s.rope.construction}`.trim(), `${s.legs} leg${s.legs > 1 ? "s" : ""}`];
   const lens = [...new Set(s.lengths.filter(Boolean))];
   if (lens.length) out.push(lens.map((m) => `${m} m`).join(" / "));
   if (quantity.trim()) out.push(`Qty ${quantity.trim()}`);
