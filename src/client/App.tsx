@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Button, ToggleChip } from "./ui/controls";
 import { SlingEditor } from "./sling/SlingEditor";
 import { PopoverButton, useConfirm } from "./ui/aria";
 import { UiKit } from "./ui/UiKit";
+import { useRoute } from "./route";
 import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -11,30 +12,49 @@ const fmtDate = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "")
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-
-type View = { kind: "list" } | { kind: "new" } | { kind: "fw"; id: number };
-
 export function App() {
-  const [view, setView] = useState<View>({ kind: "list" });
   // Component catalogue for development: /?ui
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("ui")) return <UiKit />;
+  return <Screens />;
+}
+
+function Screens() {
+  const confirm = useConfirm();
+  const dirty = useRef(false);
+  const [view, go] = useRoute({
+    isDirty: () => dirty.current,
+    confirmLeave: () => confirm({ title: "Leave without saving?", body: "Your changes to this FW have not been saved.", confirm: "Leave", cancel: "Stay", danger: true }),
+  });
+  const onDirtyChange = useCallback((d: boolean) => { dirty.current = d; }, []);
+  // Closing the tab or reloading: the browser shows its own prompt.
+  useEffect(() => {
+    const onUnload = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault(); };
+    window.addEventListener("beforeunload", onUnload);
+    return () => window.removeEventListener("beforeunload", onUnload);
+  }, []);
+  const toList = () => go({ kind: "list" });
+  // A new FW gets its id on create: swap the /fw/new address for its own, so Back skips the blank form.
+  const onSaved = (id: number) => go({ kind: "fw", id }, { replace: view.kind === "new" });
   return (
     <div className="app">
       <header className="topbar no-print">
-        <button className="brand" onClick={() => setView({ kind: "list" })}>
+        <a className="brand" href="/" onClick={(e) => { if (plainClick(e)) { e.preventDefault(); toList(); } }}>
           <span className="brand__mark" aria-hidden="true">C&amp;C</span>
           <span className="brand__name">Fabrication Worksheets</span>
-        </button>
+        </a>
         <span className="staging">Staging · made-up data</span>
       </header>
-      {view.kind === "list" && <FwList onOpen={(id) => setView({ kind: "fw", id })} onNew={() => setView({ kind: "new" })} />}
-      {view.kind === "new" && <FwEditor key="new" onSaved={(id) => setView({ kind: "fw", id })} onBack={() => setView({ kind: "list" })} />}
+      {view.kind === "list" && <FwList onOpen={(id) => go({ kind: "fw", id })} onNew={() => go({ kind: "new" })} />}
+      {view.kind === "new" && <FwEditor key="new" onSaved={onSaved} onBack={toList} onDirtyChange={onDirtyChange} />}
       {view.kind === "fw" && (
-        <FwEditor key={view.id} id={view.id} onSaved={(id) => setView({ kind: "fw", id })} onBack={() => setView({ kind: "list" })} />
+        <FwEditor key={view.id} id={view.id} onSaved={onSaved} onBack={toList} onDirtyChange={onDirtyChange} />
       )}
     </div>
   );
 }
+
+/** A left click with no modifier keys: handle it in the app. Ctrl/Cmd/middle-click open a new tab as usual. */
+const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => void }) {
   const [q, setQ] = useState("");
@@ -43,6 +63,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
     const t = setTimeout(() => void api.list(q).then(setRows), 150);
     return () => clearTimeout(t);
   }, [q]);
+  useEffect(() => { document.title = "Fabrication Worksheets"; }, []);
   return (
     <main className="page">
       <div className="row between list-head">
@@ -60,7 +81,11 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} onClick={() => onOpen(r.id)}>
-                <td><Button variant="quiet" className="do-no" onClick={() => onOpen(r.id)}>{r.doNo || "(no D/O No.)"}</Button></td>
+                <td>
+                  <a className="do-no" href={`/fw/${r.id}`} onClick={(e) => { e.stopPropagation(); if (plainClick(e)) { e.preventDefault(); onOpen(r.id); } }}>
+                    {r.doNo || "(no D/O No.)"}
+                  </a>
+                </td>
                 <td>{r.customer}</td>
                 <td>v{r.currentVersion}</td>
                 <td>{fmtStamp(r.updatedAt)}</td>
@@ -73,8 +98,9 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
   );
 }
 
-function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) => void; onBack: () => void }) {
+function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved: (id: number) => void; onBack: () => void; onDirtyChange: (dirty: boolean) => void }) {
   const [fw, setFw] = useState<FwDetail | null>(null);
+  const [missing, setMissing] = useState(false);
   const [data, setData] = useState<FwData>(() => emptyFw(today()));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -86,8 +112,15 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
     setDirty(false);
   }, []);
   useEffect(() => {
-    if (id !== undefined) void api.get(id).then(load);
+    if (id !== undefined) api.get(id).then(load, () => setMissing(true));
   }, [id, load]);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => {
+    document.title = `${data.doNo ? `D/O ${data.doNo}` : id !== undefined ? `FW-${id}` : "New FW"} · Fabrication Worksheets`;
+  }, [data.doNo, id]);
 
   const set = <K extends keyof FwData>(k: K, v: FwData[K]) => {
     setData((d) => ({ ...d, [k]: v }));
@@ -119,6 +152,16 @@ function FwEditor({ id, onSaved, onBack }: { id?: number; onSaved: (id: number) 
     const ok = await confirm({ title: `Revert to version ${v}?`, body: "This saves version " + v + " again as the newest version. Nothing is deleted: your current version stays in the history.", confirm: "Revert" });
     if (ok) void run(() => api.revert(fw.id, v));
   };
+
+  if (missing) {
+    return (
+      <main className="page">
+        <h1>FW-{id} not found</h1>
+        <p className="muted">This link doesn't match any FW. It may have been mistyped.</p>
+        <Button variant="primary" icon="back" onClick={onBack}>All FWs</Button>
+      </main>
+    );
+  }
 
   return (
     <main className="page editor">
