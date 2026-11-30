@@ -12,7 +12,6 @@
 
 
 @media screen {
-  .ui-tag__body { container-type: inline-size; }
   /* Guided asks the quantity itself; the description and quantity fields wait until the drawing is done */
   .ui-tag:has(.guided) .desc, .ui-tag:has(.guided) .desc-line, .ui-tag:has(.guided) .qty, .ui-tag:has(.sling-done) .qty { display: none; }
   .pd-svg { color: var(--cc-blue); }

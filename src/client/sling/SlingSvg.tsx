@@ -4,7 +4,8 @@ import { anchorPoint, FITTING_LABEL, type End, type FittingKind, type Graph, typ
 
 export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
 
-const TERM_LEN: Record<TermKind, number> = {
+/** How far each termination reaches in from the outer end; the rope stops where it starts. */
+export const TERM_LEN: Record<TermKind, number> = {
   none: 0, plain: 0, "thimble-eye": 40, "soft-eye": 56, "solid-thimble": 40, "closed-socket": 38, "open-socket": 38,
   "fused-tapered": 22, seizing: 12, stopper: 14,
 };
@@ -26,7 +27,7 @@ export function TermGlyph({ kind }: { kind: TermKind }) {
     case "fused-tapered":
       return <path d="M-22 -2.5 L0 -0.5 M-22 2.5 L0 0.5" />;
     case "seizing":
-      return <path d="M-11 -5 L-11 5 M-7 -5 L-7 5 M-3 -5 L-3 5" />;
+      return <g><line x1={-12} y1={0} x2={0} y2={0} className="pd-rope" /><path d="M-11 -5 L-11 5 M-7 -5 L-7 5 M-3 -5 L-3 5" /></g>;
     case "stopper":
       return <rect x={-14} y={-5} width={14} height={10} rx={2} />;
     default:

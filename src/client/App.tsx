@@ -1,66 +1,72 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Button, ToggleChip } from "./ui/controls";
-import { SlingEditor } from "./sling/SlingEditor";
-import { DateField, PopoverButton, TimeInput, useConfirm } from "./ui/aria";
-import { UiKit } from "./ui/UiKit";
 import { Icon } from "./ui/Icon";
-import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary, type SlingDraft } from "../shared/fw";
-import { description as guidedDescription } from "../shared/sling";
+import { SlingEditor } from "./sling/SlingEditor";
+import { FwBar } from "./FwBar";
+import { useConfirm } from "./ui/aria";
+import { UiKit } from "./ui/UiKit";
+import { hrefOf, useRoute } from "./route";
+import { envLabel } from "./env";
+import { tagStamps } from "../shared/sling";
+import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmtDate = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
-/** "14:30" to "2:30 pm", as the time field shows it. */
-const fmtTime = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) return t;
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
-};
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-
-type View = { kind: "list" } | { kind: "new" } | { kind: "fw"; id: number };
-
 export function App() {
-  const [view, setView] = useState<View>({ kind: "list" });
-  const confirm = useConfirm();
-  /** Set by the open editor; leaving with unsaved changes asks first. */
-  const unsaved = useRef(false);
-  const goList = async () => {
-    if (unsaved.current) {
-      const ok = await confirm({
-        title: "Leave without saving?",
-        body: "Your changes to this FW are not saved. If you leave now, they are lost.",
-        confirm: "Leave without saving",
-        cancel: "Keep editing",
-        danger: true,
-      });
-      if (!ok) return;
-    }
-    unsaved.current = false;
-    setView({ kind: "list" });
-  };
-  const onDirty = (d: boolean) => { unsaved.current = d; };
   // Component catalogue for development: /?ui
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("ui")) return <UiKit />;
+  return <Screens />;
+}
+
+function Screens() {
+  const confirm = useConfirm();
+  const dirty = useRef(false);
+  const [view, go] = useRoute({
+    isDirty: () => dirty.current,
+    confirmLeave: () => confirm({ title: "Leave without saving?", body: "Your changes to this FW have not been saved.", confirm: "Leave", cancel: "Stay", danger: true }),
+  });
+  const onDirtyChange = useCallback((d: boolean) => { dirty.current = d; }, []);
+  // Closing the tab or reloading: the browser shows its own prompt.
+  useEffect(() => {
+    const onUnload = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault(); };
+    window.addEventListener("beforeunload", onUnload);
+    return () => window.removeEventListener("beforeunload", onUnload);
+  }, []);
+  const toList = () => go({ kind: "list" });
+  // A new FW gets its id on create: swap the /fw/new address for its own, so Back skips the blank form.
+  const onSaved = (id: number) => go({ kind: "fw", id }, { replace: view.kind === "new" });
   return (
     <div className="app">
-      <header className="topbar no-print">
-        <button className="brand" aria-label="Fabrication Worksheets: all FWs" onClick={() => void goList()}>
-          <span className="brand__mark" aria-hidden="true">C&amp;C</span>
-          <span className="brand__name">Fabrication Worksheets</span>
-        </button>
-        <span className="staging">Staging · made-up data</span>
-      </header>
-      {view.kind === "list" && <FwList onOpen={(id) => setView({ kind: "fw", id })} onNew={() => setView({ kind: "new" })} />}
-      {view.kind === "new" && <FwEditor key="new" onSaved={(id) => setView({ kind: "fw", id })} onBack={() => void goList()} onDirty={onDirty} />}
+      {/* An FW has its own bar (FwBar) in place of this one, so the sling workspace gets the height. */}
+      {view.kind === "list" && <AppTopbar onHome={toList} />}
+      {view.kind === "list" && <FwList onOpen={(id) => go({ kind: "fw", id })} onNew={() => go({ kind: "new" })} />}
+      {view.kind === "new" && <FwEditor key="new" onSaved={onSaved} onBack={toList} onDirtyChange={onDirtyChange} />}
       {view.kind === "fw" && (
-        <FwEditor key={view.id} id={view.id} onSaved={(id) => setView({ kind: "fw", id })} onBack={() => void goList()} onDirty={onDirty} />
+        <FwEditor key={view.id} id={view.id} onSaved={onSaved} onBack={toList} onDirtyChange={onDirtyChange} />
       )}
     </div>
   );
 }
+
+/** The app's top bar: the C&C mark (home) and the Staging pill. Shown on the FW list and the "not found" page. */
+function AppTopbar({ onHome }: { onHome: () => void }) {
+  return (
+    <header className="topbar no-print">
+      <a className="brand" href={hrefOf({ kind: "list" })} onClick={(e) => { if (plainClick(e)) { e.preventDefault(); onHome(); } }}>
+        <span className="brand__mark" aria-hidden="true">C&amp;C</span>
+        <span className="brand__name">Fabrication Worksheets</span>
+      </a>
+      <span className="staging">{envLabel}</span>
+    </header>
+  );
+}
+
+/** A left click with no modifier keys: handle it in the app. Ctrl/Cmd/middle-click open a new tab as usual. */
+const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => void }) {
   const [q, setQ] = useState("");
@@ -69,6 +75,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
     const t = setTimeout(() => void api.list(q).then(setRows), 150);
     return () => clearTimeout(t);
   }, [q]);
+  useEffect(() => { document.title = "Fabrication Worksheets"; }, []);
   return (
     <main className="page">
       <div className="row between list-head">
@@ -86,7 +93,11 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} onClick={() => onOpen(r.id)}>
-                <td><Button variant="quiet" className="do-no" onClick={() => onOpen(r.id)}>{r.doNo || "(no D/O No.)"}</Button></td>
+                <td>
+                  <a className="do-no" href={hrefOf({ kind: "fw", id: r.id })} onClick={(e) => { e.stopPropagation(); if (plainClick(e)) { e.preventDefault(); onOpen(r.id); } }}>
+                    {r.doNo || "(no D/O No.)"}
+                  </a>
+                </td>
                 <td>{r.customer}</td>
                 <td>v{r.currentVersion}</td>
                 <td>{fmtStamp(r.updatedAt)}</td>
@@ -99,75 +110,58 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
   );
 }
 
-function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id: number) => void; onBack: () => void; onDirty: (dirty: boolean) => void }) {
+function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved: (id: number) => void; onBack: () => void; onDirtyChange: (dirty: boolean) => void }) {
   const [fw, setFw] = useState<FwDetail | null>(null);
+  const [missing, setMissing] = useState(false);
   const [data, setData] = useState<FwData>(() => emptyFw(today()));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The sling shown in the workspace; the strip at the bottom switches it. Print shows every sling.
+  const [sel, setSel] = useState(0);
   const confirm = useConfirm();
 
-  /** The FW details (date, D/O No., customer, required by, ticks) fold to one line once D/O No. and Customer are in.
-   *  A new FW opens with them showing; an FW that has both opens folded. Screen only: they always print. */
-  const [detailsOpen, setDetailsOpen] = useState(id === undefined);
   const load = useCallback((d: FwDetail) => {
     setFw(d);
     setData(d.data);
     setDirty(false);
-    setDetailsOpen((open) => open && !(d.data.doNo.trim() && d.data.customer.trim()));
   }, []);
   useEffect(() => {
-    if (id !== undefined) void api.get(id).then(load);
+    if (id !== undefined) api.get(id).then(load, () => setMissing(true));
   }, [id, load]);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => {
+    document.title = `${data.doNo ? `D/O ${data.doNo}` : id !== undefined ? `FW-${id}` : "New FW"} · Fabrication Worksheets`;
+  }, [data.doNo, id]);
 
   const set = <K extends keyof FwData>(k: K, v: FwData[K]) => {
     setData((d) => ({ ...d, [k]: v }));
     setDirty(true);
   };
   const setSlingDraft = (i: number, next: FwData["slings"][number]) => {
-    // Starting to draw (Guided picked) folds the details away, once they can be folded.
-    if (!data.slings[i]?.drawing && next.drawing && data.doNo.trim() && data.customer.trim()) setDetailsOpen(false);
     setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? next : s)) }));
     setDirty(true);
   };
-  /** Which sling's description is open for editing on screen. */
-  const [editingDesc, setEditingDesc] = useState<number | null>(null);
   const setSling = (i: number, k: "description" | "quantity", v: string) => {
     setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? { ...s, [k]: v } : s)) }));
     setDirty(true);
   };
 
-  /** One sling on screen at a time; every sling still prints. */
-  const [active, setActive] = useState(0);
-  const cur = Math.min(active, data.slings.length - 1);
+  const cur = Math.min(sel, data.slings.length - 1);
+  const addSling = () => {
+    set("slings", [...data.slings, { description: "", quantity: "" }]);
+    setSel(data.slings.length);
+  };
   const removeSling = async (i: number) => {
     const s = data.slings[i]!;
-    if (s.drawing || s.description.trim()) {
-      const ok = await confirm({ title: `Remove Sling ${letter(i)}?`, body: "Its drawing and description are removed from this FW. Earlier saved versions keep them.", confirm: "Remove sling", danger: true });
-      if (!ok) return;
-    }
+    const hasWork = !!s.drawing || s.description.trim() !== "" || s.quantity.trim() !== "";
+    if (hasWork && !(await confirm({ title: `Remove Sling ${letter(i)}?`, body: "Its drawing, description and quantity are removed from this FW. Saved versions keep them.", confirm: "Remove", danger: true }))) return;
     set("slings", data.slings.filter((_, j) => j !== i));
-    setActive(Math.max(0, i - 1));
+    setSel((n) => (n >= i ? Math.max(0, n - 1) : n));
   };
 
-  // Tell the app (for "Leave without saving?") and the browser (closing the tab) about unsaved changes.
-  useEffect(() => {
-    onDirty(dirty);
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, onDirty]);
-  useEffect(() => () => onDirty(false), [onDirty]);
-
-  const missing = [!data.doNo.trim() && "D/O No.", !data.customer.trim() && "Customer"].filter(Boolean) as string[];
-  const canFold = missing.length === 0;
-  const folded = !detailsOpen && canFold;
-  /** Why Save or Print can't be used right now, said in words beside the buttons. */
-  const status = missing.length && (dirty || !fw)
-    ? `Fill in ${missing.join(" and ")} to ${fw ? "save" : "create the FW"}.`
-    : dirty ? "Unsaved changes. Save before printing." : "";
-
-  const canSave = dirty && data.doNo.trim() !== "" && data.customer.trim() !== "";
   const run = async (fn: () => Promise<FwDetail>) => {
     setBusy(true);
     try {
@@ -185,39 +179,47 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
     if (ok) void run(() => api.revert(fw.id, v));
   };
 
-  return (
-    <main className="page editor">
-      <div className="row between no-print editor-bar">
-        <div className="fw-head">
-          <Button variant="quiet" icon="back" className="back" onClick={onBack}>All FWs</Button>
-          <h1>{data.doNo ? <>D/O {data.doNo}</> : fw ? "No D/O No." : "New FW"}{data.customer && <span className="fw-head__cust">{data.customer}</span>}</h1>
-          {fw && <span className="fw-head__ver">FW-{fw.id} · version {fw.currentVersion}</span>}
-        </div>
-        <div className="row">
-          <span id="fw-status" className={`fw-status${missing.length && (dirty || !fw) ? " fw-status--need" : ""}`} role="status">{status}</span>
-          {fw && (
-            <PopoverButton label="History" icon="history" count={fw.versions.length} panelLabel="Version history">
-              <ol className="history-list">
-                {fw.versions.map((v) => (
-                  <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
-                    <div><strong>v{v.version}</strong> · {fmtStamp(v.savedAt)}</div>
-                    <div className="muted">{v.note}</div>
-                    {v.version !== fw.currentVersion && (
-                      <Button variant="quiet" disabled={busy} onClick={() => void revert(v.version)}>Revert to this</Button>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </PopoverButton>
-          )}
-          {fw && <Button disabled={busy || dirty} aria-describedby="fw-status" onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</Button>}
-          <Button disabled={dirty || !fw} aria-describedby="fw-status" onClick={() => window.print()}>Print</Button>
-          <Button variant="primary" disabled={!canSave || busy} aria-describedby="fw-status" onClick={() => void save()}>
-            {fw ? "Save" : "Create FW"}
-          </Button>
-        </div>
-      </div>
+  if (missing) {
+    return (
+      <>
+        <AppTopbar onHome={onBack} />
+        <main className="page">
+          <h1>FW-{id} not found</h1>
+          <p className="muted">This link doesn't match any FW. It may have been mistyped.</p>
+          <Button variant="primary" icon="back" onClick={onBack}>All FWs</Button>
+        </main>
+      </>
+    );
+  }
 
+  // The More menu: Print and Duplicate, then the version history. Save stays in the bar.
+  const more = (<>
+    <div className="menu-actions">
+      <Button icon="print" disabled={dirty || !fw} onClick={() => window.print()} title={dirty ? "Save before printing" : undefined}>Print</Button>
+      {fw && <Button icon="copy" disabled={busy || dirty} onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</Button>}
+    </div>
+    {fw && (<>
+      <p className="menu-label">Version history ({fw.versions.length})</p>
+      <ol className="history-list">
+        {fw.versions.map((v) => (
+          <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
+            <div><strong>v{v.version}</strong> · {fmtStamp(v.savedAt)}</div>
+            <div className="muted">{v.note}</div>
+            {v.version !== fw.currentVersion && (
+              <Button variant="quiet" disabled={busy} onClick={() => void revert(v.version)}>Revert to this</Button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>)}
+  </>);
+
+  return (
+    <>
+    <FwBar data={data} set={set} isNew={id === undefined} saved={!!fw} meta={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : null}
+      onHome={onBack} unsaved={dirty} more={more}
+      busy={busy} onSave={() => void save()} />
+    <main className="page editor">
       <div className="layout">
         <section className="sheet">
           <h2 className="company paper-only">C &amp; C International Trading Pte Ltd</h2>
@@ -225,57 +227,43 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
             <strong>Internal Fabrication Worksheet</strong>
             <strong>{fw ? `FW-${fw.id} · v${fw.currentVersion}` : "New FW"}</strong>
           </div>
-          {folded ? (
-            <div className="fw-details no-print">
-              <p className="fw-details__line">
-                <span>Date {fmtDate(data.date) || "not set"}</span>
-                <span>Required by {data.requiredBy ? `${fmtDate(data.requiredBy)}${data.requiredTime ? `, ${fmtTime(data.requiredTime)}` : ""}` : "not set"}</span>
-                <span>{TEST_TICKS.filter((t) => data.ticks[t.key]).map((t) => t.label).join(", ") || "No tests ticked"}</span>
-              </p>
-              <Button icon="edit" onClick={() => setDetailsOpen(true)}>Edit details</Button>
+          {/* On screen the job details live in the bar (FwBar); this copy is the paper form's header, for print only. */}
+          <section className="job paper-only">
+            <div className="grid header">
+              <Field label="Date"><input type="date" value={data.date} onChange={(e) => set("date", e.target.value)} /><span className="print-only">{fmtDate(data.date)}</span></Field>
+              <Field label="D/O No."><input value={data.doNo} onChange={(e) => set("doNo", e.target.value)} placeholder="09/0974" /></Field>
+              <Field label="Customer"><input value={data.customer} onChange={(e) => set("customer", e.target.value)} /></Field>
+              <Field label="Required by">
+                <input type="date" value={data.requiredBy} onChange={(e) => set("requiredBy", e.target.value)} />
+                <input type="time" value={data.requiredTime} onChange={(e) => set("requiredTime", e.target.value)} />
+                <span className="print-only">{fmtDate(data.requiredBy)} {data.requiredTime}</span>
+              </Field>
             </div>
-          ) : fw || canFold ? (
-            <div className="fw-details fw-details--open no-print">
-              <span className="fw-details__title">FW details</span>
-              <Button disabled={!canFold} aria-describedby="fw-status" onClick={() => setDetailsOpen(false)}>Done</Button>
+            <div className="ticks">
+              {TEST_TICKS.map((t) => (
+                <ToggleChip key={t.key} label={t.label} checked={data.ticks[t.key]} onChange={(on) => set("ticks", { ...data.ticks, [t.key]: on })} />
+              ))}
             </div>
-          ) : null}
-          <div className={`grid header${folded ? " is-folded" : ""}`}>
-            <Field label="Date" group><DateField className="no-print" label="Date" value={data.date} onChange={(v) => set("date", v)} /><span className="print-only">{fmtDate(data.date)}</span></Field>
-            <Field label="D/O No." required><input aria-required="true" value={data.doNo} onChange={(e) => set("doNo", e.target.value)} placeholder="09/0974" /></Field>
-            <Field label="Customer" required><input aria-required="true" value={data.customer} onChange={(e) => set("customer", e.target.value)} /></Field>
-            <Field label="Required by" group>
-              <DateField className="no-print" label="Required by date" value={data.requiredBy} onChange={(v) => set("requiredBy", v)} />
-              <TimeInput className="no-print" label="Required by time" value={data.requiredTime} onChange={(v) => set("requiredTime", v)} />
-              <span className="print-only">{fmtDate(data.requiredBy)} {data.requiredTime}</span>
-            </Field>
-          </div>
-
-          <div className={`ticks${folded ? " is-folded" : ""}`}>
-            {TEST_TICKS.map((t) => (
-              <ToggleChip key={t.key} label={t.label} checked={data.ticks[t.key]} onChange={(on) => set("ticks", { ...data.ticks, [t.key]: on })} />
-            ))}
-          </div>
-
-          <SlingTabs slings={data.slings} active={cur} onPick={setActive}
-            onAdd={data.slings.length < 4 ? () => { set("slings", [...data.slings, { description: "", quantity: "" }]); setActive(data.slings.length); } : undefined} />
+          </section>
 
           <div className="body">
             <div className="drawing">
               {data.slings.map((s, i) => (
-                <div key={i} id={`sling-panel-${i}`} role="tabpanel" aria-labelledby={`sling-tab-${i}`} className={`sling${i === cur ? "" : " sling--off"}`}>
-                  <SlingEditor label={`Sling ${letter(i)}`} sling={s} active={i === cur} onChange={(next) => setSlingDraft(i, next)}>
-                  <DescLine sling={s} editing={editingDesc === i} onEdit={(on) => setEditingDesc(on ? i : null)} />
-                  <label className={`desc${editingDesc === i ? "" : " is-closed"}`}>
-                    <span className="desc__label no-print">Description <span className="muted">(prints on the FW)</span></span>
-                    <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length"
-                      autoFocus={editingDesc === i} />
+                <div key={i} className={`sling${i === cur ? " is-active" : ""}`}>
+                  <SlingEditor label={`Sling ${String.fromCharCode(65 + i)}`} sling={s} active={i === cur} onChange={(next) => setSlingDraft(i, next)}>
+                  {/* the fields that print on the FW, apart from the drawing task above them */}
+                  <div className="panel__section">
+                  <h4 className="panel__label no-print">On the printed FW</h4>
+                  <label className="desc">
+                    <span className="desc__label no-print">Description</span>
+                    <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
                     {/* a textarea doesn't grow on paper, so the description prints as text */}
                     <span className="paper-only desc__print">{s.description}</span>
                   </label>
                   <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /><span className="paper-only qty__print">{s.quantity}</span></label>
+                  </div>
                   {data.slings.length > 1 && (
-                    <Button variant="quiet" className="no-print remove-sling" onClick={() => void removeSling(i)}>Remove sling {letter(i)}</Button>
+                    <Button variant="quiet" className="no-print panel__remove" onClick={() => void removeSling(i)}>Remove Sling {letter(i)}</Button>
                   )}
                   </SlingEditor>
                 </div>
@@ -284,7 +272,9 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
             <div className="qc paper-only"><strong>QC</strong><span>Item / Size</span><span>Quantity / Others</span></div>
           </div>
 
-          <div className="grid footer">
+          <SlingStrip slings={data.slings} current={cur} onSelect={setSel} onAdd={addSling} />
+
+          <div className="grid footer paper-only">
             <Field label="Requestor"><input value={data.requestor} onChange={(e) => set("requestor", e.target.value)} /></Field>
             <Field label="Approving Manager*" className="paper-only"><span /></Field>
           </div>
@@ -293,68 +283,45 @@ function FwEditor({ id, onSaved, onBack, onDirty }: { id?: number; onSaved: (id:
 
       </div>
     </main>
+    </>
   );
 }
 
 const letter = (i: number) => String.fromCharCode(65 + i);
 
-/** The description on screen as one line, "Prints as: ...", with Edit. The text box itself still prints.
- *  Hidden while Guided questions are open (see sling.css). */
-function DescLine({ sling, editing, onEdit }: { sling: SlingDraft; editing: boolean; onEdit: (on: boolean) => void }) {
-  const text = sling.description.trim();
-  const spec = sling.drawing?.finished ? sling.drawing.spec : undefined;
-  const edited = !!text && !!spec && sling.drawing?.source === "guided" && sling.description !== guidedDescription(spec);
-  if (editing) {
-    return <div className="desc-line no-print"><span className="desc-line__label">Description</span><Button className="desc-line__btn" onClick={() => onEdit(false)}>Done</Button></div>;
-  }
-  if (!text && !sling.drawing?.finished) return null;
+/** The bottom strip: one short card per sling (letter, status, spec line), plus Add sling. Screen only. */
+function SlingStrip({ slings, current, onSelect, onAdd }: { slings: FwData["slings"]; current: number; onSelect: (i: number) => void; onAdd: () => void }) {
   return (
-    <p className="desc-line no-print">
-      <span className="desc-line__label">Prints as:</span>
-      <span className={text ? "desc-line__text" : "desc-line__text muted"}>{text || "No description"}</span>
-      {edited && <span className="muted">(edited)</span>}
-      <Button variant="quiet" className="desc-line__btn" onClick={() => onEdit(true)}>{text ? "Edit" : "Add"}</Button>
-    </p>
-  );
-}
-
-/** Switches which sling is on screen. Screen only: the printed FW lists every sling. */
-function SlingTabs({ slings, active, onPick, onAdd }: { slings: SlingDraft[]; active: number; onPick: (i: number) => void; onAdd?: () => void }) {
-  const move = (e: React.KeyboardEvent, i: number) => {
-    const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? slings.length - 1 : null;
-    if (to === null) return;
-    e.preventDefault();
-    const n = (to + slings.length) % slings.length;
-    onPick(n);
-    document.getElementById(`sling-tab-${n}`)?.focus();
-  };
-  return (
-    <div className="sling-tabs no-print">
-      <div role="tablist" aria-label="Slings" className="sling-tabs__list">
-        {slings.map((s, i) => (
-          <button key={i} id={`sling-tab-${i}`} type="button" role="tab" aria-selected={i === active} aria-controls={`sling-panel-${i}`}
-            tabIndex={i === active ? 0 : -1} className="sling-tab" onClick={() => onPick(i)} onKeyDown={(e) => move(e, i)}>
-            <span className="sling-tab__name">Sling {letter(i)}</span>
-            {s.drawing?.finished && <><Icon name="check" size={18} /><span className="sr-only">, drawn</span></>}
+    <nav className="sling-strip no-print" aria-labelledby="sling-strip-label">
+      <p className="sling-strip__label" id="sling-strip-label">Slings on this FW <span>{slings.length} of 4</span></p>
+      <div className="sling-strip__row">
+      {slings.map((s, i) => {
+        const spec = s.drawing?.spec;
+        const status = s.drawing?.finished ? "Drawn" : s.drawing ? "In progress" : "Not drawn";
+        const line = spec && s.drawing?.finished ? tagStamps(spec, s.quantity).join(" · ") : s.description.trim() || (s.drawing ? "Answering questions" : "No details yet");
+        return (
+          <button key={i} type="button" className={`sling-card${i === current ? " is-on" : ""}`} aria-current={i === current ? "true" : undefined} onClick={() => onSelect(i)}>
+            <span className="sling-card__head">
+              <span className="sling-card__name">Sling {letter(i)}</span>
+              <span className={`sling-card__status is-${status === "Drawn" ? "done" : status === "In progress" ? "wip" : "none"}`}>{status === "Drawn" && <Icon name="check" size={12} />}{status}</span>
+            </span>
+            <span className="sling-card__line">{line}</span>
           </button>
-        ))}
+        );
+      })}
+      {slings.length < 4
+        ? <button type="button" className="sling-card sling-card--add" onClick={onAdd}><Icon name="plus" />Add sling</button>
+        : <p className="sling-strip__full muted">An FW holds up to 4 slings. Start a second FW for more.</p>}
       </div>
-      {onAdd
-        ? <Button variant="quiet" icon="plus" className="sling-tabs__add" onClick={onAdd}>Add sling</Button>
-        : <span className="muted sling-tabs__full">4 slings is the most for one FW.</span>}
-    </div>
+    </nav>
   );
 }
 
-/** `group` for fields holding several controls (date + time): a labelled group instead of a <label>,
- *  so clicking the label text doesn't open the calendar. */
-function Field({ label, children, className, required, group }: { label: string; children: React.ReactNode; className?: string; required?: boolean; group?: boolean }) {
-  const id = useId();
-  const Tag = group ? "div" : "label";
+function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <Tag className={`field${className ? ` ${className}` : ""}`} {...(group ? { role: "group", "aria-labelledby": id } : {})}>
-      <span className="label" id={id}>{label}:{required && <span className="field__req no-print"> required</span>}</span>
+    <label className={`field${className ? ` ${className}` : ""}`}>
+      <span className="label">{label}:</span>
       <span className="value">{children}</span>
-    </Tag>
+    </label>
   );
 }

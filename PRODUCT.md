@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Requestors** (office and sales staff at C&C International Trading, e.g. Terrence): fill in a Fabrication Worksheet (FW) for each customer order and draw the slings to be built. Computer comfort is mixed, with some older staff, so screens use plain words, large clear controls and nothing hidden in menus.
+- **Requestors** (office and sales staff at C&C International Trading, e.g. Terrence): fill in a Fabrication Worksheet (FW) for each customer order and draw the slings to be built. Computer comfort is mixed, with some older staff, so screens use plain words, clear 40px+ controls, compact text so a whole FW fits on one screen, and nothing hidden in menus.
 - **Technical / Approving Manager:** checks and signs the printed FW before work starts.
 - **Workshop and QC:** build from the printed FW, write the cut length and tick QC by hand. They read the paper, not the screen.
 
@@ -58,4 +58,4 @@ C&C International Trading Pte Ltd, "Cables & Chains". The screen design follows 
 
 ## Accessibility & Inclusion
 
-Mixed-age staff: generous text size and contrast, large click targets, no information conveyed by colour alone.
+Mixed-age staff: clear contrast, comfortable (not oversized) text at 13 to 15px for body and controls, click targets of 40px or more, no information conveyed by colour alone.

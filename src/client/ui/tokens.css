@@ -9,14 +9,16 @@
   --cc-focus-halo: #cfe6ff;    /* input focus halo, text selection */
 
   /* surfaces and ink */
-  --cc-ground: #f6f9fd;
+  --cc-ground: #eef0f3;       /* neutral grey page */
   --cc-card: #ffffff;
   --cc-ink: #1d2633;
-  --cc-ink-2: #4a5666;         /* secondary text, labels */
+  --cc-ink-2: #59626e;         /* secondary text, labels */
   --cc-ink-disabled: #56616f;  /* disabled text (still >= 4.5:1 on white) */
-  --cc-disabled-fill: #eef2f7;
-  --cc-line: #d6dfeb;
-  --cc-line-strong: #a9bbd2;
+  --cc-disabled-fill: #f1f3f5;
+  --cc-canvas: #f6f7f9;         /* drawing canvas */
+  --cc-canvas-grid: #e9ecf0;    /* canvas grid lines */
+  --cc-line: #e1e4e9;
+  --cc-line-strong: #c3c9d1;
 
   /* sling tag */
   --cc-tag-neutral: #d3deeb;   /* strip before wire or chain is chosen */
@@ -39,29 +41,32 @@
   --r-input: 8px;
   --r-note: 10px;
   --r-card: 12px;
-  --r-pane: 14px;
-  --r-choice: 16px;
-  --r-tag: 18px;
-  --r-pill: 999px;
-  --shadow-card: 0 1px 2px rgba(10, 37, 80, 0.06), 0 8px 24px -12px rgba(10, 37, 80, 0.18);
+  --r-pane: 12px;
+  --r-choice: 12px;
+  --r-tag: 12px;
+  --r-pill: 999px;            /* status badges only (Staging, Drawn) */
+  --r-control: 8px;          /* buttons, chips, inputs, search */
+  --shadow-card: none;         /* cards are drawn with a 1px line, not a shadow */
   --shadow-pop: 0 2px 4px rgba(10, 37, 80, 0.08), 0 18px 40px -12px rgba(10, 37, 80, 0.3);
 
   /* type: Poppins is bundled (no CDN; the server is offline) */
   --font: "Poppins", system-ui, "Segoe UI", sans-serif;
-  /* Five sizes, one job each. The role names below are aliases onto them. */
-  --t-headline: 28px;  /* page headline; the big length and quantity numbers */
-  --t-title: 20px;     /* questions, dialog titles, the customer beside the D/O No. */
-  --t-body: 16px;      /* running text and every control */
-  --t-small: 14px;     /* labels, notes, tables, small details */
-  --t-caps: 12px;      /* small tracked caps: CHECK, DRAWN, flags, table heads */
-  --t-question: var(--t-title);
-  --t-control: var(--t-body);
-  --t-label: var(--t-small);
+  --t-headline: 22px;
+  --t-question: 16px;
+  --t-tag: 17px;
+  --t-stamp: 15px;
+  --t-body: 15px;
+  --t-control: 14px;
+  --t-label: 13px;
+  --t-caps: 11.5px;
+  /* names the sling screens use, on the same scale: a question title and small detail text */
+  --t-title: var(--t-question);
+  --t-small: var(--t-label);
 
   /* sizes: large targets for mixed-comfort staff */
-  --h-control: 42px;
-  --h-chip: 46px;
-  --h-big: 48px;
+  --h-control: 40px;
+  --h-chip: 40px;
+  --h-big: 44px;
 
   /* motion */
   --ease-out: cubic-bezier(0.2, 0.9, 0.25, 1);

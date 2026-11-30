@@ -166,3 +166,17 @@ export function TimeInput({ label, value, onChange, className }: { label: string
     </I18nProvider>
   );
 }
+
+/** An icon-only button that opens a panel of actions (the editor's More menu). `label` names it for screen readers. */
+export function IconPopoverButton({ label, icon, children }: { label: string; icon: IconName; children: ReactNode }) {
+  return (
+    <DialogTrigger>
+      <AriaButton className="ui-btn ui-btn--secondary ui-btn--icon" aria-label={label}>
+        <Icon name={icon} />
+      </AriaButton>
+      <Popover className="ui-popover ui-popover--panel" placement="bottom end" offset={8}>
+        <Dialog className="ui-panel ui-panel--menu" aria-label={label}>{children}</Dialog>
+      </Popover>
+    </DialogTrigger>
+  );
+}
