@@ -103,7 +103,8 @@ table.list tbody tr:hover { background: var(--wash); }
 
 .print-only { display: none; }
 
-@media (max-width: 860px) {
+/* Screen only: an A4 page is narrower than 860px, and print must keep the paper's 4 ticks across and QC beside the drawing. */
+@media screen and (max-width: 860px) {
   .layout { flex-direction: column; }
   .history { width: 100%; }
   .grid.header, .ticks { grid-template-columns: 1fr 1fr; }
@@ -114,11 +115,15 @@ table.list tbody tr:hover { background: var(--wash); }
 @page { size: A4; margin: 12mm; }
 @media print {
   .no-print { display: none !important; }
+  /* menus and pickers render outside the bar (a portal), so .no-print can't reach them; Print is clicked from inside one */
+  .ui-popover, [data-react-aria-top-layer] { display: none !important; }
   .print-only { display: inline; }
+  /* an empty field prints blank, not its hint */
+  ::placeholder { color: transparent; }
   .page { padding: 0; max-width: none; }
   .sheet { border: 0; padding: 0; max-width: none; }
   .field input[type="date"], .field input[type="time"] { display: none; }
-  input, textarea { border: 0 !important; resize: none; }
+  input, textarea, .sling textarea { border: 0 !important; resize: none; }
   .placeholder { display: none; }
   .grid.header { grid-template-columns: 1fr 1fr 1.4fr 1.3fr; }
   .grid.header .field { border-bottom: 0 !important; border-right: 1px solid var(--line-strong) !important; }
