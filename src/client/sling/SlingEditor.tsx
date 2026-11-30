@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { SlingDraft } from "../../shared/fw";
 import { layout, materials, newSpec, qtyText, START_LISTS, TERM_LABEL, tagStamps, WIRE_TERMS, type Spec, type TermKind } from "../../shared/sling";
 import { Button, ChoiceCard, SlingTag, StepRail } from "../ui/controls";
-import { SlingSvg, TermGlyph } from "./SlingSvg";
+import { SlingSvg, TERM_LEN, TermGlyph } from "./SlingSvg";
 import "./sling.css";
 
 const STEPS = ["Legs", "Wire or chain", "Size", "Ends", "Length", "Quantity"] as const;
@@ -13,7 +13,7 @@ function TermChoices({ value, onPick, label }: { value: TermKind; onPick: (t: Te
     <div className="guided__choices guided__choices--dense" role="group" aria-label={label}>
       {WIRE_TERMS.map((t) => (
         <ChoiceCard key={t} selected={value === t} onSelect={() => onPick(t)} title={TERM_LABEL[t]}
-          glyph={<svg viewBox="-38 -26 76 52" width="84" height="46" className="sling-glyph"><g transform="translate(26 0)"><line x1={-64} y1={0} x2={t === "plain" ? 0 : -40} y2={0} className="pd-rope" /><TermGlyph kind={t} /></g></svg>} />
+          glyph={<svg viewBox="-38 -26 76 52" width="84" height="46" className="sling-glyph"><g transform="translate(26 0)"><line x1={-64} y1={0} x2={-TERM_LEN[t]} y2={0} className="pd-rope" /><TermGlyph kind={t} /></g></svg>} />
       ))}
     </div>
   );
@@ -60,25 +60,27 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
     : sling.quantity.trim() ? [`Qty ${sling.quantity.trim()}`] : [];
   const item = spec ? spec.rope.material : null;
 
-  let body: React.ReactNode;
+  // Workspace: the drawing on a canvas, and a side panel with whatever this sling needs next.
+  const mode = !drawing || !spec ? "start" : drawing.finished ? "done" : "guided";
+  let panel: React.ReactNode;
   if (!drawing || !spec) {
-    body = (
+    panel = (
       <div className="sling-start">
-        <h3 className="guided__q">How do you want to draw this sling?</h3>
+        <h3 className="panel__title">How do you want to draw this sling?</h3>
         <div className="sling-start__options">
           <ChoiceCard onSelect={() => { setStep(0); setSpec(newSpec()); }} title="Guided"
             description="Answer a few questions and the drawing builds itself. For 1 to 4 leg slings."
-            glyph={<svg viewBox="0 0 48 48" width="52" height="52" className="sling-icon"><circle cx="12" cy="12" r="5" /><circle cx="12" cy="24" r="5" /><circle cx="12" cy="36" r="5" /><path d="M21 12h18M21 24h18M21 36h18" /></svg>} />
-          <ChoiceCard onSelect={() => undefined} disabled title="Custom"
-            description="Drag parts onto a blank drawing. Coming with the next build."
-            glyph={<svg viewBox="0 0 48 48" width="52" height="52" className="sling-icon"><ellipse cx="24" cy="11" rx="6" ry="8" /><path d="M24 19 12 40M24 19l12 21M8 40h8M32 40h8" /></svg>} />
+            glyph={<svg viewBox="0 0 48 48" width="36" height="36" className="sling-icon"><circle cx="12" cy="12" r="5" /><circle cx="12" cy="24" r="5" /><circle cx="12" cy="36" r="5" /><path d="M21 12h18M21 24h18M21 36h18" /></svg>} />
+          <ChoiceCard onSelect={() => undefined} disabled title="Custom" hint="Coming in the next build"
+            description="Drag parts onto a blank drawing, for odd shapes."
+            glyph={<svg viewBox="0 0 48 48" width="36" height="36" className="sling-icon"><ellipse cx="24" cy="11" rx="6" ry="8" /><path d="M24 19 12 40M24 19l12 21M8 40h8M32 40h8" /></svg>} />
         </div>
       </div>
     );
   } else if (!drawing.finished) {
     const cur = STEPS[step];
     const qty = parseInt(sling.quantity, 10);
-    body = (
+    panel = (
       <div className="guided">
         <div className="guided__main">
           <StepRail steps={[...STEPS]} current={step} onJump={setStep} />
@@ -146,18 +148,14 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
               : <Button size="big" variant="primary" onClick={finish}>Finish drawing</Button>)}
           </div>
         </div>
-        <div className="guided__preview"><SlingSvg graph={drawing.graph} /></div>
       </div>
     );
   } else {
-    body = (
+    panel = (
       <div className="sling-done">
-        <div className="sling-done__drawing"><SlingSvg graph={drawing.graph} /></div>
-        <div className="sling-done__side">
-          <MaterialsList spec={spec} quantity={sling.quantity} />
-          <div className="row">
-            <Button onClick={() => { setStep(0); onChange({ ...sling, drawing: { ...drawing, finished: false } }); }}>Change answers</Button>
-          </div>
+        <MaterialsList spec={spec} quantity={sling.quantity} />
+        <div className="row">
+          <Button onClick={() => { setStep(0); onChange({ ...sling, drawing: { ...drawing, finished: false } }); }}>Change answers</Button>
         </div>
       </div>
     );
@@ -165,8 +163,15 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
 
   return (
     <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} actions={actions}>
-      <div className="no-print">{body}</div>
-      {children}
+      <div className={`sling-ws sling-ws--${mode}`}>
+        <div className="sling-ws__canvas no-print">
+          {drawing ? <SlingSvg graph={drawing.graph} /> : <p className="sling-ws__empty">The drawing appears here as you answer.</p>}
+        </div>
+        <div className="sling-ws__panel">
+          <div className="no-print">{panel}</div>
+          {children}
+        </div>
+      </div>
     </SlingTag>
   );
 }

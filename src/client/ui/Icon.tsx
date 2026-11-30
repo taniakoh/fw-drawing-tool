@@ -14,6 +14,10 @@ const paths = {
   zoomIn: <><circle cx="9" cy="9" r="5.5" /><path d="M6.5 9h5M9 6.5v5M13.5 13.5 17 17" /></>,
   zoomOut: <><circle cx="9" cy="9" r="5.5" /><path d="M6.5 9h5M13.5 13.5 17 17" /></>,
   close: <path d="m5 5 10 10M15 5 5 15" />,
+  print: <><path d="M6 7V3h8v4" /><rect x="3" y="7" width="14" height="7" rx="1.5" /><path d="M6 12h8v5H6Z" /></>,
+  save: <><path d="M4 3h9.5L17 6.5V17H4Z" /><path d="M7 3v4h6V3M7 17v-5h7v5" /></>,
+  more: <><circle cx="4.5" cy="10" r="1.3" /><circle cx="10" cy="10" r="1.3" /><circle cx="15.5" cy="10" r="1.3" /></>,
+  copy: <><rect x="7" y="7" width="10" height="10" rx="1.5" /><path d="M13 7V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13H7" /></>,
 } as const;
 
 export type IconName = keyof typeof paths;

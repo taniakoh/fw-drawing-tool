@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Button, ToggleChip } from "./ui/controls";
+import { Icon } from "./ui/Icon";
 import { SlingEditor } from "./sling/SlingEditor";
-import { PopoverButton, useConfirm } from "./ui/aria";
+import { FwBar } from "./FwBar";
+import { useConfirm } from "./ui/aria";
 import { UiKit } from "./ui/UiKit";
 import { useRoute } from "./route";
+import { tagStamps } from "../shared/sling";
 import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -37,19 +40,27 @@ function Screens() {
   const onSaved = (id: number) => go({ kind: "fw", id }, { replace: view.kind === "new" });
   return (
     <div className="app">
-      <header className="topbar no-print">
-        <a className="brand" href="/" onClick={(e) => { if (plainClick(e)) { e.preventDefault(); toList(); } }}>
-          <span className="brand__mark" aria-hidden="true">C&amp;C</span>
-          <span className="brand__name">Fabrication Worksheets</span>
-        </a>
-        <span className="staging">Staging · made-up data</span>
-      </header>
+      {/* An FW has its own bar (FwBar) in place of this one, so the sling workspace gets the height. */}
+      {view.kind === "list" && <AppTopbar onHome={toList} />}
       {view.kind === "list" && <FwList onOpen={(id) => go({ kind: "fw", id })} onNew={() => go({ kind: "new" })} />}
       {view.kind === "new" && <FwEditor key="new" onSaved={onSaved} onBack={toList} onDirtyChange={onDirtyChange} />}
       {view.kind === "fw" && (
         <FwEditor key={view.id} id={view.id} onSaved={onSaved} onBack={toList} onDirtyChange={onDirtyChange} />
       )}
     </div>
+  );
+}
+
+/** The app's top bar: the C&C mark (home) and the Staging pill. Shown on the FW list and the "not found" page. */
+function AppTopbar({ onHome }: { onHome: () => void }) {
+  return (
+    <header className="topbar no-print">
+      <a className="brand" href="/" onClick={(e) => { if (plainClick(e)) { e.preventDefault(); onHome(); } }}>
+        <span className="brand__mark" aria-hidden="true">C&amp;C</span>
+        <span className="brand__name">Fabrication Worksheets</span>
+      </a>
+      <span className="staging">Staging · made-up data</span>
+    </header>
   );
 }
 
@@ -104,6 +115,8 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
   const [data, setData] = useState<FwData>(() => emptyFw(today()));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The sling shown in the workspace; the strip at the bottom switches it. Print shows every sling.
+  const [sel, setSel] = useState(0);
   const confirm = useConfirm();
 
   const load = useCallback((d: FwDetail) => {
@@ -135,6 +148,19 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
     setDirty(true);
   };
 
+  const cur = Math.min(sel, data.slings.length - 1);
+  const addSling = () => {
+    set("slings", [...data.slings, { description: "", quantity: "" }]);
+    setSel(data.slings.length);
+  };
+  const removeSling = async (i: number) => {
+    const s = data.slings[i]!;
+    const hasWork = !!s.drawing || s.description.trim() !== "" || s.quantity.trim() !== "";
+    if (hasWork && !(await confirm({ title: `Remove Sling ${letter(i)}?`, body: "Its drawing, description and quantity are removed from this FW. Saved versions keep them.", confirm: "Remove", danger: true }))) return;
+    set("slings", data.slings.filter((_, j) => j !== i));
+    setSel((n) => (n >= i ? Math.max(0, n - 1) : n));
+  };
+
   const canSave = dirty && data.doNo.trim() !== "" && data.customer.trim() !== "";
   const run = async (fn: () => Promise<FwDetail>) => {
     setBusy(true);
@@ -155,47 +181,45 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
 
   if (missing) {
     return (
-      <main className="page">
-        <h1>FW-{id} not found</h1>
-        <p className="muted">This link doesn't match any FW. It may have been mistyped.</p>
-        <Button variant="primary" icon="back" onClick={onBack}>All FWs</Button>
-      </main>
+      <>
+        <AppTopbar onHome={onBack} />
+        <main className="page">
+          <h1>FW-{id} not found</h1>
+          <p className="muted">This link doesn't match any FW. It may have been mistyped.</p>
+          <Button variant="primary" icon="back" onClick={onBack}>All FWs</Button>
+        </main>
+      </>
     );
   }
 
-  return (
-    <main className="page editor">
-      <div className="row between no-print editor-bar">
-        <div className="fw-head">
-          <Button variant="quiet" icon="back" className="back" onClick={onBack}>All FWs</Button>
-          <h1>{data.doNo ? <>D/O {data.doNo}</> : fw ? "No D/O No." : "New FW"}{data.customer && <span className="fw-head__cust">{data.customer}</span>}</h1>
-          {fw && <span className="fw-head__ver">FW-{fw.id} · version {fw.currentVersion}</span>}
-        </div>
-        <div className="row">
-          {dirty && <span className="muted">Unsaved changes</span>}
-          {fw && (
-            <PopoverButton label="History" icon="history" count={fw.versions.length} panelLabel="Version history">
-              <ol className="history-list">
-                {fw.versions.map((v) => (
-                  <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
-                    <div><strong>v{v.version}</strong> · {fmtStamp(v.savedAt)}</div>
-                    <div className="muted">{v.note}</div>
-                    {v.version !== fw.currentVersion && (
-                      <Button variant="quiet" disabled={busy} onClick={() => void revert(v.version)}>Revert to this</Button>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </PopoverButton>
-          )}
-          {fw && <Button disabled={busy || dirty} onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</Button>}
-          <Button disabled={dirty || !fw} onClick={() => window.print()} title={dirty ? "Save before printing" : undefined}>Print</Button>
-          <Button variant="primary" disabled={!canSave || busy} onClick={() => void save()}>
-            {fw ? "Save" : "Create FW"}
-          </Button>
-        </div>
-      </div>
+  // The More menu: Print and Duplicate, then the version history. Save stays in the bar.
+  const more = (<>
+    <div className="menu-actions">
+      <Button icon="print" disabled={dirty || !fw} onClick={() => window.print()} title={dirty ? "Save before printing" : undefined}>Print</Button>
+      {fw && <Button icon="copy" disabled={busy || dirty} onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</Button>}
+    </div>
+    {fw && (<>
+      <p className="menu-label">Version history ({fw.versions.length})</p>
+      <ol className="history-list">
+        {fw.versions.map((v) => (
+          <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
+            <div><strong>v{v.version}</strong> · {fmtStamp(v.savedAt)}</div>
+            <div className="muted">{v.note}</div>
+            {v.version !== fw.currentVersion && (
+              <Button variant="quiet" disabled={busy} onClick={() => void revert(v.version)}>Revert to this</Button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>)}
+  </>);
 
+  return (
+    <>
+    <FwBar data={data} set={set} isNew={id === undefined} saved={!!fw} meta={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : null}
+      onHome={onBack} unsaved={dirty} more={more}
+      save={<Button variant="primary" icon="save" disabled={!canSave || busy} onClick={() => void save()}>{fw ? "Save" : "Create FW"}</Button>} />
+    <main className="page editor">
       <div className="layout">
         <section className="sheet">
           <h2 className="company paper-only">C &amp; C International Trading Pte Ltd</h2>
@@ -203,47 +227,52 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
             <strong>Internal Fabrication Worksheet</strong>
             <strong>{fw ? `FW-${fw.id} · v${fw.currentVersion}` : "New FW"}</strong>
           </div>
-          <div className="grid header">
-            <Field label="Date"><input type="date" value={data.date} onChange={(e) => set("date", e.target.value)} /><span className="print-only">{fmtDate(data.date)}</span></Field>
-            <Field label="D/O No."><input value={data.doNo} onChange={(e) => set("doNo", e.target.value)} placeholder="09/0974" /></Field>
-            <Field label="Customer"><input value={data.customer} onChange={(e) => set("customer", e.target.value)} /></Field>
-            <Field label="Required by">
-              <input type="date" value={data.requiredBy} onChange={(e) => set("requiredBy", e.target.value)} />
-              <input type="time" value={data.requiredTime} onChange={(e) => set("requiredTime", e.target.value)} />
-              <span className="print-only">{fmtDate(data.requiredBy)} {data.requiredTime}</span>
-            </Field>
-          </div>
-
-          <div className="ticks">
-            {TEST_TICKS.map((t) => (
-              <ToggleChip key={t.key} label={t.label} checked={data.ticks[t.key]} onChange={(on) => set("ticks", { ...data.ticks, [t.key]: on })} />
-            ))}
-          </div>
+          {/* On screen the job details live in the bar (FwBar); this copy is the paper form's header, for print only. */}
+          <section className="job paper-only">
+            <div className="grid header">
+              <Field label="Date"><input type="date" value={data.date} onChange={(e) => set("date", e.target.value)} /><span className="print-only">{fmtDate(data.date)}</span></Field>
+              <Field label="D/O No."><input value={data.doNo} onChange={(e) => set("doNo", e.target.value)} placeholder="09/0974" /></Field>
+              <Field label="Customer"><input value={data.customer} onChange={(e) => set("customer", e.target.value)} /></Field>
+              <Field label="Required by">
+                <input type="date" value={data.requiredBy} onChange={(e) => set("requiredBy", e.target.value)} />
+                <input type="time" value={data.requiredTime} onChange={(e) => set("requiredTime", e.target.value)} />
+                <span className="print-only">{fmtDate(data.requiredBy)} {data.requiredTime}</span>
+              </Field>
+            </div>
+            <div className="ticks">
+              {TEST_TICKS.map((t) => (
+                <ToggleChip key={t.key} label={t.label} checked={data.ticks[t.key]} onChange={(on) => set("ticks", { ...data.ticks, [t.key]: on })} />
+              ))}
+            </div>
+          </section>
 
           <div className="body">
             <div className="drawing">
               {data.slings.map((s, i) => (
-                <div key={i} className="sling">
+                <div key={i} className={`sling${i === cur ? " is-active" : ""}`}>
                   <SlingEditor label={`Sling ${String.fromCharCode(65 + i)}`} sling={s} onChange={(next) => setSlingDraft(i, next)}>
+                  {/* the fields that print on the FW, apart from the drawing task above them */}
+                  <div className="panel__section">
+                  <h4 className="panel__label no-print">On the printed FW</h4>
                   <label className="desc">
-                    <span className="desc__label no-print">Description <span className="muted">(prints on the FW)</span></span>
+                    <span className="desc__label no-print">Description</span>
                     <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
                   </label>
                   <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
+                  </div>
                   {data.slings.length > 1 && (
-                    <Button variant="quiet" className="no-print" onClick={() => set("slings", data.slings.filter((_, j) => j !== i))}>Remove sling</Button>
+                    <Button variant="quiet" className="no-print panel__remove" onClick={() => void removeSling(i)}>Remove Sling {letter(i)}</Button>
                   )}
                   </SlingEditor>
                 </div>
               ))}
-              {data.slings.length < 4
-                ? <Button variant="quiet" icon="plus" className="no-print add-sling" onClick={() => set("slings", [...data.slings, { description: "", quantity: "" }])}>Add sling</Button>
-                : <p className="muted no-print">An FW holds up to 4 slings. Start a second FW for more.</p>}
             </div>
             <div className="qc paper-only"><strong>QC</strong><span>Item / Size</span><span>Quantity / Others</span></div>
           </div>
 
-          <div className="grid footer">
+          <SlingStrip slings={data.slings} current={cur} onSelect={setSel} onAdd={addSling} />
+
+          <div className="grid footer paper-only">
             <Field label="Requestor"><input value={data.requestor} onChange={(e) => set("requestor", e.target.value)} /></Field>
             <Field label="Approving Manager*" className="paper-only"><span /></Field>
           </div>
@@ -252,6 +281,37 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
 
       </div>
     </main>
+    </>
+  );
+}
+
+const letter = (i: number) => String.fromCharCode(65 + i);
+
+/** The bottom strip: one short card per sling (letter, status, spec line), plus Add sling. Screen only. */
+function SlingStrip({ slings, current, onSelect, onAdd }: { slings: FwData["slings"]; current: number; onSelect: (i: number) => void; onAdd: () => void }) {
+  return (
+    <nav className="sling-strip no-print" aria-labelledby="sling-strip-label">
+      <p className="sling-strip__label" id="sling-strip-label">Slings on this FW <span>{slings.length} of 4</span></p>
+      <div className="sling-strip__row">
+      {slings.map((s, i) => {
+        const spec = s.drawing?.spec;
+        const status = s.drawing?.finished ? "Drawn" : s.drawing ? "In progress" : "Not drawn";
+        const line = spec && s.drawing?.finished ? tagStamps(spec, s.quantity).join(" · ") : s.description.trim() || (s.drawing ? "Answering questions" : "No details yet");
+        return (
+          <button key={i} type="button" className={`sling-card${i === current ? " is-on" : ""}`} aria-current={i === current ? "true" : undefined} onClick={() => onSelect(i)}>
+            <span className="sling-card__head">
+              <span className="sling-card__name">Sling {letter(i)}</span>
+              <span className={`sling-card__status is-${status === "Drawn" ? "done" : status === "In progress" ? "wip" : "none"}`}>{status === "Drawn" && <Icon name="check" size={12} />}{status}</span>
+            </span>
+            <span className="sling-card__line">{line}</span>
+          </button>
+        );
+      })}
+      {slings.length < 4
+        ? <button type="button" className="sling-card sling-card--add" onClick={onAdd}><Icon name="plus" />Add sling</button>
+        : <p className="sling-strip__full muted">An FW holds up to 4 slings. Start a second FW for more.</p>}
+      </div>
+    </nav>
   );
 }
 
