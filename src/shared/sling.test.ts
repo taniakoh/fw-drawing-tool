@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layout, materials, SAMPLE_SPECS, type Spec } from "./sling.js";
+import { describe as describeSling, graphBounds, layout, materials, SAMPLE_SPECS, type Spec } from "./sling.js";
 
 const singmar: Spec = {
   legs: 1,
@@ -62,5 +62,24 @@ describe("materials", () => {
       { item: "Ferrule 20mm aluminium", qty: "1" },
       { item: "Closed spelter socket for 20mm rope", qty: "1" },
     ]);
+  });
+});
+
+describe("describe", () => {
+  it("words the sample slings like the paper FW", () => {
+    expect(describeSling(SAMPLE_SPECS.singmar)).toBe("20mm (6x24 FC) galv, thimble eye both ends, 4 mtr");
+    expect(describeSling(SAMPLE_SPECS.sms)).toBe("10mm (6x37 FC) galv, thimble eye one end, plain other end, 6 mtr");
+  });
+  it("leaves the length out until one is given", () => {
+    expect(describeSling({ ...SAMPLE_SPECS.singmar, lengths: [0] })).toBe("20mm (6x24 FC) galv, thimble eye both ends");
+  });
+});
+
+describe("graphBounds", () => {
+  it("crops a 1-leg drawing around its two ends, with room for labels", () => {
+    expect(graphBounds(layout(SAMPLE_SPECS.singmar))).toBe("10 100 580 100");
+  });
+  it("has nothing to crop when nothing is drawn", () => {
+    expect(graphBounds({ nodes: [], legs: [] })).toBeNull();
   });
 });

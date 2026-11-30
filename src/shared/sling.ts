@@ -142,6 +142,28 @@ export function newSpec(): Spec {
 /** "2 lengths", "1 length", "4 sets", "1 set". */
 export const qtyText = (qty: string, unit: Spec["unit"]) => (qty.trim() ? `${qty.trim()} ${qty.trim() === "1" ? unit.replace(/s$/, "") : unit}` : "");
 
+/** A box around everything drawn, for cropping a drawing without measuring the page (e.g. in print). Padding leaves room for labels. */
+export function graphBounds(g: Graph, padX = 60, padY = 50): string | null {
+  const pts = [
+    ...g.nodes.flatMap((n) => [{ x: n.x, y: n.y - 40 }, { x: n.x, y: n.y + (n.kind === "assembly" ? 80 : 40) }]),
+    ...g.legs.flatMap((l) => [anchorPoint(g, l.a), anchorPoint(g, l.b)]),
+  ];
+  if (!pts.length) return null;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs) - padX, y0 = Math.min(...ys) - padY;
+  return `${x0} ${y0} ${Math.max(...xs) + padX - x0} ${Math.max(...ys) + padY - y0}`;
+}
+
+/** The sling's description line, worded like the paper FW: "20mm (6x24 FC) galv, thimble eye both ends, 4 mtr". */
+export function describe(s: Spec): string {
+  const term = (t: TermKind) => (t === "none" ? "no termination" : TERM_LABEL[t].toLowerCase());
+  const top = s.top.term, bottom = s.bottoms[0]?.term ?? "none";
+  const ends = top === bottom ? `${term(top)} both ends` : `${term(top)} one end, ${term(bottom)} other end`;
+  const lens = [...new Set(s.lengths.filter(Boolean))].map((m) => `${m}`).join(" / ");
+  const rope = `${s.rope.size}mm${s.rope.construction ? ` (${s.rope.construction})` : ""} ${s.rope.finish}`.trim();
+  return [`${s.legs > 1 ? `${s.legs}-leg ` : ""}${rope}`, ends, lens && `${lens} mtr`].filter(Boolean).join(", ");
+}
+
 /** What the sling tag stamps: size and construction, legs, lengths, quantity. */
 export function tagStamps(s: Spec, quantity: string): string[] {
   const out = [`${s.rope.size}mm ${s.rope.construction}`.trim(), `${s.legs} leg${s.legs > 1 ? "s" : ""}`];

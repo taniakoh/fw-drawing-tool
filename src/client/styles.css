@@ -124,6 +124,16 @@ table.list tbody tr:hover { background: var(--wash); }
   .grid.header .field { border-bottom: 0 !important; border-right: 1px solid var(--line-strong) !important; }
   .grid.header .field:last-child { border-right: 0 !important; }
   .body { min-height: 180mm; }
+
+  /* each sling: drawing, then description and qty, then materials; keep a sling on one page */
+  .sling { break-inside: avoid; }
+  .sling-print__drawing .pd-svg { color: #000; max-height: 70mm; }
+  .sling-print__materials .materials__title { margin: 4px 0 2px; font-size: 11pt; font-weight: 600; }
+  .sling-print__materials .materials__title .muted { font-weight: 400; }
+  .sling-print__materials .materials__table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  .sling-print__materials td { padding: 2px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .sling-print__materials .materials__qty { text-align: right; white-space: nowrap; font-weight: 600; }
+  .sling-print__materials .materials__note { font-size: 9pt; }
 }
 
 /* Sling contents keep the paper layout in print; the screen look is in ui/ui.css. */

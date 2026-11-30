@@ -1,7 +1,7 @@
 // One sling on the FW: choose Guided or Custom, answer Guided one question at a time, then see the finished drawing and materials.
 import { useState } from "react";
 import type { SlingDraft } from "../../shared/fw";
-import { layout, materials, newSpec, qtyText, START_LISTS, TERM_LABEL, tagStamps, WIRE_TERMS, type Spec, type TermKind } from "../../shared/sling";
+import { describe, graphBounds, layout, materials, newSpec, qtyText, START_LISTS, TERM_LABEL, tagStamps, WIRE_TERMS, type Spec, type TermKind } from "../../shared/sling";
 import { Button, ChoiceCard, SlingTag, StepRail } from "../ui/controls";
 import { SlingSvg, TERM_LEN, TermGlyph } from "./SlingSvg";
 import "./sling.css";
@@ -19,10 +19,10 @@ function TermChoices({ value, onPick, label }: { value: TermKind; onPick: (t: Te
   );
 }
 
-export function MaterialsList({ spec, quantity }: { spec: Spec; quantity: string }) {
+export function MaterialsList({ spec, quantity, label = "Materials" }: { spec: Spec; quantity: string; label?: string }) {
   const lines = materials(layout(spec), quantity);
   return (
-    <section className="materials" aria-label="Materials">
+    <section className="materials" aria-label={label}>
       <h4 className="materials__title">Materials <span className="muted">for {quantity.trim() || "1 (no quantity yet)"}</span></h4>
       <table className="materials__table">
         <tbody>
@@ -51,7 +51,8 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
     onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layout(s), finished } });
   const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) => save(s, drawing?.finished ?? false, extra);
   const next = () => setStep((i) => Math.min(i + 1, STEPS.length - 1));
-  const finish = () => spec && save(spec, true);
+  // Finishing fills an empty description from the answers; staff can still edit it.
+  const finish = () => spec && save(spec, true, sling.description.trim() ? {} : { description: describe(spec) });
 
   // Stamp only what has been answered: size once past the Size step, legs once past Legs, lengths once past Length.
   const answered = drawing?.finished ? STEPS.length : step;
@@ -169,7 +170,17 @@ export function SlingEditor({ label, sling, onChange, actions, children }: {
         </div>
         <div className="sling-ws__panel">
           <div className="no-print">{panel}</div>
+          {/* Print: a finished drawing, then the description and qty, then the materials under them.
+              An unfinished Guided drawing still holds default answers, so it doesn't print. */}
+          {drawing?.finished && spec && (
+            <div className="paper-only sling-print__drawing">
+              <SlingSvg graph={drawing.graph} viewBox={graphBounds(drawing.graph) ?? undefined} />
+            </div>
+          )}
           {children}
+          {drawing?.finished && spec && (
+            <div className="paper-only sling-print__materials"><MaterialsList spec={spec} quantity={sling.quantity} label="Printed materials" /></div>
+          )}
         </div>
       </div>
     </SlingTag>
