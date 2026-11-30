@@ -1,4 +1,4 @@
-// One sling on the FW: answer Guided one question at a time, then see the finished drawing and materials.
+// One sling on the FW: choose Guided or Custom, answer Guided one question at a time, then see the finished drawing and materials.
 import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
@@ -231,7 +231,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const [picked, setPicked] = useState<ReadonlySet<StepId>>(new Set());
   /** Questions where Next was pressed while they had notes: their notes now show. */
   const [tried, setTried] = useState<ReadonlySet<StepId>>(new Set());
-  /** A sling with no drawing opens straight in Guided; nothing is saved until the first answer. */
+  /** A sling with no drawing first asks how to draw it. Picking Guided saves nothing: the first answer does. */
+  const [method, setMethod] = useState<"guided" | null>(null);
   const spec = drawing ? drawing.spec ?? null : startSpec(sling.quantity);
   const steps = spec ? stepsFor(spec) : [];
   const step = Math.max(0, steps.indexOf(stepId));
@@ -311,7 +312,21 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const item = !drawing || (spec && !answered.has("item")) ? null : spec ? spec.rope.material : drawing.graph.legs[0]?.rope.material ?? null;
 
   let body: React.ReactNode;
-  if ((!drawing || (drawing.source === "guided" && !drawing.finished)) && spec) {
+  if (!drawing && method === null) {
+    body = (
+      <div className="sling-start">
+        <h3 className="panel__title">How do you want to draw this sling?</h3>
+        <div className="sling-start__options">
+          <ChoiceCard onSelect={() => setMethod("guided")} title="Guided"
+            description="Answer a few questions and the drawing builds itself. For 1 to 4 leg slings."
+            glyph={<svg viewBox="0 0 48 48" width="36" height="36" className="sling-icon"><circle cx="12" cy="12" r="5" /><circle cx="12" cy="24" r="5" /><circle cx="12" cy="36" r="5" /><path d="M21 12h18M21 24h18M21 36h18" /></svg>} />
+          <ChoiceCard onSelect={() => undefined} disabled title="Custom" hint="Coming in the next build"
+            description="Drag parts onto a blank drawing, for odd shapes."
+            glyph={<svg viewBox="0 0 48 48" width="36" height="36" className="sling-icon"><ellipse cx="24" cy="11" rx="6" ry="8" /><path d="M24 19 12 40M24 19l12 21M8 40h8M32 40h8" /></svg>} />
+        </div>
+      </div>
+    );
+  } else if ((!drawing || (drawing.source === "guided" && !drawing.finished)) && spec) {
     const cur = steps[step]!;
     /** A question seen for the first time: its answer is only the usual one, so it shows as "Usual", not as picked. */
     const usual = step === reachedIdx && !picked.has(cur);
@@ -334,8 +349,9 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
       if (holdFor) { setTried(new Set(tried).add(cur)); return; }
       if (last) finish(); else advance(spec);
     };
-    /** Until legs and wire or chain are answered the drawing would only show guesses, so the questions stand alone. */
-    const preview = answered.has("item");
+    /** The drawing shows once legs are answered: on "Wire rope or chain?" it draws that many legs as wire rope until
+     *  chain is picked. Before that it would only be a guess, so "How many legs?" stands alone. */
+    const preview = answered.has("legs");
     const anyway = showNotes && stepNotes.some((n) => n.level !== "info") ? " anyway" : "";
     /** Legs and Wire or chain move on when picked, so they have no Next unless someone came back to them. */
     const canGo = (cur !== "legs" && cur !== "item") || reached > step;
