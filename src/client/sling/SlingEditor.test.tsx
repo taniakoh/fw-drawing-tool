@@ -26,6 +26,8 @@ function Harness({ start = { description: "", quantity: "" } }: { start?: SlingD
 const stampsOf = () =>
   within(within(screen.getByRole("region", { name: "Sling A" })).getByRole("list", { name: "Sling A so far" }))
     .getAllByRole("listitem").map((li) => li.textContent);
+/** A sling with no drawing first asks how to draw it. */
+const pickGuided = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: /^Guided/ }));
 /** Next is labelled with the step it goes to ("Next: Bottom end"). */
 const nextButton = () => screen.getByRole("button", { name: /^Next/ });
 const materialRows = () => within(screen.getByRole("region", { name: "Materials" })).getAllByRole("row").map((r) => r.textContent);
@@ -43,6 +45,7 @@ describe("Guided drawing of a 1-leg wire sling", () => {
   it("walks the questions and ends with the tag stamps and materials for Singmar", async () => {
     const user = userEvent.setup();
     render(<Harness />);
+    await pickGuided(user);
 
     // nothing answered yet, so nothing stamped
     expect(screen.queryByRole("list", { name: "Sling A so far" })).toBeNull();
@@ -80,6 +83,7 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
   it("walks the questions with per-leg hooks and ends with the right stamps, materials and description", async () => {
     const user = userEvent.setup();
     render(<Harness />);
+    await pickGuided(user);
 
     await user.click(screen.getByRole("button", { name: "4 legs" }));
     await user.click(screen.getByRole("button", { name: /Chain/ }));
@@ -134,23 +138,42 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
 });
 
 describe("Starting a sling", () => {
-  it("opens straight in Guided, with nothing stamped and nothing saved yet", () => {
+  it("asks Guided or Custom first; Guided opens on Legs, with nothing stamped and nothing saved yet", async () => {
+    const user = userEvent.setup();
     let saved = 0;
     function Spy() {
       const [sling, setSling] = useState<SlingDraft>({ description: "", quantity: "" });
       return <ConfirmProvider><SlingEditor label="Sling A" sling={sling} onChange={(s) => { saved++; setSling(s); }} /></ConfirmProvider>;
     }
     render(<Spy />);
+    expect(screen.getByRole("heading", { name: "How do you want to draw this sling?" })).toBeTruthy();
+    const custom = screen.getByRole("button", { name: /Custom/ });
+    expect(custom).toHaveProperty("disabled", true);
+    expect(custom.textContent).toContain("Coming in the next build");
+    expect(screen.queryByRole("heading", { name: "How many legs?" })).toBeNull();
+    await pickGuided(user);
     expect(screen.getByRole("heading", { name: "How many legs?" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Custom/ })).toBeNull();
     expect(screen.queryByRole("list", { name: "Sling A so far" })).toBeNull();
     expect(screen.getByText("Not drawn yet")).toBeTruthy();
     expect(saved).toBe(0);
   });
 
+  it("shows the drawing from Wire rope or chain on, with the legs just picked", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Harness />);
+    await pickGuided(user);
+    expect(container.querySelector(".guided__preview")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "4 legs" }));
+    expect(screen.getByRole("heading", { name: "Wire rope or chain?" })).toBeTruthy();
+    const preview = container.querySelector(".guided__preview");
+    expect(preview).not.toBeNull();
+    expect(preview!.querySelectorAll(".pd-leg")).toHaveLength(4);
+  });
+
   it("keeps a description someone wrote and the quantity they typed", async () => {
     const user = userEvent.setup();
     render(<Harness start={{ description: "26mm x 6 mtr, 500mm soft eye both ends", quantity: "4 lengths" }} />);
+    await pickGuided(user);
     await user.click(screen.getByRole("button", { name: "1 leg" }));
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
     await nextUntil(user, "Finished length");
@@ -180,6 +203,7 @@ describe("Wire ends", () => {
   it("offers the common ends first, and the rest behind More ends", async () => {
     const user = userEvent.setup();
     render(<Harness />);
+    await pickGuided(user);
     await user.click(screen.getByRole("button", { name: "1 leg" }));
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
     await nextUntil(user, "What's on the top end?");
@@ -199,6 +223,7 @@ describe("Keyboard", () => {
   it("goes to the next question when Enter is pressed in a field", async () => {
     const user = userEvent.setup();
     render(<Harness />);
+    await pickGuided(user);
     await user.click(screen.getByRole("button", { name: "1 leg" }));
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
     await nextUntil(user, "Finished length");
@@ -211,6 +236,7 @@ describe("Step rail", () => {
   it("goes back to a finished step, and future steps can't be jumped to", async () => {
     const user = userEvent.setup();
     render(<Harness />);
+    await pickGuided(user);
     await user.click(screen.getByRole("button", { name: "2 legs" }));
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
 
@@ -301,6 +327,7 @@ describe("Rule notes", () => {
   it("shows notes beside the Top question, and the hammerlock Suggestion's Fix adds it", async () => {
     const user = userEvent.setup();
     render(<Harness />);
+    await pickGuided(user);
     await user.click(screen.getByRole("button", { name: "4 legs" }));
     await user.click(screen.getByRole("button", { name: /Chain/ }));
     await user.click(nextButton());
@@ -364,6 +391,7 @@ describe("Finished sling", () => {
   it("keeps a description written before the sling was drawn", async () => {
     const user = userEvent.setup();
     render(<Harness start={{ description: "20mm (6x24 FC) galv, thimble eye both ends, 4 mtr", quantity: "2 lengths" }} />);
+    await pickGuided(user);
     await user.click(screen.getByRole("button", { name: "1 leg" }));
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
     while (screen.queryByRole("button", { name: /^Next/ })) await user.click(nextButton());

@@ -108,3 +108,48 @@
   .materials__qty-field input:not([type="number"]) { width: 10em; }
   @media (max-width: 600px) { .guided__nav { padding-inline: 16px; } .guided__nav-where { display: none; } }
 }
+
+/* Before a method is picked (main #32's start screen): "How do you want to draw this sling?", Guided and Custom side by side.
+   One centred column (max 880px), centred in the height; the printed fields are one short row under the cards. */
+@media screen {
+  .sling-icon { color: var(--cc-blue); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  .ui-choice:disabled .sling-icon { color: var(--cc-ink-disabled); }
+  .panel__title { margin: 0; font-size: var(--t-question); font-weight: 600; }
+  .sling-start { display: grid; gap: 16px; }
+  .sling-start p { margin: 0; }
+  .sling-start .panel__title { font-size: var(--t-headline); text-align: center; }
+  .sling-start__options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .sling-start .ui-choice__hint { color: var(--cc-ink-2); font-weight: 500; }
+  /* method cards: icon beside the text when the sling area is short; icon on top, centred and taller when there is room */
+  .sling-start .ui-choice--big { grid-template-columns: 44px minmax(0, 1fr); column-gap: 16px; row-gap: 2px; align-content: center; min-height: 0; padding: 16px 20px; }
+  .sling-start .ui-choice--big > :not(.ui-choice__glyph) { grid-column: 2; }
+  .sling-start .ui-choice--big .ui-choice__glyph { grid-row: 1 / span 3; }
+  .sling-start .ui-choice--big .sling-icon { width: 44px; height: 44px; }
+  .sling-start .ui-choice--big .ui-choice__title { font-size: var(--t-question); }
+  .sling-start .ui-choice--big .ui-choice__desc { font-size: var(--t-label); }
+  .ui-tag__body:has(.sling-start) { grid-template-columns: minmax(0, 880px); justify-content: center; align-content: center; padding: 20px 24px; }
+  /* printed fields: one row, Description (wide) | Qty; Remove sits on the label row, right-aligned */
+  .ui-tag__body:has(.sling-start) .panel__section { margin-top: 24px; padding-top: 20px; grid-template-columns: minmax(0, 1fr) 200px; column-gap: 16px; row-gap: 6px; align-items: start; }
+  .ui-tag__body:has(.sling-start) .panel__section .panel__label { grid-column: 1 / -1; line-height: 20px; }
+  .ui-tag__body:has(.sling-start) .panel__section textarea { min-height: 40px; height: 40px; padding: 8px 12px; resize: none; }
+  .ui-tag__body:has(.sling-start) .panel__section .qty input { max-width: none; width: 100%; }
+  .ui-tag__body:has(.sling-start) .panel__section .qty { justify-items: stretch; }
+  .ui-tag__body:has(.sling-start) .panel__remove { grid-row: 2; grid-column: 1; justify-self: end; align-self: start; margin-top: 44px; line-height: 20px; }
+  @media (min-width: 900px) {
+    .ui-tag__body:has(.sling-start) { container-type: size; }
+    /* .ui-tag__body in front keeps these ahead of the short-area rules above, as .sling-ws--start did in main */
+    @container (min-height: 480px) {
+      .ui-tag__body .sling-start .ui-choice--big {
+        grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; row-gap: 6px; padding: 20px 24px;
+        min-height: clamp(160px, calc(100cqh - 250px), 260px);
+      }
+      .ui-tag__body .sling-start .ui-choice--big > * { grid-column: 1; grid-row: auto; }
+      .ui-tag__body .sling-start .ui-choice--big .sling-icon { width: 52px; height: 52px; }
+      .ui-tag__body .sling-start .ui-choice--big .ui-choice__desc { font-size: var(--t-control); max-width: 34ch; }
+    }
+  }
+  @media (max-width: 899px) {
+    .sling-start__options { grid-template-columns: 1fr; }
+    .ui-tag__body:has(.sling-start) .panel__section { grid-template-columns: minmax(0, 1fr); }
+  }
+}
