@@ -30,7 +30,9 @@ if (Test-Path (Join-Path $App "dist")) { Remove-Item -Recurse -Force (Join-Path 
 Copy-Item -Recurse dist (Join-Path $App "dist")
 Copy-Item package.json, package-lock.json $App -Force
 Push-Location $App
-npm ci --omit=dev --no-audit --no-fund
+# --ignore-scripts: better-sqlite3 ships Windows prebuilds, but npm ci would still
+# try a node-gyp compile, which fails without Visual Studio Build Tools.
+npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "npm ci failed" }
 Pop-Location
 
