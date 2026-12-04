@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { addLeg, addNode, defaultSpot, dropEnd, EMPTY_GRAPH, endAt, moveEnd, moveNode, putFitting, putTerm, remove, ropeForAll } from "./custom.js";
+import { anchorPoint, layout, materials, SAMPLE_SPECS, type Graph } from "./sling.js";
+
+/** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
+function handDrawnSingmar(): Graph {
+  const { graph, id } = addLeg(EMPTY_GRAPH, "wire", { x: 70, y: 150 }, { x: 530, y: 150 });
+  return { ...graph, legs: graph.legs.map((l) => (l.id === id ? { ...l, length: 4, rope: { ...l.rope, size: 20, construction: "6x24 FC" } } : l)) };
+}
+
+describe("Custom drawing", () => {
+  it("works out the same materials as the same sling drawn in Guided", () => {
+    expect(materials(handDrawnSingmar(), "2 lengths")).toEqual(materials(layout(SAMPLE_SPECS.singmar), "2 lengths"));
+  });
+
+  it("hangs a leg on the masterlink it starts on, and leaves it loose when it starts in the open", () => {
+    const m = addNode(EMPTY_GRAPH, "assembly", { x: 300, y: 70 });
+    const hung = addLeg(m.graph, "wire", { x: 300, y: 80 }, { x: 200, y: 360 });
+    expect(hung.graph.legs[0]!.a).toEqual({ node: m.id, slot: 0 });
+    const loose = addLeg(hung.graph, "chain", { x: 60, y: 300 }, { x: 60, y: 480 });
+    expect(loose.graph.legs[1]!.a).toEqual({ x: 60, y: 300 });
+    // the second leg on a masterlink takes the next slot
+    const second = addLeg(hung.graph, "wire", { x: 300, y: 80 }, { x: 400, y: 360 });
+    expect(second.graph.legs[1]!.a).toEqual({ node: m.id, slot: 1 });
+  });
+
+  it("never loops a leg back onto the masterlink it hangs from", () => {
+    const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
+    const r = addLeg(m.graph, "wire", { x: 300, y: 80 }, { x: 302, y: 90 });
+    expect(r.graph.legs[0]!.b).toEqual({ x: 302, y: 90 });
+  });
+
+  it("gives new legs the rope of the last leg of the same kind, and thimble eyes on wire", () => {
+    const a = addLeg(EMPTY_GRAPH, "wire", { x: 70, y: 150 }, { x: 530, y: 150 });
+    const sized = { ...a.graph, legs: a.graph.legs.map((l) => ({ ...l, rope: { ...l.rope, size: 24 } })) };
+    const b = addLeg(sized, "wire", { x: 70, y: 220 }, { x: 530, y: 220 });
+    expect(b.graph.legs[1]!.rope.size).toBe(24);
+    expect(b.graph.legs[1]!.endA.term).toBe("thimble-eye");
+    const c = addLeg(b.graph, "chain", { x: 70, y: 290 }, { x: 530, y: 290 });
+    expect(c.graph.legs[2]!.rope.material).toBe("chain");
+    expect(c.graph.legs[2]!.endA.term).toBe("none");
+  });
+
+  it("puts rope ends and fittings on the leg end they are dropped on; chain takes fittings only, at its size", () => {
+    const w = addLeg(EMPTY_GRAPH, "wire", { x: 70, y: 150 }, { x: 530, y: 150 });
+    const at = endAt(w.graph, { x: 520, y: 155 })!;
+    expect(at).toEqual({ id: w.id, which: "b" });
+    expect(putTerm(w.graph, at.id, at.which, "soft-eye").legs[0]!.endB.term).toBe("soft-eye");
+    const c = addLeg(EMPTY_GRAPH, "chain", { x: 300, y: 100 }, { x: 300, y: 400 });
+    expect(putTerm(c.graph, c.id, "b", "soft-eye")).toBe(c.graph);
+    expect(putFitting(c.graph, c.id, "b", "grab-hook").legs[0]!.endB).toMatchObject({ fitting: "grab-hook", fittingSize: "16" });
+  });
+
+  it("moves masterlinks with their legs, moves loose ends, and attaches a loose end let go on a masterlink", () => {
+    const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
+    const l = addLeg(m.graph, "wire", { x: 300, y: 80 }, { x: 200, y: 360 });
+    const moved = moveNode(l.graph, m.id, { x: 200, y: 90 });
+    expect(anchorPoint(moved, moved.legs[0]!.a)).toEqual({ x: 200, y: 126 });
+    // an end hung on a masterlink doesn't come off by dragging it
+    expect(moveEnd(moved, l.id, "a", { x: 10, y: 10 })).toEqual(moved);
+    const loose = addLeg(moved, "wire", { x: 450, y: 300 }, { x: 450, y: 480 });
+    const dropped = dropEnd(moveEnd(loose.graph, loose.id, "a", { x: 205, y: 100 }), loose.id, "a", { x: 205, y: 100 });
+    expect(dropped.legs[1]!.a).toEqual({ node: m.id, slot: 1 });
+  });
+
+  it("deletes a masterlink but keeps its legs where they hung; deletes legs; clears an end", () => {
+    const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
+    const a = addLeg(m.graph, "wire", { x: 300, y: 80 }, { x: 200, y: 360 });
+    const b = addLeg(a.graph, "wire", { x: 300, y: 80 }, { x: 400, y: 360 });
+    const noNode = remove(b.graph, { type: "node", id: m.id });
+    expect(noNode.nodes).toHaveLength(0);
+    expect(noNode.legs[0]!.a).toEqual(anchorPoint(b.graph, b.graph.legs[0]!.a));
+    // the leg left on the masterlink moves into the first slot
+    const oneLeg = remove(b.graph, { type: "leg", id: a.id });
+    expect(oneLeg.legs.map((l) => l.a)).toEqual([{ node: m.id, slot: 0 }]);
+    expect(remove(b.graph, { type: "end", id: a.id, which: "b" }).legs[0]!.endB.term).toBe("plain");
+  });
+
+  it("uses one leg's rope for every leg of the same kind, filling missing lengths", () => {
+    const a = addLeg(EMPTY_GRAPH, "wire", { x: 70, y: 150 }, { x: 530, y: 150 });
+    const b = addLeg(a.graph, "wire", { x: 70, y: 220 }, { x: 530, y: 220 });
+    const first = { ...b.graph, legs: b.graph.legs.map((l, i) => (i === 0 ? { ...l, length: 3, rope: { ...l.rope, size: 26, construction: "6x37 FC" } } : l)) };
+    const all = ropeForAll(first, a.id);
+    expect(all.legs[1]!.rope).toEqual(all.legs[0]!.rope);
+    expect(all.legs[1]!.length).toBe(3);
+  });
+
+  it("places parts without pointing: masterlinks along the top, legs hung from the first masterlink", () => {
+    expect(defaultSpot(EMPTY_GRAPH, "node").from).toEqual({ x: 300, y: 70 });
+    const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
+    const spot = defaultSpot(m.graph, "leg");
+    expect(addLeg(m.graph, "wire", spot.from, spot.to).graph.legs[0]!.a).toEqual({ node: m.id, slot: 0 });
+  });
+});

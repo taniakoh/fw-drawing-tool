@@ -8,7 +8,7 @@ import { useConfirm } from "./ui/aria";
 import { UiKit } from "./ui/UiKit";
 import { hrefOf, useRoute } from "./route";
 import { envLabel } from "./env";
-import { tagStamps } from "../shared/sling";
+import { drawingStamps } from "../shared/sling";
 import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -296,9 +296,8 @@ function SlingStrip({ slings, current, onSelect, onAdd }: { slings: FwData["slin
       <p className="sling-strip__label" id="sling-strip-label">Slings on this FW <span>{slings.length} of 4</span></p>
       <div className="sling-strip__row">
       {slings.map((s, i) => {
-        const spec = s.drawing?.spec;
         const status = s.drawing?.finished ? "Drawn" : s.drawing ? "In progress" : "Not drawn";
-        const line = spec && s.drawing?.finished ? tagStamps(spec, s.quantity).join(" · ") : s.description.trim() || (s.drawing ? "Answering questions" : "No details yet");
+        const line = s.drawing?.finished ? drawingStamps(s.drawing, s.quantity).join(" · ") : s.description.trim() || (s.drawing ? (s.drawing.source === "custom" ? "Drawing in Custom" : "Answering questions") : "No details yet");
         return (
           <button key={i} type="button" className={`sling-card${i === current ? " is-on" : ""}`} aria-current={i === current ? "true" : undefined} onClick={() => onSelect(i)}>
             <span className="sling-card__head">

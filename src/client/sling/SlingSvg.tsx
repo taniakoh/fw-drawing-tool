@@ -2,7 +2,8 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import { anchorPoint, FITTING_LABEL, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
 
-export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
+import type { Target } from "../../shared/custom";
+export type { Target };
 
 /** How far each termination reaches in from the outer end; the rope stops where it starts. */
 export const TERM_LEN: Record<TermKind, number> = {

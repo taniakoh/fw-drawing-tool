@@ -148,8 +148,7 @@ describe("Starting a sling", () => {
     render(<Spy />);
     expect(screen.getByRole("heading", { name: "How do you want to draw this sling?" })).toBeTruthy();
     const custom = screen.getByRole("button", { name: /Custom/ });
-    expect(custom).toHaveProperty("disabled", true);
-    expect(custom.textContent).toContain("Coming in the next build");
+    expect(custom).toHaveProperty("disabled", false);
     expect(screen.queryByRole("heading", { name: "How many legs?" })).toBeNull();
     await pickGuided(user);
     expect(screen.getByRole("heading", { name: "How many legs?" })).toBeTruthy();

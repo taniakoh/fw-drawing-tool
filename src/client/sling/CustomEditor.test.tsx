@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import type { SlingDraft } from "../../shared/fw";
+import { layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
+import { ConfirmProvider } from "../ui/aria";
+import { SlingEditor } from "./SlingEditor";
+
+// jsdom has no CSS.escape, which React Aria's dialog reads; browsers all have it.
+globalThis.CSS ??= {} as typeof CSS;
+CSS.escape ??= (s: string) => s.replace(/[^\w-]/g, (c) => `\\${c}`);
+
+/** The sling as the FW holds it, read after each change. */
+let latest: SlingDraft;
+function Harness({ start = { description: "", quantity: "" } }: { start?: SlingDraft }) {
+  const [sling, setSling] = useState<SlingDraft>(start);
+  latest = sling;
+  return <ConfirmProvider><SlingEditor label="Sling A" sling={sling} onChange={(s) => { latest = s; setSling(s); }} /></ConfirmProvider>;
+}
+type User = ReturnType<typeof userEvent.setup>;
+const finishedGuided = (spec: Spec = SAMPLE_SPECS.singmar, quantity = "2 lengths"): SlingDraft =>
+  ({ description: "", quantity, drawing: { source: "guided", spec, graph: layout(spec), finished: true } });
+
+/** Press a part in the parts list with the keyboard: it goes straight onto the drawing. */
+async function place(user: User, part: string) {
+  screen.getByRole("button", { name: part }).focus();
+  await user.keyboard("{Enter}");
+}
+const details = () => screen.queryByRole("complementary", { name: "Details" });
+const materialRows = () => within(screen.getByRole("region", { name: "Materials" })).getAllByRole("row").map((r) => r.textContent);
+
+afterEach(cleanup);
+
+describe("Custom drawing", () => {
+  it("draws a sling from the parts list and works out its materials like Guided", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={{ description: "", quantity: "2 lengths" }} />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    expect(details()).toBeNull();
+
+    // the same sling as Singmar, drawn by hand
+    await place(user, "Wire rope");
+    const panel = details()!;
+    expect(within(panel).getByRole("heading", { name: "Leg 1" })).toBeTruthy();
+    await user.type(within(panel).getByLabelText("Finished length (m)"), "4");
+    await user.selectOptions(within(panel).getByLabelText("Size"), "20");
+    await user.selectOptions(within(panel).getByLabelText("Construction"), "6x24 FC");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(latest.drawing).toMatchObject({ source: "custom", finished: true });
+    expect(materialRows()).toEqual(
+      materials(layout(SAMPLE_SPECS.singmar), "2 lengths").map((l) => `${l.item}${l.note ?? ""}${l.qty}`),
+    );
+    expect(screen.getByRole("button", { name: "Edit in Custom" })).toBeTruthy();
+  });
+
+  it("places every part type, hangs legs on the masterlink, and puts ends and fittings on the selected leg end", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await place(user, "Masterlink assembly");
+    await place(user, "Chain");
+    await place(user, "Chain");
+    const g = latest.drawing!.graph;
+    expect(g.nodes.map((n) => n.kind)).toEqual(["assembly"]);
+    expect(g.legs.map((l) => l.a)).toEqual([{ node: g.nodes[0]!.id, slot: 0 }, { node: g.nodes[0]!.id, slot: 1 }]);
+
+    // leg 2 is selected: a fitting goes on its bottom end, at the chain's size
+    await place(user, "Clevis grab hook");
+    expect(latest.drawing!.graph.legs[1]!.endB).toMatchObject({ fitting: "grab-hook", fittingSize: "16" });
+    expect(within(details()!).getByRole("heading", { name: "Leg 2, bottom end" })).toBeTruthy();
+    // chain takes no rope ends
+    await place(user, "Thimble eye");
+    expect(latest.drawing!.graph.legs[1]!.endB.term).toBe("none");
+
+    await place(user, "Wire rope");
+    await place(user, "Soft eye");
+    expect(latest.drawing!.graph.legs[2]!.endB.term).toBe("soft-eye");
+    for (const part of ["Masterlink", "Solid thimble", "Closed spelter socket", "Open spelter socket", "Fused & tapered", "Seizing", "Stopper", "Hammerlock", "Link", "Shackle", "Eye hook", "Clevis hook"]) {
+      await place(user, part);
+    }
+    expect(latest.drawing!.graph.nodes).toHaveLength(2);
+  });
+
+  it("asks a part to be picked first with the pointer, then placed by a click on the drawing", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await user.click(screen.getByRole("button", { name: "Masterlink" }));
+    expect(screen.getByRole("button", { name: "Masterlink" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/Click the drawing to place the masterlink/)).toBeTruthy();
+    // Esc cancels the placing
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Masterlink" }).getAttribute("aria-pressed")).toBe("false");
+    expect(latest.drawing!.graph.nodes).toHaveLength(0);
+  });
+
+  it("shows the details panel only while something is selected, and deletes with the Delete key or the button", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await place(user, "Masterlink");
+    expect(within(details()!).getByLabelText("Size")).toBeTruthy();
+    await user.type(within(details()!).getByLabelText("Size"), "38");
+    await user.type(within(details()!).getByLabelText("Type code"), "Gunnebo PO");
+    expect(latest.drawing!.graph.nodes[0]).toMatchObject({ size: "38", code: "Gunnebo PO" });
+
+    // Esc in a field keeps the selection; Esc on the drawing lets it go
+    (document.activeElement as HTMLElement).blur();
+    await user.keyboard("{Escape}");
+    expect(details()).toBeNull();
+
+    await place(user, "Wire rope");
+    await place(user, "Wire rope");
+    (document.activeElement as HTMLElement).blur();
+    await user.keyboard("{Delete}");
+    expect(latest.drawing!.graph.legs).toHaveLength(1);
+    expect(details()).toBeNull();
+
+    await place(user, "Wire rope");
+    await user.click(within(details()!).getByRole("button", { name: "Delete leg 2" }));
+    expect(latest.drawing!.graph.legs).toHaveLength(1);
+  });
+
+  it("uses one leg's rope for all legs", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await place(user, "Masterlink");
+    await place(user, "Wire rope");
+    await place(user, "Wire rope");
+    await user.selectOptions(within(details()!).getByLabelText("Size"), "26");
+    await user.type(within(details()!).getByLabelText("Finished length (m)"), "3");
+    await user.click(within(details()!).getByRole("button", { name: "Use this rope for all legs" }));
+    expect(latest.drawing!.graph.legs.map((l) => [l.rope.size, l.length])).toEqual([[26, 3], [26, 3]]);
+  });
+
+  it("opens a finished Guided sling in Custom as it is, and it stays finished after editing", async () => {
+    const user = userEvent.setup();
+    const start = finishedGuided(SAMPLE_SPECS.altechA, "2 sets");
+    render(<Harness start={start} />);
+    expect(screen.getByRole("button", { name: "Change answers" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    // nothing redrawn or changed just by opening it
+    expect(latest).toBe(start);
+    expect(screen.getByRole("navigation", { name: "Sling A parts" })).toBeTruthy();
+
+    await place(user, "Masterlink assembly"); // a second top, just to change something
+    expect(latest.drawing).toMatchObject({ source: "custom", finished: true, spec: SAMPLE_SPECS.altechA });
+    expect(latest.drawing!.graph.legs).toEqual(start.drawing!.graph.legs);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+
+    // still finished, materials follow the edited drawing, and Custom opens again any time
+    expect(materialRows()).toContain("Masterlink assembly 25mm2");
+    expect(materialRows()).toContain("Masterlink assembly (no size)2");
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    expect(screen.getByRole("navigation", { name: "Sling A parts" })).toBeTruthy();
+  });
+
+  it("asks before Start again clears the drawing", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided()} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    await user.click(screen.getByRole("button", { name: "Start again" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(latest.drawing).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Start again" }));
+    await user.click(await screen.findByRole("button", { name: "Clear drawing" }));
+    expect(latest.drawing).toBeNull();
+    expect(screen.getByRole("heading", { name: "How do you want to draw this sling?" })).toBeTruthy();
+  });
+
+  it("opens from Guided's Other shape", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Guided/ }));
+    await user.click(screen.getByRole("button", { name: /Other shape/ }));
+    expect(latest.drawing).toMatchObject({ source: "custom", finished: false, graph: { nodes: [], legs: [] } });
+    expect(screen.getByRole("navigation", { name: "Sling A parts" })).toBeTruthy();
+    await act(async () => {});
+  });
+});

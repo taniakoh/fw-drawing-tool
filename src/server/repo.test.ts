@@ -47,6 +47,16 @@ describe("FW versions", () => {
     expect(duplicateFw(db, a.id)!.data.slings[0]!.drawing).toEqual(drawn.slings[0]!.drawing);
   });
 
+  it("keeps a Custom drawing like a Guided one: moved parts, an added leg and a loose end", () => {
+    const db = openDb(":memory:");
+    const g = layout(SAMPLE_SPECS.holeeA);
+    const graph = { nodes: g.nodes.map((n) => ({ ...n, x: 250 })), legs: [...g.legs, { ...g.legs[0]!, id: "l5", a: { x: 80, y: 200 }, b: { x: 80, y: 420 } }] };
+    const drawing = { source: "custom" as const, spec: null, graph, finished: true };
+    const a = createFw(db, { ...fw("EXPRESS", "Ho Lee"), slings: [{ description: "Odd bridle", quantity: "1 set", drawing }] });
+    expect(getFw(db, a.id)!.data.slings[0]!.drawing).toEqual(drawing);
+    expect(duplicateFw(db, a.id)!.data.slings[0]!.drawing).toEqual(drawing);
+  });
+
   it("finds FWs by D/O No. or customer", () => {
     const db = openDb(":memory:");
     createFw(db, fw("09/0974", "Singmar"));
