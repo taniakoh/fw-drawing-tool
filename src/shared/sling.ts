@@ -381,6 +381,18 @@ export function description(s: Spec): string {
   return out.join(", ");
 }
 
+/** What the sling tag stamps for any drawing: from the Guided answers, or read off a drawing changed in Custom. */
+export function drawingStamps(d: SlingDrawing, quantity: string): string[] {
+  if (d.source === "guided") return tagStamps(d.spec, quantity);
+  const legs = d.graph.legs;
+  const first = legs[0];
+  const out = first ? [`${first.rope.size}mm ${first.rope.material === "chain" ? first.rope.grade : first.rope.construction}`.trim(), `${legs.length} leg${legs.length > 1 ? "s" : ""}`] : [];
+  const lens = [...new Set(legs.map((l) => l.length).filter(Boolean))];
+  if (lens.length) out.push(lens.map((m) => `${m} m`).join(" / "));
+  if (quantity.trim()) out.push(`Qty ${quantity.trim()}`);
+  return out;
+}
+
 /** What the sling tag stamps: size and construction (or grade), legs, lengths, quantity. */
 export function tagStamps(s: Spec, quantity: string): string[] {
   const out = [`${s.rope.size}mm ${s.rope.material === "chain" ? s.rope.grade : s.rope.construction}`.trim(), `${s.legs} leg${s.legs > 1 ? "s" : ""}`];
