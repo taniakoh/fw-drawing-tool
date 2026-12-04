@@ -525,23 +525,10 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     );
   }
 
-  const printable = !!drawing && (drawing.source !== "guided" || drawing.finished);
   return (
     <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} actions={actions}>
       <div className="no-print">{body}</div>
-      {/* Print: the drawing, then the description and qty (children), then the materials under them.
-          Only a drawing the screen shows as done prints: an unfinished Guided drawing still holds default answers. */}
-      {printable && (
-        <div className={`paper-only sling-print__drawing${(spec?.legs ?? drawing.graph.legs.length) === 1 ? " sling-print__drawing--wide" : ""}`}>
-          <SlingSvg graph={drawing.graph} viewBox={spec ? steadyViewBox(spec.legs) : undefined} />
-        </div>
-      )}
       {children}
-      {printable && (
-        <div className="paper-only sling-print__materials">
-          <MaterialsList graph={drawing.graph} quantity={sling.quantity} label="Printed materials" />
-        </div>
-      )}
     </SlingTag>
   );
 }

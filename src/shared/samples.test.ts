@@ -6,7 +6,7 @@ describe("sample FWs", () => {
   const slings = SAMPLES.flatMap((fw) => (fw.slings ?? []).map((s) => ({ doNo: fw.doNo, ...s })));
 
   it("give every sling a finished Guided drawing, so the demo prints drawings and materials", () => {
-    expect(slings).toHaveLength(6);
+    expect(slings).toHaveLength(10);
     for (const s of slings) expect(s.drawing).toMatchObject({ source: "guided", finished: true });
   });
 

@@ -1,0 +1,80 @@
+/* The printed FW (Form 2026/06) on one A4 page. Black ink only; sizes in mm and pt so the page is the same in every browser.
+   Page 210 × 297mm less 12mm margins = 186 × 273mm. */
+
+/* On screen the sheet is laid out but invisible and out of the way: the drawings still measure themselves to crop. */
+@media screen {
+  .fw-print { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
+}
+
+.fw-print {
+  width: 186mm; height: 272mm; overflow: hidden;
+  display: flex; flex-direction: column;
+  font-family: system-ui, "Segoe UI", sans-serif; font-size: 10pt; color: #000; background: #fff;
+}
+.fw-print * { color: #000; }
+.fw-print .fw-print__val { color: #1f4e8c; }
+.fw-print b, .fw-print strong { font-weight: 700; }
+.fw-print__ver { margin: 0; text-align: right; font-size: 7pt; height: 3mm; }
+.fw-print__company { margin: 0 0 4mm; text-align: center; font-size: 15pt; font-weight: 700; }
+.fw-print__title { display: flex; justify-content: space-between; font-size: 10.5pt; margin-bottom: 1mm; }
+
+.fw-print__head, .fw-print__ticks, .fw-print__foot { display: grid; border: 0.3mm solid #000; }
+.fw-print__head { grid-template-columns: 1fr 1.05fr 1.7fr 1.6fr; }
+.fw-print__head > div, .fw-print__foot > div { padding: 2mm 2mm; border-right: 0.3mm solid #000; min-width: 0; overflow-wrap: anywhere; }
+.fw-print__head > div:last-child, .fw-print__foot > div:last-child { border-right: 0; }
+
+.fw-print__tick-hint { margin: 4mm 0 1mm; font-size: 9pt; }
+.fw-print__ticks { grid-template-columns: repeat(4, 1fr); }
+.fw-print__ticks > div { display: flex; justify-content: flex-end; align-items: stretch; border-right: 0.3mm solid #000; }
+.fw-print__ticks > div:last-child { border-right: 0; }
+.fw-print__ticks > div > span:first-child { padding: 1.5mm 2mm; align-self: center; }
+.fw-print__box { width: 8mm; border-left: 0.3mm solid #000; display: grid; place-items: center; font-weight: 700; }
+
+/* The drawing box with the QC column; it takes whatever height the header and footer leave. */
+.fw-print__body { flex: 1; min-height: 0; margin-top: 4mm; display: grid; grid-template-columns: 1fr 30mm; border: 0.3mm solid #000; }
+.fw-print__qc { border-left: 0.3mm solid #000; padding: 1.5mm 2mm; display: flex; flex-direction: column; font-size: 8pt; }
+.fw-print__qc b { font-size: 10.5pt; }
+.fw-print__slings { display: grid; min-height: 0; min-width: 0; }
+.fw-print__body--whole .fw-print__slings { grid-template: 1fr / 1fr; }
+.fw-print__body--halves .fw-print__slings { grid-template: 1fr 1fr / 1fr; }
+.fw-print__body--quarters .fw-print__slings { grid-template: 1fr 1fr / 1fr 1fr; }
+.fw-print__body--halves .fw-print__sling:nth-child(2),
+.fw-print__body--quarters .fw-print__sling:nth-child(n + 3) { border-top: 0.3mm solid #000; }
+.fw-print__body--quarters .fw-print__sling:nth-child(odd) { border-right: 0.3mm solid #000; }
+
+.fw-print__sling { display: flex; flex-direction: column; gap: 1mm; padding: 2.5mm 3mm; min-height: 0; min-width: 0; overflow: hidden; }
+.fw-print__text { display: flex; flex-direction: column; gap: 1mm; min-width: 0; }
+/* Whole and halves have room beside the drawing: the words go in a column on the right, so the drawing keeps the full height.
+   A 1-leg strip keeps them underneath (fw-print__sling--strip). */
+.fw-print__body--whole .fw-print__sling:not(.fw-print__sling--strip), .fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) { flex-direction: row; gap: 4mm; }
+.fw-print__body--whole .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text,
+.fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text { flex: 0 0 62mm; justify-content: flex-end; }
+.fw-print__drawing { flex: 1; min-height: 0; display: flex; justify-content: center; }
+.fw-print__drawing .pd-svg { width: 100%; height: 100%; max-height: 100%; color: #000; }
+.fw-print__drawing .pd-svg .pd-label--quiet { opacity: 1; }
+.fw-print__desc { margin: 0; font-size: 9.5pt; white-space: pre-wrap; }
+.fw-print__qty { font-weight: 700; white-space: nowrap; }
+.fw-print__materials { border-collapse: collapse; font-size: 8pt; width: 100%; }
+.fw-print__materials td { padding: 0.4mm 0; border-bottom: 0.15mm solid #000; vertical-align: top; }
+.fw-print__materials td:last-child { text-align: right; white-space: nowrap; padding-left: 2mm; font-weight: 700; }
+.fw-print__mnote { font-size: 7pt; }
+.fw-print__cut { margin: 1mm 0 0; font-size: 9.5pt; font-weight: 700; }
+/* Labels drawn larger where the part has room, so they read at print size. Quarters keep the drawing's own size:
+   larger labels collide there (part drawings are being redrawn for print in #27). */
+.fw-print__body--whole .pd-svg text, .fw-print__body--halves .pd-svg text { font-size: 19px; }
+.fw-print__body--whole .pd-svg .pd-len, .fw-print__body--halves .pd-svg .pd-len { font-size: 22px; }
+.fw-print__body--whole .pd-svg .pd-label--quiet, .fw-print__body--halves .pd-svg .pd-label--quiet { font-size: 17px; }
+/* Quarters are small: tighter type so drawing, materials and the blank all fit. */
+.fw-print__body--quarters .fw-print__sling { padding: 2mm; }
+.fw-print__body--quarters .fw-print__desc { font-size: 8pt; }
+.fw-print__body--quarters .fw-print__materials { font-size: 7pt; }
+.fw-print__body--quarters .fw-print__mnote { font-size: 6pt; }
+.fw-print__body--quarters .fw-print__cut { font-size: 8.5pt; }
+
+.fw-print__foot { grid-template-columns: 1fr 1fr; margin-top: 4mm; }
+.fw-print__foot > div { height: 12mm; }
+.fw-print__note { margin: 1.5mm 0 0; font-style: italic; font-size: 9pt; }
+
+@media print {
+  .fw-print { break-inside: avoid; }
+}

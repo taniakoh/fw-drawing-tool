@@ -18,7 +18,8 @@ interface Store {
 }
 
 // v2: the samples come with drawings; a browser that stored v1 starts fresh so it sees them (v1 is left as it was).
-const KEY = "fw-demo-v2";
+// v3: a made-up 4-sling sample, to show the A4 print in quarters (v2 is left as it was).
+const KEY = "fw-demo-v3";
 let memory: Store | null = null;
 
 function load(): Store {

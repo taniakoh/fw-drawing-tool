@@ -10,6 +10,9 @@ export const TEST_TICKS: { key: TestTick; label: string }[] = [
   { key: "tagOnly", label: "Tag Only" },
 ];
 
+/** An FW holds at most four slings: they share one A4 page (halves for two, quarters for three or four). */
+export const MAX_SLINGS = 4;
+
 export interface SlingDraft {
   /** The description line printed for this sling. */
   description: string;

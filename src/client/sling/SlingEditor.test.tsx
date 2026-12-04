@@ -408,37 +408,3 @@ describe("Finished sling", () => {
     expect(screen.getByTestId("description").textContent).toBe("Per customer drawing 4471");
   });
 });
-
-describe("Printed FW", () => {
-  const printedDrawing = () => document.querySelector(".paper-only.sling-print__drawing svg");
-  const printedMaterials = () => screen.queryByRole("region", { name: "Printed materials" });
-
-  it("prints a finished sling's drawing and materials, print-only, with the description and qty between them", () => {
-    const s = SAMPLE_SPECS.altechA;
-    render(<Harness start={{ description: "Altech A", quantity: "2 sets", drawing: { source: "guided", spec: s, graph: layout(s), finished: true } }} />);
-    const drawing = printedDrawing();
-    const mats = printedMaterials();
-    expect(drawing).not.toBeNull();
-    expect(mats?.closest(".paper-only")).not.toBeNull();
-    // drawing, then the sling's own fields, then materials
-    const desc = screen.getByTestId("description");
-    expect(drawing!.compareDocumentPosition(desc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(desc.compareDocumentPosition(mats!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // same lines as the Materials list on screen
-    const rows = (name: string) => within(screen.getByRole("region", { name })).getAllByRole("row").map((r) => r.textContent);
-    expect(rows("Printed materials")).toEqual(rows("Materials"));
-  });
-
-  it("prints a drawing changed in Custom", () => {
-    const s = SAMPLE_SPECS.holeeA;
-    render(<Harness start={{ description: "", quantity: "1 set", drawing: { source: "custom", spec: s, graph: layout(s), finished: true } }} />);
-    expect(printedDrawing()).not.toBeNull();
-    expect(printedMaterials()).not.toBeNull();
-  });
-
-  it("prints nothing for a Guided drawing that isn't finished, since it still holds default answers", () => {
-    render(<Harness />);
-    expect(printedDrawing()).toBeNull();
-    expect(printedMaterials()).toBeNull();
-  });
-});

@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it } from "vitest";
+import { emptyFw, type FwData, type SlingDraft } from "../../shared/fw";
+import { description, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
+import { SlingStrip } from "../App";
+import { FwPrint } from "./FwPrint";
+
+afterEach(cleanup);
+
+const drawn = (spec: Spec, quantity: string): SlingDraft =>
+  ({ description: description(spec), quantity, drawing: { source: "guided", spec, graph: layout(spec), finished: true } });
+const fwWith = (slings: SlingDraft[]): FwData => ({ ...emptyFw("2026-09-25"), doNo: "09/1561", customer: "Altech", requestor: "Terrence", slings });
+const printed = (data: FwData) => render(<FwPrint data={data} fwLabel="FW-4 · version 3" />).container.querySelector(".fw-print")!;
+const parts = (sheet: Element) => [...sheet.querySelectorAll(".fw-print__sling")];
+
+describe("Printed FW", () => {
+  it("gives one sling the whole drawing box, with its drawing, description, quantity, materials and cut-length blank", () => {
+    const sheet = printed(fwWith([drawn(SAMPLE_SPECS.singmar, "2 lengths")]));
+    expect(sheet.querySelector(".fw-print__body--whole")).not.toBeNull();
+    const [a] = parts(sheet);
+    expect(a!.querySelector("svg")).not.toBeNull();
+    expect(a!.textContent).toContain(description(SAMPLE_SPECS.singmar));
+    expect(a!.textContent).toContain("Qty: 2 lengths");
+    expect(a!.querySelector("svg")!.closest(".fw-print__val")).toBeNull();
+    expect(a!.textContent).toContain("Ferrule 20mm aluminium");
+    expect(a!.textContent).toContain("Cut length:");
+  });
+
+  it("splits into halves for two slings and quarters for three or four", () => {
+    expect(printed(fwWith([drawn(SAMPLE_SPECS.holeeA, "1 set"), drawn(SAMPLE_SPECS.holeeB, "4 lengths")])).querySelector(".fw-print__body--halves")).not.toBeNull();
+    cleanup();
+    const three = printed(fwWith([drawn(SAMPLE_SPECS.altechA, "2 sets"), drawn(SAMPLE_SPECS.altechB, "1 set"), drawn(SAMPLE_SPECS.sms, "1 length")]));
+    expect(three.querySelector(".fw-print__body--quarters")).not.toBeNull();
+    cleanup();
+    const four = printed(fwWith([drawn(SAMPLE_SPECS.altechA, "2 sets"), drawn(SAMPLE_SPECS.altechB, "1 set"), drawn(SAMPLE_SPECS.sms, "1 length"), drawn(SAMPLE_SPECS.singmar, "2 lengths")]));
+    expect(four.querySelector(".fw-print__body--quarters")).not.toBeNull();
+    expect(parts(four)).toHaveLength(4);
+    for (const p of parts(four)) expect(p.textContent).toContain("Cut length:");
+  });
+
+  it("keeps the paper form's fields and carries the FW and version", () => {
+    const data = { ...fwWith([{ description: "20mm galv, 4 mtr", quantity: "2 lengths" }]), ticks: { momTest: true, inHouseTest: false, supplierItems: true, tagOnly: false } };
+    const sheet = printed(data);
+    for (const text of ["C & C International Trading Pte Ltd", "Internal Fabrication Worksheet", "Form: 2026/06", "D/O No: 09/1561", "Customer: Altech",
+      "Tick relevant box(s)", "QC", "Requestor: Terrence", "Approving Manager*:", "必须看到有经理的签名才可以始工", "FW-4 · version 3", "20mm galv, 4 mtr"]) {
+      expect(sheet.textContent).toContain(text);
+    }
+    // a sling with no drawing still prints its description and blank, with no materials table
+    expect(sheet.querySelector(".fw-print__materials")).toBeNull();
+    const ticks = [...sheet.querySelectorAll(".fw-print__ticks > div")].map((d) => d.textContent);
+    expect(ticks).toEqual(["MOM Test✓", "In-House Test", "Supplier Item(s)✓", "Tag Only"]);
+  });
+
+  it("prints the same materials lines as the screen, for Guided and Custom drawings", () => {
+    const custom: SlingDraft = { description: "", quantity: "1 set", drawing: { source: "custom", spec: SAMPLE_SPECS.holeeA, graph: layout(SAMPLE_SPECS.holeeA), finished: true } };
+    const sheet = printed(fwWith([drawn(SAMPLE_SPECS.altechA, "2 sets"), custom]));
+    const rows = (p: Element) => [...p.querySelectorAll(".fw-print__materials tr")].map((r) => r.firstElementChild!.firstChild!.textContent + "|" + r.lastElementChild!.textContent);
+    const [a, b] = parts(sheet);
+    expect(rows(a!)).toEqual(materials(layout(SAMPLE_SPECS.altechA), "2 sets").map((l) => `${l.item}|${l.qty}`));
+    expect(b!.querySelector("svg")).not.toBeNull();
+    expect(rows(b!).length).toBeGreaterThan(0);
+  });
+
+  it("prints no drawing or materials for a Guided drawing that isn't finished, since it still holds default answers", () => {
+    const half: SlingDraft = { description: "Half done", quantity: "", drawing: { source: "guided", spec: SAMPLE_SPECS.singmar, graph: layout(SAMPLE_SPECS.singmar), finished: false } };
+    const [a] = parts(printed(fwWith([half])));
+    expect(a!.querySelector("svg")).toBeNull();
+    expect(a!.querySelector(".fw-print__materials")).toBeNull();
+    expect(a!.textContent).toContain("Half done");
+    expect(a!.textContent).toContain("Cut length:");
+  });
+
+  it("never prints screen-only things: no buttons, inputs or rule notes", () => {
+    const sheet = printed(fwWith([drawn({ ...SAMPLE_SPECS.altechB, top: { ...SAMPLE_SPECS.altechB.top, fitting: "none" } }, "1 set")]));
+    expect(sheet.querySelectorAll("button, input, textarea, select")).toHaveLength(0);
+    expect(sheet.querySelector(".rule-notes, .ui-note")).toBeNull();
+  });
+});
+
+describe("Sling limit", () => {
+  it("offers Add sling up to three, then refuses a fifth with the message at four", async () => {
+    const user = userEvent.setup();
+    const blank = { description: "", quantity: "" };
+    let added = 0;
+    const { rerender } = render(<SlingStrip slings={[blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} />);
+    await user.click(screen.getByRole("button", { name: "Add sling" }));
+    expect(added).toBe(1);
+    rerender(<SlingStrip slings={[blank, blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} />);
+    expect(screen.queryByRole("button", { name: "Add sling" })).toBeNull();
+    expect(screen.getByText("An FW holds up to 4 slings. Start a second FW for more.")).toBeTruthy();
+  });
+});
