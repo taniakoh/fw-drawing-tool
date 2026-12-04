@@ -11,7 +11,6 @@
   ::selection { background: var(--cc-focus-halo); color: var(--cc-ink); }
   * { scrollbar-width: thin; scrollbar-color: var(--cc-line-strong) transparent; }
   :focus-visible { outline: 3px solid var(--cc-sky); outline-offset: 2px; }
-  .paper-only { display: none !important; }
   .muted { color: var(--cc-ink-2); }
   h1 { font-size: var(--t-headline); font-weight: 600; letter-spacing: -0.01em; }
   .ui-icon { flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
@@ -277,7 +276,7 @@
   .history-list li:last-child { border-bottom: 0; }
   .history-list .current strong::after { content: " · current"; color: var(--cc-ok); font-weight: 600; }
 
-  /* the sheet: on screen only the slings and the strip show; the paper header and footer are print-only */
+  /* the sheet: the slings and the strip (the printed FW is its own sheet, print/FwPrint.tsx) */
   .layout { display: block; }
   .sheet { border: 0; padding: 0; max-width: none; display: grid; gap: 14px; align-content: start; }
   .grid { border: 0; }
@@ -307,7 +306,6 @@
     /* exactly one window under the bar; a long Guided panel scrolls inside itself. Very short windows scroll the page. */
     .page.editor { height: calc(100dvh - 52px); min-height: 560px; display: flex; flex-direction: column; padding-top: 12px; padding-bottom: 12px; }
     .page.editor > .layout { flex: 1; display: flex; align-items: stretch; min-height: 0; }
-    /* the job header is print-only, so the slings are the first row on screen */
     .page.editor .sheet { flex: 1; grid-template-rows: minmax(380px, 1fr) auto; gap: 10px; }
     .page.editor .body, .page.editor .drawing, .drawing > .sling.is-active, .sling.is-active > .ui-tag { height: 100%; min-height: 0; }
     .sling.is-active .sling-ws { height: 100%; }

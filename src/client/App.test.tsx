@@ -74,8 +74,8 @@ describe("Every FW has its own address", () => {
     start("/");
     await user.click(await screen.findByRole("button", { name: "New FW" }));
     expect(location.pathname).toBe("/fw/new");
-    await user.type(screen.getByLabelText("D/O No.:"), "10/0001");
-    await user.type(screen.getByLabelText("Customer:"), "Singmar");
+    await user.type(screen.getByLabelText("D/O No."), "10/0001");
+    await user.type(screen.getByLabelText("Customer"), "Singmar");
     await user.click(screen.getByRole("button", { name: "Create FW" }));
     await screen.findByText(/FW-2 · version 1/);
     expect(location.pathname).toBe("/fw/2");
@@ -111,14 +111,16 @@ describe("Every FW has its own address", () => {
     const user = userEvent.setup();
     start("/");
     await user.click(await screen.findByRole("link", { name: "09/0974" }));
-    const customer = await screen.findByDisplayValue("Altech");
+    await user.click(await screen.findByRole("button", { name: /09\/0974/, expanded: false }));
+    const customer = screen.getByDisplayValue("Altech");
     await user.type(customer, " Pte");
 
     await user.click(screen.getByRole("button", { name: "All FWs" }));
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Stay" }));
     expect(location.pathname).toBe("/fw/1");
-    expect(screen.getByDisplayValue("Altech Pte")).toBeTruthy();
+    // the details close when focus leaves them; the bar's title still shows the edited customer
+    expect(screen.getByRole("heading", { name: /Altech Pte/ })).toBeTruthy();
 
     await back();
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
@@ -127,5 +129,19 @@ describe("Every FW has its own address", () => {
     await act(() => new Promise((r) => setTimeout(r, 20)));
     expect(location.pathname).toBe("/");
     expect(await screen.findByRole("heading", { name: "Fabrication Worksheets" })).toBeTruthy();
+  });
+});
+
+describe("Printing", () => {
+  it("builds the paper form only while printing", async () => {
+    start("/fw/1");
+    await screen.findByRole("heading", { name: /D\/O 09\/0974/ });
+    expect(document.querySelector(".fw-print")).toBeNull();
+    act(() => { window.dispatchEvent(new Event("beforeprint")); });
+    const sheet = document.querySelector(".fw-print");
+    expect(sheet?.textContent).toContain("Customer: Altech");
+    expect(sheet?.textContent).toContain("FW-1 · version 1");
+    act(() => { window.dispatchEvent(new Event("afterprint")); });
+    expect(document.querySelector(".fw-print")).toBeNull();
   });
 });

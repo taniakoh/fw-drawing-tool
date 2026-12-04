@@ -259,6 +259,8 @@ Two radii: 8px for every control (buttons, chips, inputs, textarea, search, choi
 ## Components
 
 ### Where they live
+The printed FW is its own sheet, `src/client/print/FwPrint.tsx` + `print.css`, built only while printing (the browser's beforeprint): one A4 page like Form 2026/06, the drawing box whole for one sling, halves for two, quarters for three or four, each part with drawing, description, quantity, materials and a cut-length blank. The form and drawings print black; what the requestor filled in prints in their blue. Everything on screen is `no-print`.
+
 Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `--shadow-*`). Screen styles are in `src/client/ui/ui.css`, all inside `@media screen` so the printed FW never changes. Open `/?ui` on the dev server to see every component working.
 
 | Component | File | Use it for |

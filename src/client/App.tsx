@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api } from "./api";
-import { Button, ToggleChip } from "./ui/controls";
+import { Button } from "./ui/controls";
 import { Icon } from "./ui/Icon";
 import { SlingEditor } from "./sling/SlingEditor";
 import { FwBar } from "./FwBar";
+import { FwPrint } from "./print/FwPrint";
 import { useConfirm } from "./ui/aria";
 import { UiKit } from "./ui/UiKit";
 import { hrefOf, useRoute } from "./route";
 import { envLabel } from "./env";
 import { drawingStamps } from "../shared/sling";
-import { emptyFw, TEST_TICKS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
+import { emptyFw, MAX_SLINGS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
-const fmtDate = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -132,6 +133,19 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
     onDirtyChange(dirty);
     return () => onDirtyChange(false);
   }, [dirty, onDirtyChange]);
+  // The printed sheet is built only while printing (Print, or the browser's own Ctrl+P), so editing never pays for
+  // drawing every sling twice. flushSync puts it in the page before the browser lays the page out for print.
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    const before = () => flushSync(() => setPrinting(true));
+    const after = () => setPrinting(false);
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
   useEffect(() => {
     document.title = `${data.doNo ? `D/O ${data.doNo}` : id !== undefined ? `FW-${id}` : "New FW"} · Fabrication Worksheets`;
   }, [data.doNo, id]);
@@ -220,32 +234,8 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
       onHome={onBack} unsaved={dirty} more={more}
       busy={busy} onSave={() => void save()} />
     <main className="page editor">
-      <div className="layout">
+      <div className="layout no-print">
         <section className="sheet">
-          <h2 className="company paper-only">C &amp; C International Trading Pte Ltd</h2>
-          <div className="row between sheet-title paper-only">
-            <strong>Internal Fabrication Worksheet</strong>
-            <strong>{fw ? `FW-${fw.id} · v${fw.currentVersion}` : "New FW"}</strong>
-          </div>
-          {/* On screen the job details live in the bar (FwBar); this copy is the paper form's header, for print only. */}
-          <section className="job paper-only">
-            <div className="grid header">
-              <Field label="Date"><input type="date" value={data.date} onChange={(e) => set("date", e.target.value)} /><span className="print-only">{fmtDate(data.date)}</span></Field>
-              <Field label="D/O No."><input value={data.doNo} onChange={(e) => set("doNo", e.target.value)} placeholder="09/0974" /></Field>
-              <Field label="Customer"><input value={data.customer} onChange={(e) => set("customer", e.target.value)} /></Field>
-              <Field label="Required by">
-                <input type="date" value={data.requiredBy} onChange={(e) => set("requiredBy", e.target.value)} />
-                <input type="time" value={data.requiredTime} onChange={(e) => set("requiredTime", e.target.value)} />
-                <span className="print-only">{fmtDate(data.requiredBy)} {data.requiredTime}</span>
-              </Field>
-            </div>
-            <div className="ticks">
-              {TEST_TICKS.map((t) => (
-                <ToggleChip key={t.key} label={t.label} checked={data.ticks[t.key]} onChange={(on) => set("ticks", { ...data.ticks, [t.key]: on })} />
-              ))}
-            </div>
-          </section>
-
           <div className="body">
             <div className="drawing">
               {data.slings.map((s, i) => (
@@ -257,10 +247,8 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
                   <label className="desc">
                     <span className="desc__label no-print">Description</span>
                     <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
-                    {/* a textarea doesn't grow on paper, so the description prints as text */}
-                    <span className="paper-only desc__print">{s.description}</span>
                   </label>
-                  <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /><span className="paper-only qty__print">{s.quantity}</span></label>
+                  <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
                   </div>
                   {data.slings.length > 1 && (
                     <Button variant="quiet" className="no-print panel__remove" onClick={() => void removeSling(i)}>Remove Sling {letter(i)}</Button>
@@ -269,19 +257,13 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
                 </div>
               ))}
             </div>
-            <div className="qc paper-only"><strong>QC</strong><span>Item / Size</span><span>Quantity / Others</span></div>
           </div>
 
           <SlingStrip slings={data.slings} current={cur} onSelect={setSel} onAdd={addSling} />
-
-          <div className="grid footer paper-only">
-            <Field label="Requestor"><input value={data.requestor} onChange={(e) => set("requestor", e.target.value)} /></Field>
-            <Field label="Approving Manager*" className="paper-only"><span /></Field>
-          </div>
-          <p className="note paper-only">*Must see Manager's signature before start work, 必须看到有经理的签名才可以始工.</p>
         </section>
 
       </div>
+      {printing && <FwPrint data={data} fwLabel={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : "New FW"} />}
     </main>
     </>
   );
@@ -289,11 +271,12 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
 
 const letter = (i: number) => String.fromCharCode(65 + i);
 
-/** The bottom strip: one short card per sling (letter, status, spec line), plus Add sling. Screen only. */
-function SlingStrip({ slings, current, onSelect, onAdd }: { slings: FwData["slings"]; current: number; onSelect: (i: number) => void; onAdd: () => void }) {
+/** The bottom strip: one short card per sling (letter, status, spec line), plus Add sling. Screen only.
+ *  An FW holds up to four slings (they share one A4 page), so Add sling gives way to a message at four. */
+export function SlingStrip({ slings, current, onSelect, onAdd }: { slings: FwData["slings"]; current: number; onSelect: (i: number) => void; onAdd: () => void }) {
   return (
     <nav className="sling-strip no-print" aria-labelledby="sling-strip-label">
-      <p className="sling-strip__label" id="sling-strip-label">Slings on this FW <span>{slings.length} of 4</span></p>
+      <p className="sling-strip__label" id="sling-strip-label">Slings on this FW <span>{slings.length} of {MAX_SLINGS}</span></p>
       <div className="sling-strip__row">
       {slings.map((s, i) => {
         const status = s.drawing?.finished ? "Drawn" : s.drawing ? "In progress" : "Not drawn";
@@ -308,19 +291,10 @@ function SlingStrip({ slings, current, onSelect, onAdd }: { slings: FwData["slin
           </button>
         );
       })}
-      {slings.length < 4
+      {slings.length < MAX_SLINGS
         ? <button type="button" className="sling-card sling-card--add" onClick={onAdd}><Icon name="plus" />Add sling</button>
         : <p className="sling-strip__full muted">An FW holds up to 4 slings. Start a second FW for more.</p>}
       </div>
     </nav>
-  );
-}
-
-function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <label className={`field${className ? ` ${className}` : ""}`}>
-      <span className="label">{label}:</span>
-      <span className="value">{children}</span>
-    </label>
   );
 }

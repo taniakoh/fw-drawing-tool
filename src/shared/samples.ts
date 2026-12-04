@@ -35,4 +35,16 @@ export const SAMPLES: Partial<FwData>[] = [
     ],
     requestor: "Terrence",
   },
+  {
+    // made up: the most one FW holds, so the A4 print shows quarters
+    date: "2026-11-20", doNo: "11/2208", customer: "Made-up Marine", requiredBy: "2026-11-24", requiredTime: "10:00",
+    ticks: { momTest: true, inHouseTest: false, supplierItems: false, tagOnly: false },
+    slings: [
+      drawn("4-leg 16mm (6x36 IWRC) galv, 25mm masterlink assembly, 4.75T bow shackles, 2 mtr", "2 sets", SAMPLE_SPECS.altechA),
+      drawn("4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, clevis grab hook, clevis hook, 6 mtr", "1 set", SAMPLE_SPECS.altechB),
+      drawn("20mm (6x24 FC) galv, thimble eye both ends, 4 mtr", "2 lengths", SAMPLE_SPECS.singmar),
+      drawn("4-leg bridle on 45mm Gunnebo masterlink: 2 x 24mm x 6 mtr + 2 x 24mm x 8.5 mtr (6x36) IWRC galv", "1 set", SAMPLE_SPECS.holeeA),
+    ],
+    requestor: "Terrence",
+  },
 ];
