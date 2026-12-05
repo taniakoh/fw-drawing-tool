@@ -10,13 +10,18 @@ export type TermKind =
 export type FittingKind = "none" | "hammerlock" | "link" | "eye-hook" | "clevis-hook" | "grab-hook" | "shackle";
 export type NodeKind = "masterlink" | "assembly";
 
-export type RopeSpec = { material: Material; size: number; construction: string; finish: string; grade: string };
-/** One end of a leg: the termination on the rope, and any fitting through it. */
-export type End = { term: TermKind; fitting: FittingKind; fittingSize: string; fittingCode: string };
+/**
+ * `notStock` names the fields typed in because they were not on the part lists (a Not-stock item). It is saved with
+ * the sling when picked, so later changes to the part lists never change what a saved FW says.
+ */
+export type RopeSpec = { material: Material; size: number; construction: string; finish: string; grade: string; notStock?: RopeField[] };
+export type RopeField = "size" | "construction" | "finish" | "grade";
+/** One end of a leg: the termination on the rope, and any fitting through it. `notStock`: the fitting size was typed in. */
+export type End = { term: TermKind; fitting: FittingKind; fittingSize: string; fittingCode: string; notStock?: boolean };
 /** A leg end is either attached to a node (masterlink) or free at a point. */
 export type Anchor = { node: string; slot: number } | { x: number; y: number };
 export type Leg = { id: string; a: Anchor; b: Anchor; endA: End; endB: End; rope: RopeSpec; length: number };
-export type GNode = { id: string; kind: NodeKind; size: string; code: string; x: number; y: number };
+export type GNode = { id: string; kind: NodeKind; size: string; code: string; x: number; y: number; notStock?: boolean };
 export type Graph = { nodes: GNode[]; legs: Leg[] };
 
 /** The answers a Guided drawing collects. Per-leg arrays let legs differ. */
@@ -26,6 +31,8 @@ export type Spec = {
   head: "none" | NodeKind;
   headSize: string;
   headCode: string;
+  /** The masterlink size was typed in, not picked from the part list. */
+  headNotStock?: boolean;
   top: End;
   bottoms: End[];
   lengths: number[];
@@ -37,7 +44,16 @@ export type Spec = {
   lengthsPerLeg?: boolean;
 };
 
-export type MaterialLine = { item: string; qty: string; note?: string };
+/** `notStock`: the item was typed in because it is not on the part lists, so the workshop may have to order it. */
+export type MaterialLine = { item: string; qty: string; note?: string; notStock?: boolean };
+
+/** Mark a rope field as typed in (not stock) or picked from the part list. */
+export function flagRope(r: RopeSpec, field: RopeField, notStock: boolean): RopeSpec {
+  const rest = (r.notStock ?? []).filter((f) => f !== field);
+  const next = notStock ? [...rest, field] : rest;
+  const { notStock: _, ...plain } = r;
+  return next.length ? { ...plain, notStock: next } : plain;
+}
 
 export const TERM_LABEL: Record<TermKind, string> = {
   none: "No termination", "thimble-eye": "Thimble eye", "soft-eye": "Soft eye", "solid-thimble": "Solid thimble",
@@ -91,7 +107,9 @@ export function layout(s: Spec): Graph {
     legs.push({ id: "l1", a: { x: 70, y: 150 }, b: { x: 530, y: 150 }, endA: s.top, endB: bottomOf(0), rope: s.rope, length: lengthOf(0) });
     return { nodes: [], legs };
   }
-  const head: GNode = { id: "n1", kind: s.head === "none" ? "masterlink" : s.head, size: s.headSize, code: s.headCode, x: 300, y: 70 };
+  const head: GNode = {
+    id: "n1", kind: s.head === "none" ? "masterlink" : s.head, size: s.headSize, code: s.headCode, x: 300, y: 70, ...(s.headNotStock ? { notStock: true } : {}),
+  };
   const spread = n >= 4 ? 130 : n === 3 ? 160 : 190;
   const known = s.lengths.slice(0, n).filter((m) => m > 0);
   const lo = Math.min(...known), hi = Math.max(...known);
@@ -125,10 +143,17 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
   const qty = Math.max(1, parseInt(qtyText, 10) || 1);
   const lines: MaterialLine[] = [];
   const count = new Map<string, number>();
-  const add = (k: string) => count.set(k, (count.get(k) ?? 0) + 1);
+  const notStock = new Set<string>();
+  const add = (k: string, flagged = false) => {
+    count.set(k, (count.get(k) ?? 0) + 1);
+    if (flagged) notStock.add(k);
+  };
 
   const byRope = new Map<string, number[]>();
-  for (const l of g.legs) byRope.set(ropeName(l.rope), [...(byRope.get(ropeName(l.rope)) ?? []), l.length]);
+  for (const l of g.legs) {
+    byRope.set(ropeName(l.rope), [...(byRope.get(ropeName(l.rope)) ?? []), l.length]);
+    if (l.rope.notStock?.length) notStock.add(ropeName(l.rope));
+  }
   for (const [name, lens] of byRope) {
     const groups = new Map<number, number>();
     lens.forEach((m) => groups.set(m, (groups.get(m) ?? 0) + 1));
@@ -137,9 +162,9 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
     // "× 2 sets" / "× 4 lengths", in the unit the quantity was written in
     const unit = qtyText.match(/\b(sets?|lengths?)\b/i)?.[1]?.toLowerCase().replace(/s$/, "");
     const times = qty > 1 ? `, × ${qty}${unit ? ` ${unit}s` : ""}` : "";
-    lines.push({ item: name, qty: `${metres(total)} total`, note: `${desc}${times}, measured end to end` });
+    lines.push({ item: name, qty: `${metres(total)} total`, note: `${desc}${times}, measured end to end`, ...(notStock.has(name) ? { notStock: true } : {}) });
   }
-  for (const n of g.nodes) add(listItem(NODE_LABEL[n.kind], n.size, n.code));
+  for (const n of g.nodes) add(listItem(NODE_LABEL[n.kind], n.size, n.code), !!n.notStock);
   for (const l of g.legs) {
     const d = l.rope.size;
     for (const e of [l.endA, l.endB]) {
@@ -148,10 +173,10 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
       else if (e.term === "closed-socket" || e.term === "open-socket") add(`${TERM_LABEL[e.term]} for ${d}mm rope`);
       else if (e.term === "stopper") add(`Stopper ${d}mm`);
       if (l.rope.material === "wire" && EYES.includes(e.term)) add(`Ferrule ${d}mm aluminium`);
-      if (e.fitting !== "none") add(listItem(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode));
+      if (e.fitting !== "none") add(listItem(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode), !!e.notStock);
     }
   }
-  for (const [k, c] of count) lines.push({ item: k, qty: String(c * qty) });
+  for (const [k, c] of count) lines.push({ item: k, qty: String(c * qty), ...(notStock.has(k) ? { notStock: true } : {}) });
   return lines;
 }
 
@@ -289,15 +314,6 @@ export const SAMPLE_SPECS = {
   },
 } satisfies Record<string, Spec>;
 
-/** Starting part lists, from C&C's requirements spreadsheet. (Editable part lists arrive with the Part lists ticket.) */
-export const START_LISTS = {
-  wireSizes: [6, 8, 9, 10, 12, 14, 16, 18, 19, 20, 22, 24, 26, 28, 32, 36, 38, 40],
-  constructions: ["6x24 FC", "6x36 IWRC", "6x37 FC", "6x19 FC"],
-  finishes: ["galv", "ungalv", "stainless"],
-  chainSizes: [6, 7, 8, 10, 13, 16, 18, 20, 22, 26, 32],
-  chainGrades: ["G80", "G100", "Alloy"],
-};
-
 /** A fresh Guided spec: one wire rope leg with thimble eyes, nothing else decided. */
 export function newSpec(): Spec {
   return {
@@ -346,6 +362,14 @@ const ropeShort = (r: RopeSpec) => (r.material === "chain" ? `${r.size}mm ${r.gr
 const fittingText = (e: End) => partText(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode);
 const termText = (t: TermKind) => TERM_LABEL[t].toLowerCase();
 const sameEnd = (a: End, b: End) => a.term === b.term && a.fitting === b.fitting && a.fittingSize === b.fittingSize && a.fittingCode === b.fittingCode;
+/** A fitting size picked from its part list, or typed in (not stock). */
+export function withFittingSize(e: End, size: string, notStock: boolean): End {
+  const { notStock: _, ...rest } = e;
+  return notStock ? { ...rest, fittingSize: size, notStock } : { ...rest, fittingSize: size };
+}
+/** Which part list a fitting's size comes from. Shackles are rated in tonnes; hooks and links go by the chain they fit. */
+export const fittingList = (f: FittingKind): "hammerlockSizes" | "shackleRatings" | "hookSizes" =>
+  f === "hammerlock" ? "hammerlockSizes" : f === "shackle" ? "shackleRatings" : "hookSizes";
 const mtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
 
 /** The FW description line from the Guided answers, in the words requestors write on the paper form. */

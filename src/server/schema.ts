@@ -28,6 +28,22 @@ export const fwVersions = sqliteTable(
   (t) => [uniqueIndex("fw_versions_fw_version").on(t.fwId, t.version)],
 );
 
+/** Part list entries (wire rope sizes, masterlink sizes…). Never deleted: hiding takes one out of the pickers. */
+export const partEntries = sqliteTable("part_entries", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  list: text("list").notNull(),
+  value: text("value").notNull(),
+  hidden: integer("hidden", { mode: "boolean" }).notNull(),
+});
+
+/** Every change to the part lists, dated. */
+export const partLog = sqliteTable("part_log", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  at: text("at").notNull(),
+  list: text("list").notNull(),
+  text: text("text").notNull(),
+});
+
 export const CREATE_SQL = `
 CREATE TABLE IF NOT EXISTS fws (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -48,4 +64,16 @@ CREATE TABLE IF NOT EXISTS fw_versions (
   note TEXT NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS fw_versions_fw_version ON fw_versions(fw_id, version);
+CREATE TABLE IF NOT EXISTS part_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  list TEXT NOT NULL,
+  value TEXT NOT NULL,
+  hidden INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS part_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  list TEXT NOT NULL,
+  text TEXT NOT NULL
+);
 `;

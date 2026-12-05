@@ -10,6 +10,8 @@ import { useConfirm } from "./ui/aria";
 import { UiKit } from "./ui/UiKit";
 import { hrefOf, useRoute } from "./route";
 import { envLabel } from "./env";
+import { PartListsProvider } from "./parts";
+import { PartListsPage } from "./PartListsPage";
 import { drawingStamps } from "../shared/sling";
 import { emptyFw, MAX_SLINGS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
@@ -40,28 +42,38 @@ function Screens() {
   const toList = () => go({ kind: "list" });
   // A new FW gets its id on create: swap the /fw/new address for its own, so Back skips the blank form.
   const onSaved = (id: number) => go({ kind: "fw", id }, { replace: view.kind === "new" });
+  const toParts = () => go({ kind: "parts" });
   return (
+    <PartListsProvider>
     <div className="app">
       {/* An FW has its own bar (FwBar) in place of this one, so the sling workspace gets the height. */}
-      {view.kind === "list" && <AppTopbar onHome={toList} />}
+      {(view.kind === "list" || view.kind === "parts") && <AppTopbar onHome={toList} onParts={toParts} here={view.kind} />}
       {view.kind === "list" && <FwList onOpen={(id) => go({ kind: "fw", id })} onNew={() => go({ kind: "new" })} />}
+      {view.kind === "parts" && <PartListsPage />}
       {view.kind === "new" && <FwEditor key="new" onSaved={onSaved} onBack={toList} onDirtyChange={onDirtyChange} />}
       {view.kind === "fw" && (
         <FwEditor key={view.id} id={view.id} onSaved={onSaved} onBack={toList} onDirtyChange={onDirtyChange} />
       )}
     </div>
+    </PartListsProvider>
   );
 }
 
-/** The app's top bar: the C&C mark (home) and the Staging pill. Shown on the FW list and the "not found" page. */
-function AppTopbar({ onHome }: { onHome: () => void }) {
+/** The app's top bar: the C&C mark (home), Part lists and the Staging pill. Shown on the FW list, Part lists and "not found". */
+function AppTopbar({ onHome, onParts, here }: { onHome: () => void; onParts?: () => void; here?: "list" | "parts" }) {
   return (
     <header className="topbar no-print">
       <a className="brand" href={hrefOf({ kind: "list" })} onClick={(e) => { if (plainClick(e)) { e.preventDefault(); onHome(); } }}>
         <span className="brand__mark" aria-hidden="true">C&amp;C</span>
         <span className="brand__name">Fabrication Worksheets</span>
       </a>
-      <span className="staging">{envLabel}</span>
+      <nav className="topbar__nav" aria-label="Pages">
+        {onParts && (
+          <a href={hrefOf({ kind: "parts" })} aria-current={here === "parts" ? "page" : undefined}
+            onClick={(e) => { if (plainClick(e)) { e.preventDefault(); onParts(); } }}>Part lists</a>
+        )}
+        <span className="staging">{envLabel}</span>
+      </nav>
     </header>
   );
 }

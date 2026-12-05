@@ -1,5 +1,10 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createFw, duplicateFw, getFw, listFws, openDb, revertFw, saveFw } from "./repo.js";
+import { api } from "./app.js";
+import { changeParts, createFw, duplicateFw, getFw, listFws, listParts, openDb, revertFw, saveFw } from "./repo.js";
+import { visibleLists, type PartListsData } from "../shared/parts.js";
 import { emptyFw } from "../shared/fw.js";
 import { layout, SAMPLE_SPECS } from "../shared/sling.js";
 
@@ -64,5 +69,52 @@ describe("FW versions", () => {
     expect(listFws(db, "alt").map((f) => f.doNo)).toEqual(["09/1561"]);
     expect(listFws(db, "0974").map((f) => f.customer)).toEqual(["Singmar"]);
     expect(listFws(db)).toHaveLength(2);
+  });
+});
+
+describe("Part lists", () => {
+  it("are seeded on first run only, and served by the API", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "fw-parts-")), "fw.db");
+    const db = openDb(file);
+    const seeded = listParts(db).entries.length;
+    expect(visibleLists(listParts(db).entries).masterlinkSizes).toEqual(["16B7", "20B7", "22B7", "25B7", "28B7", "32B7", "38B7"]);
+    changeParts(db, { kind: "add", list: "wireSizes", value: "30" });
+    // opening the same database again keeps the lists as staff left them
+    expect(listParts(openDb(file)).entries).toHaveLength(seeded + 1);
+
+    const res = await api(db).request("/parts");
+    expect(((await res.json()) as PartListsData).entries).toHaveLength(seeded + 1);
+  });
+
+  it("adds, renames and hides through the API, logging each change with its date; a refused change says why", async () => {
+    const app = api(openDb(":memory:"));
+    const post = (body: unknown) => app.request("/parts", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+    const added = (await (await post({ kind: "add", list: "chainSizes", value: "14" })).json()) as PartListsData;
+    const id = added.entries.find((e) => e.list === "chainSizes" && e.value === "14")!.id;
+    await post({ kind: "rename", id, value: "14mm" }); // same name once written as stored: refused
+    await post({ kind: "rename", id, value: "15" });
+    const last = (await (await post({ kind: "hide", id, hidden: true })).json()) as PartListsData;
+    expect(last.log.map((l) => l.text)).toEqual(['Added "14mm" to Chain sizes', 'Renamed "14mm" to "15mm" on Chain sizes', 'Hid "15mm" on Chain sizes']);
+    expect(last.log.every((l) => /^\d{4}-\d{2}-\d{2}T/.test(l.at))).toBe(true);
+
+    const dup = await post({ kind: "add", list: "chainSizes", value: "16" });
+    expect(dup.status).toBe(400);
+    expect(await dup.json()).toEqual({ error: '"16mm" is already on this list.' });
+  });
+
+  it("hides a size from the pickers but leaves a saved FW using it unchanged", () => {
+    const db = openDb(":memory:");
+    const spec = { ...SAMPLE_SPECS.singmar, rope: { ...SAMPLE_SPECS.singmar.rope, construction: "6x19 FC" } };
+    const drawing = { source: "guided" as const, spec, graph: layout(spec), finished: true };
+    const a = createFw(db, { ...fw("09/0974", "Singmar"), slings: [{ description: "20mm (6x19 FC) galv", quantity: "2 lengths", drawing }] });
+
+    const entry = listParts(db).entries.find((e) => e.value === "6x19 FC")!;
+    changeParts(db, { kind: "hide", id: entry.id, hidden: true });
+    changeParts(db, { kind: "rename", id: listParts(db).entries.find((e) => e.value === "20")!.id, value: "21" });
+
+    expect(visibleLists(listParts(db).entries).constructions).not.toContain("6x19 FC");
+    const after = getFw(db, a.id)!;
+    expect(after.currentVersion).toBe(1);
+    expect(after.data.slings[0]).toEqual({ description: "20mm (6x19 FC) galv", quantity: "2 lengths", drawing });
   });
 });

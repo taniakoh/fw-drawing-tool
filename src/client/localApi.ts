@@ -6,6 +6,7 @@
  */
 import { emptyFw, type FwData, type FwDetail, type FwSummary, type FwVersionInfo } from "../shared/fw";
 import { SAMPLES } from "../shared/samples";
+import { applyChange, seedEntries, type PartChange, type PartListsData } from "../shared/parts";
 
 interface StoredFw {
   id: number;
@@ -84,7 +85,33 @@ function save(id: number, data: FwData, note: string): FwDetail {
   return detail(fw);
 }
 
+/** The part lists, kept apart from the FWs so a change to one store never resets the other. */
+const PARTS_KEY = "fw-demo-parts-v1";
+let parts: PartListsData | null = null;
+function loadParts(): PartListsData {
+  if (parts) return parts;
+  try {
+    const raw = localStorage.getItem(PARTS_KEY);
+    if (raw) return (parts = JSON.parse(raw) as PartListsData);
+  } catch {
+    // localStorage blocked: fall through to the seed
+  }
+  return (parts = { entries: seedEntries(), log: [] });
+}
+
 export const localApi = {
+  parts: async (): Promise<PartListsData> => clone(loadParts()),
+  changeParts: async (c: PartChange): Promise<PartListsData | { error: string }> => {
+    const r = applyChange(loadParts(), c, now());
+    if ("error" in r) return r;
+    parts = r;
+    try {
+      localStorage.setItem(PARTS_KEY, JSON.stringify(r));
+    } catch {
+      // in-memory only
+    }
+    return clone(r);
+  },
   list: async (q: string): Promise<FwSummary[]> => {
     const term = q.trim().toLowerCase();
     return load()

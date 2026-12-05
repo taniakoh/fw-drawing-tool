@@ -191,6 +191,10 @@
   .topbar .brand { display: flex; align-items: baseline; gap: 12px; color: var(--cc-blue); min-height: 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; text-decoration: none; }
   .brand__mark { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
   .brand__name { font-size: var(--t-control); font-weight: 500; color: var(--cc-ink-2); }
+  .topbar__nav { display: flex; align-items: center; gap: 22px; }
+  .topbar__nav a { display: inline-flex; align-items: center; min-height: 40px; color: var(--cc-blue); font-size: var(--t-control); font-weight: 500; text-decoration: none; }
+  .topbar__nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .topbar__nav a[aria-current="page"] { color: var(--cc-ink); font-weight: 600; }
   .staging { background: var(--cc-staging); color: var(--cc-staging-ink); font-size: 12.5px; font-weight: 600; padding: 4px 12px; border-radius: var(--r-pill); }
   .page { max-width: 1560px; padding: 20px 24px 72px; }
   /* the pinned Guided Back / Next bar lines up with the page above */

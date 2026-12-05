@@ -68,7 +68,7 @@ function PrintSling({ sling }: { sling: SlingDraft }) {
         <p className="fw-print__desc"><V>{sling.description}</V>{sling.quantity.trim() && <> – <b>Qty:</b> <span className="fw-print__qty"><V>{sling.quantity.trim()}</V></span></>}</p>
         {lines.length > 0 && (
           <table className="fw-print__materials">
-            <tbody>{lines.map((l) => <tr key={l.item}><td>{l.item}{l.note && <span className="fw-print__mnote"> ({l.note})</span>}</td><td>{l.qty}</td></tr>)}</tbody>
+            <tbody>{lines.map((l) => <tr key={l.item}><td>{l.item}{l.notStock && <b> *not stock</b>}{l.note && <span className="fw-print__mnote"> ({l.note})</span>}</td><td>{l.qty}</td></tr>)}</tbody>
           </table>
         )}
         <p className="fw-print__cut">Cut length: ______________</p>
