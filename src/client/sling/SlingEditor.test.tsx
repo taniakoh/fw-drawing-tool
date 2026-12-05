@@ -425,6 +425,12 @@ describe("Part list pickers", () => {
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
 
     const size = screen.getByRole("combobox", { name: "Size" });
+    // a size has to be a number: other text isn't offered, and leaving the field puts the size back
+    await user.clear(size);
+    await user.type(size, "abc");
+    expect(screen.queryByRole("option", { name: /not stock/ })).toBeNull();
+    await user.click(document.body);
+    expect((size as HTMLInputElement).value).toBe("20mm");
     await user.clear(size);
     await user.type(size, "3");
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["32mm", "36mm", "38mm", "Use “3mm” not stock"]);

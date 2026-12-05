@@ -7,11 +7,11 @@ import {
   remove, ropeForAll, setEnd, updateLeg, type Point, type Target,
 } from "../../shared/custom";
 import {
-  fittingList, FITTING_LABEL, flagRope, NODE_LABEL, TERM_LABEL, withFittingSize, WIRE_TERMS,
+  fittingList, FITTING_LABEL, flagRope, NODE_LABEL, reflagFitting, TERM_LABEL, withFittingSize, WIRE_TERMS,
   type End, type FittingKind, type Graph, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button } from "../ui/controls";
-import { PartPicker } from "../parts";
+import { PartPicker, usePartLists } from "../parts";
 import { FittingGlyph, NodeGlyph, SlingSvg, TermGlyph } from "./SlingSvg";
 
 /** What a pick-and-click places. */
@@ -318,7 +318,7 @@ function RopeFields({ rope, onChange }: { rope: RopeSpec; onChange: (r: RopeSpec
         <option value="wire">Wire rope</option><option value="chain">Chain</option>
       </select>
     </label>
-    <PartPicker list={chain ? "chainSizes" : "wireSizes"} label="Size" value={String(rope.size)} notStock={ns("size")}
+    <PartPicker numeric list={chain ? "chainSizes" : "wireSizes"} label="Size" value={String(rope.size)} notStock={ns("size")}
       onChange={(v, notStock) => { const d = Number(v); if (d) onChange(flagRope({ ...rope, size: d }, "size", notStock)); }} />
     {chain ? (
       <PartPicker list="chainGrades" label="Grade" value={rope.grade} notStock={ns("grade")} onChange={set("grade")} />
@@ -331,6 +331,7 @@ function RopeFields({ rope, onChange }: { rope: RopeSpec; onChange: (r: RopeSpec
 
 /** A leg end: the rope end (wire only) and any fitting on it, with the fitting's size and type code. */
 function EndFields({ title, e, chain, onChange }: { title?: string; e: End; chain: boolean; onChange: (e: End) => void }) {
+  const { lists } = usePartLists();
   const terms: TermKind[] = [...new Set<TermKind>([...WIRE_TERMS, e.term])].filter((t) => t !== "none");
   const body = (<>
     {!chain && (
@@ -341,7 +342,7 @@ function EndFields({ title, e, chain, onChange }: { title?: string; e: End; chai
       </label>
     )}
     <label>Fitting
-      <select value={e.fitting} onChange={(x) => onChange({ ...e, fitting: x.target.value as FittingKind })}>
+      <select value={e.fitting} onChange={(x) => onChange(reflagFitting({ ...e, fitting: x.target.value as FittingKind }, lists))}>
         {(["none", ...FITTINGS] as FittingKind[]).map((f) => <option key={f} value={f}>{FITTING_LABEL[f]}</option>)}
       </select>
     </label>

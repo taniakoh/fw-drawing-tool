@@ -3,7 +3,7 @@ import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, fittingList, layout, withFittingSize, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
+  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, fittingList, layout, reflagFitting, withFittingSize, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
   WIRE_ADDONS, WIRE_TERMS, withLegs, withMaterial, withRopeSize,
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
@@ -12,7 +12,7 @@ import { Button, ChoiceCard, Note, SlingTag, StepRail, type Stamp } from "../ui/
 import { FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./SlingSvg";
 import { CustomEditor } from "./CustomEditor";
 import { EMPTY_GRAPH } from "../../shared/custom";
-import { PartPicker } from "../parts";
+import { PartPicker, usePartLists } from "../parts";
 import "./sling.css";
 
 /** One question per step. top = what joins the legs (multi-leg); join = the chain's top fitting; ends = chain bottom fittings. */
@@ -254,6 +254,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
 
   const save = (s: Spec, finished: boolean, extra: Partial<SlingDraft> = {}) =>
     onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layout(s), finished } });
+  const { lists } = usePartLists();
   const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) => {
     if (cur && !picked.has(cur)) setPicked(new Set(picked).add(cur));
     save(s, drawing?.finished ?? false, extra);
@@ -384,7 +385,9 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const perLeg = !!spec.bottomsPerLeg && multi;
     const setBottoms = (f: (e: End, i: number) => End) => setSpec({ ...spec, bottoms: spec.bottoms.map(f) });
     const setPerLeg = (on: boolean) => setSpec({ ...spec, bottomsPerLeg: on, bottoms: on ? spec.bottoms : spec.bottoms.map(() => spec.bottoms[0]!) });
-    const pickFitting = (e: End, f: FittingKind): End => ({ ...e, fitting: f, fittingSize: chain && !e.fittingSize ? String(spec.rope.size) : e.fittingSize });
+    // Another kind of fitting takes its size from another list, so whether it is stock is worked out again.
+    const pickFitting = (e: End, f: FittingKind): End =>
+      f === e.fitting ? e : reflagFitting({ ...e, fitting: f, fittingSize: chain && !e.fittingSize ? String(spec.rope.size) : e.fittingSize }, lists);
     const ns = (f: "size" | "construction" | "finish" | "grade") => !!spec.rope.notStock?.includes(f);
     const setRope = (f: "construction" | "finish" | "grade", v: string, notStock: boolean) =>
       setSpec({ ...spec, rope: flagRope({ ...spec.rope, [f]: v }, f, notStock) });
@@ -434,12 +437,12 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
             {cur === "size" && (<>
               <h2 className="guided__q">{chain ? "Chain size and grade" : "Rope size and construction"}</h2>
               <div className="guided__fields">
-                <PartPicker list={chain ? "chainSizes" : "wireSizes"} label="Size" value={String(spec.rope.size)} notStock={ns("size")}
+                <PartPicker numeric list={chain ? "chainSizes" : "wireSizes"} label="Size" value={String(spec.rope.size)} notStock={ns("size")}
                   onChange={(v, notStock) => {
                     // a size has to be a number of mm; anything else leaves the size as it was
                     const d = Number(v);
                     if (!d) return;
-                    const s = withRopeSize(spec, d);
+                    const s = withRopeSize(spec, d, lists);
                     setSpec({ ...s, rope: flagRope(s.rope, "size", notStock) });
                   }} />
                 {chain ? (
@@ -489,7 +492,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
               <h2 className="guided__q">{chain ? `What's on the bottom of ${multi ? "each leg" : "the chain"}?` : "Anything fitted to the bottom end?"}</h2>
               {multi && <SameOrPerLeg perLeg={perLeg} onChange={setPerLeg} />}
               {perLeg ? (
-                <PerLegEnds spec={spec} part="fitting" onChange={(i, e) => setBottoms((x, j) => (j === i ? pickFitting(e, e.fitting) : x))} />
+                <PerLegEnds spec={spec} part="fitting" onChange={(i, e) => setBottoms((x, j) => (j !== i ? x : e.fitting !== x.fitting ? pickFitting(x, e.fitting) : e))} />
               ) : (<>
                 <FittingChoices usual={usual} label="Bottom fitting" options={chain ? CHAIN_BOTTOMS : WIRE_ADDONS} value={b0.fitting} onPick={(f) => setBottoms((b) => pickFitting(b, f))} />
                 {b0.fitting !== "none" && (

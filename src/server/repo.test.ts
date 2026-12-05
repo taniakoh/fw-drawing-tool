@@ -100,6 +100,12 @@ describe("Part lists", () => {
     const dup = await post({ kind: "add", list: "chainSizes", value: "16" });
     expect(dup.status).toBe(400);
     expect(await dup.json()).toEqual({ error: '"16mm" is already on this list.' });
+    // written another way, still the same size
+    expect((await post({ kind: "add", list: "chainSizes", value: "016.0" })).status).toBe(400);
+    // a change that isn't one is refused, not a server error
+    for (const bad of [{ kind: "add", list: "bogus", value: "x" }, { kind: "hide", id, hidden: "no" }, { kind: "drop", id }, null]) {
+      expect((await post(bad)).status).toBe(400);
+    }
   });
 
   it("hides a size from the pickers but leaves a saved FW using it unchanged", () => {

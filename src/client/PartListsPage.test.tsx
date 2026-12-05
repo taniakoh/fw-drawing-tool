@@ -12,17 +12,20 @@ CSS.escape ??= (s: string) => s.replace(/[^\w-]/g, (c) => `\${c}`);
 
 /** The server, in memory: the same rules the repository applies. */
 let store: PartListsData;
+/** Set to make the next calls fail as if the server were down. */
+let down = false;
 vi.mock("./api", () => ({
   api: {
-    parts: async () => store,
+    parts: async () => { if (down) throw new Error("offline"); return store; },
     changeParts: async (c: PartChange) => {
+      if (down) throw new Error("offline");
       const r = applyChange(store, c, "2026-12-05T08:30:00Z");
       if ("error" in r) return r;
       return (store = r);
     },
   },
 }));
-beforeEach(() => { store = { entries: seedEntries(), log: [] }; });
+beforeEach(() => { store = { entries: seedEntries(), log: [] }; down = false; });
 afterEach(cleanup);
 
 const card = (name: string) => screen.getByRole("region", { name });
@@ -69,5 +72,21 @@ describe("Part lists page", () => {
     // the hidden construction is no longer offered when drawing
     await user.click(screen.getByRole("combobox", { name: "Construction" }));
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["6x24 FC", "6x36 IWRC", "6x37 FC"]);
+  });
+
+  it("says when the lists can't be loaded or a change can't be saved, and tries again", async () => {
+    const user = userEvent.setup();
+    down = true;
+    render(<PartListsProvider><PartListsPage /></PartListsProvider>);
+    expect((await screen.findByRole("alert")).textContent).toContain("couldn't be loaded");
+    down = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/No changes yet/)).toBeTruthy();
+
+    down = true;
+    const sizes = card("Wire rope sizes");
+    await user.type(within(sizes).getByLabelText("Add to Wire rope sizes"), "30");
+    await user.click(within(sizes).getByRole("button", { name: "Add" }));
+    expect(within(sizes).getByRole("alert").textContent).toMatch(/couldn't be saved/);
   });
 });

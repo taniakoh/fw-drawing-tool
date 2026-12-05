@@ -10,7 +10,7 @@ const fmtDate = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 export function PartListsPage() {
-  const { data } = usePartLists();
+  const { data, failed, reload } = usePartLists();
   useEffect(() => { document.title = "Part lists · Fabrication Worksheets"; }, []);
   return (
     <main className="page parts">
@@ -19,7 +19,12 @@ export function PartListsPage() {
         The sizes and codes staff pick from when drawing a sling. Add, rename or hide an entry here; anything not on a list
         can still be typed in on the drawing, where it shows as not stock. Saved FWs keep what they were saved with.
       </p>
-      {!data ? <p className="muted">Loading the part lists…</p> : (<>
+      {!data ? (failed ? (
+        <div className="parts__failed" role="alert">
+          <p>The part lists couldn't be loaded.</p>
+          <Button onClick={reload}>Try again</Button>
+        </div>
+      ) : <p className="muted">Loading the part lists…</p>) : (<>
         <div className="parts__grid">
           {PART_LIST_KEYS.map((k) => <PartList key={k} list={k} entries={data.entries.filter((e) => e.list === k)} />)}
         </div>

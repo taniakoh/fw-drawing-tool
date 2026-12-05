@@ -16,6 +16,7 @@
   .parts__add { display: flex; gap: 8px; }
   .parts__error { margin: 8px 0 0; color: var(--cc-warn-ink); font-size: var(--t-small); }
   .parts__log { margin-top: 22px; }
+  .parts__failed { display: flex; align-items: center; gap: 16px; }
   .parts__log-table { width: 100%; border-collapse: collapse; }
   .parts__log-table th { text-align: left; font-size: var(--t-caps); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-ink-2); padding: 0 8px 8px 0; border-bottom: 1.5px solid var(--cc-line); }
   .parts__log-table td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--cc-line); font-size: var(--t-small); vertical-align: top; }

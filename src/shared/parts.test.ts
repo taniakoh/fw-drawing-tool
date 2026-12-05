@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyChange, checkChange, normalise, seedEntries, shown, visibleLists, type PartListsData } from "./parts.js";
-import { layout, materials, SAMPLE_SPECS } from "./sling.js";
+import { layout, materials, reflagFitting, SAMPLE_SPECS, withMaterial, withRopeSize, newSpec, withLegs } from "./sling.js";
 
 const start = (): PartListsData => ({ entries: seedEntries(), log: [] });
 const idOf = (d: PartListsData, value: string) => d.entries.find((e) => e.value === value)!.id;
@@ -8,6 +8,8 @@ const idOf = (d: PartListsData, value: string) => d.entries.find((e) => e.value 
 describe("Part lists", () => {
   it("keeps sizes in mm as plain numbers and shows them with mm", () => {
     expect(normalise("wireSizes", " 30 mm ")).toBe("30");
+    expect(normalise("wireSizes", "030")).toBe("30");
+    expect(normalise("wireSizes", "16.0")).toBe("16");
     expect(normalise("masterlinkSizes", "45B7")).toBe("45B7");
     expect(shown("wireSizes", "30")).toBe("30mm");
     expect(shown("shackleRatings", "4.75T")).toBe("4.75T");
@@ -51,5 +53,19 @@ describe("Part lists", () => {
     expect(lines.find((l) => l.item.startsWith("Wire rope, 30mm"))!.notStock).toBe(true);
     expect(lines.find((l) => l.item.startsWith("Masterlink assembly"))!.notStock).toBe(true);
     expect(lines.find((l) => l.item.startsWith("Shackle"))!.notStock).toBeUndefined();
+  });
+
+  it("works out a fitting's not-stock flag again when it follows the chain size or changes kind", () => {
+    const lists = visibleLists(seedEntries());
+    const chain = withMaterial(withLegs(newSpec(), 2), "chain");
+    // a 30mm chain is not stock, and so is the hammerlock that follows it
+    const big = withRopeSize(chain, 30, lists);
+    expect(big.top).toMatchObject({ fittingSize: "30", notStock: true });
+    // back to 16mm: both are stock again
+    expect(withRopeSize(big, 16, lists).top.notStock).toBeUndefined();
+    // a hammerlock typed as 26 (not stock) that becomes a clevis hook: hooks come in 26, so it's stock
+    const typed = { ...chain.top, fittingSize: "26", notStock: true };
+    expect(reflagFitting({ ...typed, fitting: "clevis-hook" }, lists).notStock).toBeUndefined();
+    expect(reflagFitting({ ...typed, fitting: "shackle" }, lists).notStock).toBe(true);
   });
 });

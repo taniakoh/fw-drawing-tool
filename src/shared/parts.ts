@@ -48,6 +48,16 @@ export type PartChange =
   | { kind: "rename"; id: number; value: string }
   | { kind: "hide"; id: number; hidden: boolean };
 
+/** A change as sent to the server, checked for shape before anything else looks at it. */
+export function isPartChange(x: unknown): x is PartChange {
+  if (!x || typeof x !== "object") return false;
+  const c = x as Record<string, unknown>;
+  if (c.kind === "add") return typeof c.list === "string" && Object.hasOwn(PART_LISTS, c.list) && typeof c.value === "string";
+  if (c.kind === "rename") return Number.isInteger(c.id) && typeof c.value === "string";
+  if (c.kind === "hide") return Number.isInteger(c.id) && typeof c.hidden === "boolean";
+  return false;
+}
+
 /** The lists as pickers offer them: entries not hidden, in the order they were added. */
 export type VisibleLists = Record<PartListKey, string[]>;
 export function visibleLists(entries: PartEntry[]): VisibleLists {
@@ -59,12 +69,12 @@ export function visibleLists(entries: PartEntry[]): VisibleLists {
 export const SEED_LISTS: VisibleLists = { ...PART_SEED };
 
 const NUMBER = /^\d+(\.\d+)?$/;
-/** "30mm" → "30" on a millimetre list, so every size is stored the same way. Other lists keep the text as typed. */
+/** "30mm", "030" or "30.0" → "30" on a millimetre list, so every size is stored the same way. Other lists keep the text as typed. */
 export function normalise(list: PartListKey, value: string): string {
   const v = value.trim().replace(/\s+/g, " ");
   if (!PART_LISTS[list].unit) return v;
-  const m = /^(\d+(?:\.\d+)?)\s*mm$/i.exec(v);
-  return m ? m[1]! : v;
+  const m = /^(\d+(?:\.\d+)?)\s*(?:mm)?$/i.exec(v);
+  return m ? String(Number(m[1])) : v;
 }
 /** How an entry reads on screen: "16mm" on a millimetre list, otherwise as stored. */
 export const shown = (list: PartListKey, value: string) => (PART_LISTS[list].unit && NUMBER.test(value) ? `${value}mm` : value);

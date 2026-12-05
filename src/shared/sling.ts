@@ -350,11 +350,17 @@ export function withMaterial(s: Spec, m: Material): Spec {
   return { ...s, rope: CHAIN_START, top: end("none", "hammerlock", d), bottoms: s.bottoms.map(() => end("none", "clevis-hook", d)) };
 }
 
-/** Change the rope or chain size. On chain, fittings that were at the old chain size (or had none) follow it. */
-export function withRopeSize(s: Spec, size: number): Spec {
+/**
+ * Change the rope or chain size. On chain, fittings that were at the old chain size (or had none) follow it; given the
+ * part lists, a fitting that follows is flagged not stock again by its new size.
+ */
+export function withRopeSize(s: Spec, size: number, lists?: FittingLists): Spec {
   if (s.rope.material !== "chain") return { ...s, rope: { ...s.rope, size } };
-  const follow = (e: End): End =>
-    e.fitting !== "none" && (e.fittingSize === "" || e.fittingSize === String(s.rope.size)) ? { ...e, fittingSize: String(size) } : e;
+  const follow = (e: End): End => {
+    if (e.fitting === "none" || (e.fittingSize !== "" && e.fittingSize !== String(s.rope.size))) return e;
+    const moved = { ...e, fittingSize: String(size) };
+    return lists ? reflagFitting(moved, lists) : moved;
+  };
   return { ...s, rope: { ...s.rope, size }, top: follow(s.top), bottoms: s.bottoms.map(follow) };
 }
 
@@ -370,6 +376,17 @@ export function withFittingSize(e: End, size: string, notStock: boolean): End {
 /** Which part list a fitting's size comes from. Shackles are rated in tonnes; hooks and links go by the chain they fit. */
 export const fittingList = (f: FittingKind): "hammerlockSizes" | "shackleRatings" | "hookSizes" =>
   f === "hammerlock" ? "hammerlockSizes" : f === "shackle" ? "shackleRatings" : "hookSizes";
+/** The fitting part lists as pickers offer them (hidden entries left out). */
+export type FittingLists = Record<ReturnType<typeof fittingList>, string[]>;
+/**
+ * A fitting whose size or kind changed without being picked (it followed the chain size, or another kind was chosen):
+ * not stock again by whether its size is on the list for its kind.
+ */
+export function reflagFitting(e: End, lists: FittingLists): End {
+  const size = e.fittingSize.trim().toLowerCase().replace(/mm$/, "");
+  const onList = e.fitting === "none" || !size || lists[fittingList(e.fitting)].some((v) => v.toLowerCase() === size);
+  return withFittingSize(e, e.fittingSize, !onList);
+}
 const mtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
 
 /** The FW description line from the Guided answers, in the words requestors write on the paper form. */
