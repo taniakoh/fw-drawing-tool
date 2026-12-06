@@ -7,6 +7,7 @@ describe("FW addresses", () => {
     expect(parseRoute("/fw/new")).toEqual({ kind: "new" });
     expect(parseRoute("/fw/42")).toEqual({ kind: "fw", id: 42 });
     expect(parseRoute("/fw/42/")).toEqual({ kind: "fw", id: 42 });
+    expect(parseRoute("/parts")).toEqual({ kind: "parts" });
   });
 
   it("shows the list for addresses that aren't an FW", () => {
@@ -16,6 +17,6 @@ describe("FW addresses", () => {
   });
 
   it("writes the address back the same way", () => {
-    for (const p of ["/", "/fw/new", "/fw/7"]) expect(pathOf(parseRoute(p))).toBe(p);
+    for (const p of ["/", "/fw/new", "/fw/7", "/parts"]) expect(pathOf(parseRoute(p))).toBe(p);
   });
 });

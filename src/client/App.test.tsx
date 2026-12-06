@@ -19,6 +19,7 @@ const detail = (id: number, data: FwData): FwDetail => ({
 vi.mock("./api", () => ({
   api: {
     list: async () => [...fws.values()],
+    parts: async () => { throw new Error("no part lists in this test"); },
     get: async (id: number) => {
       const fw = fws.get(id);
       if (!fw) throw new Error("404");

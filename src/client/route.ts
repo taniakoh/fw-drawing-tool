@@ -1,12 +1,13 @@
 /** Which screen is showing, kept in the address bar so every FW has its own link. */
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type View = { kind: "list" } | { kind: "new" } | { kind: "fw"; id: number };
+export type View = { kind: "list" } | { kind: "new" } | { kind: "fw"; id: number } | { kind: "parts" };
 
-/** `/` → list, `/fw/new` → new FW, `/fw/42` → FW 42. Anything else shows the list. */
+/** `/` → list, `/fw/new` → new FW, `/fw/42` → FW 42, `/parts` → part lists. Anything else shows the list. */
 export function parseRoute(pathname: string): View {
   const path = pathname.replace(/\/+$/, "");
   if (path === "/fw/new") return { kind: "new" };
+  if (path === "/parts") return { kind: "parts" };
   const m = /^\/fw\/(\d+)$/.exec(path);
   if (m) {
     const id = Number(m[1]);
@@ -18,6 +19,7 @@ export function parseRoute(pathname: string): View {
 export function pathOf(view: View): string {
   if (view.kind === "new") return "/fw/new";
   if (view.kind === "fw") return `/fw/${view.id}`;
+  if (view.kind === "parts") return "/parts";
   return "/";
 }
 

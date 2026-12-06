@@ -1,6 +1,6 @@
 // The hard controls, built on React Aria Components for keyboard and screen-reader behaviour (ADR 0002).
 // Styling comes from ui.css; React Aria adds only behaviour and data-* state attributes.
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Button as AriaButton, Calendar, CalendarCell, CalendarGrid, ComboBox, DateInput, DatePicker, DateSegment, Dialog, DialogTrigger, Group,
   Heading, I18nProvider, Input, Label, ListBox, ListBoxItem, Modal, ModalOverlay, Popover, TimeField,
@@ -13,7 +13,7 @@ import { Icon, type IconName } from "./Icon";
 export type PickValue = { value: string; notStock: boolean };
 const CUSTOM = "__not-stock__";
 
-export function Picker({ label, options, value, onChange, placeholder, unit }: {
+export function Picker({ label, options, value, onChange, placeholder, unit, hideLabel, accept }: {
   label: string;
   options: string[];
   value: PickValue | null;
@@ -21,19 +21,27 @@ export function Picker({ label, options, value, onChange, placeholder, unit }: {
   placeholder?: string;
   /** appended to a typed number in the "not stock" option, e.g. "mm" */
   unit?: string;
+  /** The label is said to screen readers only, where a column head above already names the field. */
+  hideLabel?: boolean;
+  /** Whether typed text can be used as a not-stock value (e.g. a size must be a number). Refused text is not offered. */
+  accept?: (typed: string) => boolean;
 }) {
   const [input, setInput] = useState(value?.value ?? "");
+  // The value can change from outside (a chain fitting following the chain size, another leg selected): show it.
+  useEffect(() => { setInput(value?.value ?? ""); }, [value?.value]);
   const typed = input.trim();
-  const exact = options.find((o) => o.toLowerCase() === typed.toLowerCase());
+  // "20" finds "20mm" on a list of sizes in mm.
+  const withUnit = unit && /^\d+(\.\d+)?$/.test(typed) ? `${typed}${unit}` : typed;
+  const exact = options.find((o) => o.toLowerCase() === typed.toLowerCase() || o.toLowerCase() === withUnit.toLowerCase());
+  const usable = !accept || accept(typed);
   const items = useMemo(() => {
     const shown = typed && !exact ? options.filter((o) => o.toLowerCase().includes(typed.toLowerCase())) : options;
     const list = shown.map((o) => ({ id: o, name: o, custom: false }));
-    if (typed && !exact) {
-      const v = unit && /^\d+(\.\d+)?$/.test(typed) ? `${typed}${unit}` : typed;
-      list.push({ id: CUSTOM, name: v, custom: true });
+    if (typed && !exact && usable) {
+      list.push({ id: CUSTOM, name: withUnit, custom: true });
     }
     return list;
-  }, [options, typed, exact, unit]);
+  }, [options, typed, exact, withUnit, usable]);
   const commit = (key: string | null) => {
     if (key === null) return;
     if (key === CUSTOM) {
@@ -55,9 +63,17 @@ export function Picker({ label, options, value, onChange, placeholder, unit }: {
       onSelectionChange={(k) => commit(k === null ? null : String(k))}
       menuTrigger="focus"
       allowsCustomValue
-      onBlur={() => { if (typed && typed !== value?.value) commit(exact ?? CUSTOM); if (!typed && value) onChange(null); }}
+      onBlur={() => {
+        if (typed && typed !== value?.value) {
+          // Text that can't be used goes back to what is saved, so the field never shows a value the FW doesn't have.
+          if (exact || usable) commit(exact ?? CUSTOM);
+          else setInput(value?.value ?? "");
+        }
+        // Emptied: say so, and show the value again if the field can't be left empty (the parent keeps it).
+        if (!typed && value) { onChange(null); setInput(value.value); }
+      }}
     >
-      <Label className="ui-label">{label}</Label>
+      <Label className={hideLabel ? "sr-only" : "ui-label"}>{label}</Label>
       <div className="ui-picker__field">
         <Input className="ui-input" placeholder={placeholder} />
         <AriaButton className="ui-picker__open" aria-label={`Show ${label.toLowerCase()} list`}><Icon name="chevron" size={16} /></AriaButton>

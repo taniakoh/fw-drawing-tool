@@ -20,6 +20,13 @@ function Harness({ start = { description: "", quantity: "" } }: { start?: SlingD
   return <ConfirmProvider><SlingEditor label="Sling A" sling={sling} onChange={(s) => { latest = s; setSling(s); }} /></ConfirmProvider>;
 }
 type User = ReturnType<typeof userEvent.setup>;
+/** Type into a part list Picker and leave it: what is typed is picked (from the list, or as not stock). */
+async function pick(user: User, name: string, text: string) {
+  const box = screen.getByRole("combobox", { name });
+  await user.clear(box);
+  await user.type(box, text);
+  await user.click(document.body);
+}
 const finishedGuided = (spec: Spec = SAMPLE_SPECS.singmar, quantity = "2 lengths"): SlingDraft =>
   ({ description: "", quantity, drawing: { source: "guided", spec, graph: layout(spec), finished: true } });
 
@@ -45,8 +52,8 @@ describe("Custom drawing", () => {
     const panel = details()!;
     expect(within(panel).getByRole("heading", { name: "Leg 1" })).toBeTruthy();
     await user.type(within(panel).getByLabelText("Finished length (m)"), "4");
-    await user.selectOptions(within(panel).getByLabelText("Size"), "20");
-    await user.selectOptions(within(panel).getByLabelText("Construction"), "6x24 FC");
+    await pick(user, "Size", "20");
+    await pick(user, "Construction", "6x24 FC");
     await user.click(screen.getByRole("button", { name: "Done" }));
 
     expect(latest.drawing).toMatchObject({ source: "custom", finished: true });
@@ -102,10 +109,11 @@ describe("Custom drawing", () => {
     render(<Harness />);
     await user.click(screen.getByRole("button", { name: /Custom/ }));
     await place(user, "Masterlink");
-    expect(within(details()!).getByLabelText("Size")).toBeTruthy();
-    await user.type(within(details()!).getByLabelText("Size"), "38");
+    expect(within(details()!).getByRole("combobox", { name: "Size" })).toBeTruthy();
+    await pick(user, "Size", "38B7");
     await user.type(within(details()!).getByLabelText("Type code"), "Gunnebo PO");
-    expect(latest.drawing!.graph.nodes[0]).toMatchObject({ size: "38", code: "Gunnebo PO" });
+    expect(latest.drawing!.graph.nodes[0]).toMatchObject({ size: "38B7", code: "Gunnebo PO" });
+    expect(latest.drawing!.graph.nodes[0]!.notStock).toBeUndefined();
 
     // Esc in a field keeps the selection; Esc on the drawing lets it go
     (document.activeElement as HTMLElement).blur();
@@ -131,7 +139,7 @@ describe("Custom drawing", () => {
     await place(user, "Masterlink");
     await place(user, "Wire rope");
     await place(user, "Wire rope");
-    await user.selectOptions(within(details()!).getByLabelText("Size"), "26");
+    await pick(user, "Size", "26");
     await user.type(within(details()!).getByLabelText("Finished length (m)"), "3");
     await user.click(within(details()!).getByRole("button", { name: "Use this rope for all legs" }));
     expect(latest.drawing!.graph.legs.map((l) => [l.rope.size, l.length])).toEqual([[26, 3], [26, 3]]);

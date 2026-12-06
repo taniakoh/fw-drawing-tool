@@ -1,8 +1,9 @@
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { and, desc, eq, like, or } from "drizzle-orm";
-import { CREATE_SQL, fws, fwVersions } from "./schema.js";
+import { CREATE_SQL, fws, fwVersions, partEntries, partLog } from "./schema.js";
 import type { FwData, FwDetail, FwSummary } from "../shared/fw.js";
+import { checkChange, seedEntries, type PartChange, type PartEntry, type PartListKey, type PartListsData } from "../shared/parts.js";
 
 export type Db = BetterSQLite3Database;
 
@@ -11,7 +12,15 @@ export function openDb(file: string): Db {
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.exec(CREATE_SQL);
-  return drizzle(sqlite);
+  const db = drizzle(sqlite);
+  seedPartLists(db);
+  return db;
+}
+
+/** The first run fills the part lists from C&C's spreadsheet. After that they are only changed on the Part lists page. */
+function seedPartLists(db: Db) {
+  if (db.select({ id: partEntries.id }).from(partEntries).limit(1).get()) return;
+  db.insert(partEntries).values(seedEntries().map(({ list, value }) => ({ list, value, hidden: false }))).run();
 }
 
 const now = () => new Date().toISOString();
@@ -96,4 +105,24 @@ export function duplicateFw(db: Db, id: number): FwDetail | null {
   const src = getFw(db, id);
   if (!src) return null;
   return createFw(db, src.data, `Duplicated from ${src.doNo || `FW ${id}`}`);
+}
+
+export function listParts(db: Db): PartListsData {
+  return {
+    entries: db.select().from(partEntries).orderBy(partEntries.id).all() as PartEntry[],
+    log: db.select().from(partLog).orderBy(partLog.id).all().map((r) => ({ ...r, list: r.list as PartListKey })),
+  };
+}
+
+/** Add, rename or hide a part list entry, and log it with today's date. Nothing is deleted, and no FW changes. */
+export function changeParts(db: Db, c: PartChange): PartListsData | { error: string } {
+  const r = checkChange(listParts(db).entries, c);
+  if (!r.ok) return { error: r.error };
+  db.transaction((tx) => {
+    if (c.kind === "add") tx.insert(partEntries).values({ list: r.list, value: r.value, hidden: false }).run();
+    else if (c.kind === "rename") tx.update(partEntries).set({ value: r.value }).where(eq(partEntries.id, c.id)).run();
+    else tx.update(partEntries).set({ hidden: c.hidden }).where(eq(partEntries.id, c.id)).run();
+    tx.insert(partLog).values({ at: now(), list: r.list, text: r.text }).run();
+  });
+  return listParts(db);
 }

@@ -3,7 +3,7 @@ import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, layout, materials, NODE_LABEL, newSpec, qtyText, START_LISTS, TERM_LABEL, tagStamps,
+  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, fittingList, layout, reflagFitting, withFittingSize, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
   WIRE_ADDONS, WIRE_TERMS, withLegs, withMaterial, withRopeSize,
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
@@ -12,6 +12,7 @@ import { Button, ChoiceCard, Note, SlingTag, StepRail, type Stamp } from "../ui/
 import { FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./SlingSvg";
 import { CustomEditor } from "./CustomEditor";
 import { EMPTY_GRAPH } from "../../shared/custom";
+import { PartPicker, usePartLists } from "../parts";
 import "./sling.css";
 
 /** One question per step. top = what joins the legs (multi-leg); join = the chain's top fitting; ends = chain bottom fittings. */
@@ -93,7 +94,8 @@ function FittingChoices({ options, value, onPick, label, usual }: { options: Fit
 function FittingFields({ e, onChange, label, sizeHint }: { e: End; onChange: (e: End) => void; label: string; sizeHint?: string }) {
   return (
     <div className="guided__fields">
-      <label>Size<input aria-label={`${label} size`} value={e.fittingSize} placeholder={sizeHint} onChange={(x) => onChange({ ...e, fittingSize: x.target.value })} /></label>
+      <PartPicker list={fittingList(e.fitting)} label={`${label} size`} value={e.fittingSize} notStock={e.notStock} placeholder={sizeHint}
+        onChange={(v, ns) => onChange(withFittingSize(e, v, ns))} />
       <label>Type code<input aria-label={`${label} type code`} value={e.fittingCode} placeholder="e.g. Bk, Bow Sp" onChange={(x) => onChange({ ...e, fittingCode: x.target.value })} /></label>
     </div>
   );
@@ -120,7 +122,8 @@ function PerLegEnds({ spec, part, onChange }: { spec: Spec; part: "term" | "fitt
               {fittings.map((f) => <option key={f} value={f}>{FITTING_LABEL[f]}</option>)}
             </select>
             {b.fitting !== "none" && (<>
-              <input aria-label={`Leg ${i + 1} size`} value={b.fittingSize} onChange={(x) => onChange(i, { ...b, fittingSize: x.target.value })} />
+              <PartPicker hideLabel list={fittingList(b.fitting)} label={`Leg ${i + 1} size`} value={b.fittingSize} notStock={b.notStock}
+                onChange={(v, ns) => onChange(i, withFittingSize(b, v, ns))} />
               <input aria-label={`Leg ${i + 1} type code`} placeholder="e.g. Bk" value={b.fittingCode} onChange={(x) => onChange(i, { ...b, fittingCode: x.target.value })} />
             </>)}
           </>)}
@@ -205,7 +208,10 @@ export function MaterialsList({ graph, quantity, qtyField, label = "Materials" }
       <table className="materials__table">
         <tbody>
           {lines.map((l) => (
-            <tr key={l.item}><td>{l.item}{l.note && <div className="muted materials__note">{l.note}</div>}</td><td className="materials__qty">{l.qty}</td></tr>
+            <tr key={l.item}>
+              <td>{l.item}{l.notStock && <span className="materials__flag">Not stock</span>}{l.note && <div className="muted materials__note">{l.note}</div>}</td>
+              <td className="materials__qty">{l.qty}</td>
+            </tr>
           ))}
         </tbody>
       </table>
@@ -248,6 +254,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
 
   const save = (s: Spec, finished: boolean, extra: Partial<SlingDraft> = {}) =>
     onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layout(s), finished } });
+  const { lists } = usePartLists();
   const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) => {
     if (cur && !picked.has(cur)) setPicked(new Set(picked).add(cur));
     save(s, drawing?.finished ?? false, extra);
@@ -378,8 +385,12 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const perLeg = !!spec.bottomsPerLeg && multi;
     const setBottoms = (f: (e: End, i: number) => End) => setSpec({ ...spec, bottoms: spec.bottoms.map(f) });
     const setPerLeg = (on: boolean) => setSpec({ ...spec, bottomsPerLeg: on, bottoms: on ? spec.bottoms : spec.bottoms.map(() => spec.bottoms[0]!) });
-    const pickFitting = (e: End, f: FittingKind): End => ({ ...e, fitting: f, fittingSize: chain && !e.fittingSize ? String(spec.rope.size) : e.fittingSize });
-    const sizes = chain ? START_LISTS.chainSizes : START_LISTS.wireSizes;
+    // Another kind of fitting takes its size from another list, so whether it is stock is worked out again.
+    const pickFitting = (e: End, f: FittingKind): End =>
+      f === e.fitting ? e : reflagFitting({ ...e, fitting: f, fittingSize: chain && !e.fittingSize ? String(spec.rope.size) : e.fittingSize }, lists);
+    const ns = (f: "size" | "construction" | "finish" | "grade") => !!spec.rope.notStock?.includes(f);
+    const setRope = (f: "construction" | "finish" | "grade", v: string, notStock: boolean) =>
+      setSpec({ ...spec, rope: flagRope({ ...spec.rope, [f]: v }, f, notStock) });
     const qty = parseInt(sling.quantity, 10);
     const b0 = spec.bottoms[0]!;
     // Notes wait until Next is pressed (or the question is visited again), so nobody is told off mid-answer.
@@ -426,28 +437,19 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
             {cur === "size" && (<>
               <h2 className="guided__q">{chain ? "Chain size and grade" : "Rope size and construction"}</h2>
               <div className="guided__fields">
-                <label>Size
-                  <select value={spec.rope.size} onChange={(e) => setSpec(withRopeSize(spec, Number(e.target.value)))}>
-                    {[...new Set([...sizes, spec.rope.size])].sort((a, b) => a - b).map((d) => <option key={d} value={d}>{d}mm</option>)}
-                  </select>
-                </label>
+                <PartPicker numeric list={chain ? "chainSizes" : "wireSizes"} label="Size" value={String(spec.rope.size)} notStock={ns("size")}
+                  onChange={(v, notStock) => {
+                    // a size has to be a number of mm; anything else leaves the size as it was
+                    const d = Number(v);
+                    if (!d) return;
+                    const s = withRopeSize(spec, d, lists);
+                    setSpec({ ...s, rope: flagRope(s.rope, "size", notStock) });
+                  }} />
                 {chain ? (
-                  <label>Grade
-                    <select value={spec.rope.grade} onChange={(e) => setSpec({ ...spec, rope: { ...spec.rope, grade: e.target.value } })}>
-                      {START_LISTS.chainGrades.map((g) => <option key={g}>{g}</option>)}
-                    </select>
-                  </label>
+                  <PartPicker list="chainGrades" label="Grade" value={spec.rope.grade} notStock={ns("grade")} onChange={(v, n) => setRope("grade", v, n)} />
                 ) : (<>
-                  <label>Construction
-                    <select value={spec.rope.construction} onChange={(e) => setSpec({ ...spec, rope: { ...spec.rope, construction: e.target.value } })}>
-                      {START_LISTS.constructions.map((c) => <option key={c}>{c}</option>)}
-                    </select>
-                  </label>
-                  <label>Finish
-                    <select value={spec.rope.finish} onChange={(e) => setSpec({ ...spec, rope: { ...spec.rope, finish: e.target.value } })}>
-                      {START_LISTS.finishes.map((f) => <option key={f}>{f}</option>)}
-                    </select>
-                  </label>
+                  <PartPicker list="constructions" label="Construction" value={spec.rope.construction} notStock={ns("construction")} onChange={(v, n) => setRope("construction", v, n)} />
+                  <PartPicker list="finishes" label="Finish" value={spec.rope.finish} notStock={ns("finish")} onChange={(v, n) => setRope("finish", v, n)} />
                 </>)}
               </div>
             </>)}
@@ -462,7 +464,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                 </Choices>
                 {spec.head !== "none" && (
                   <div className="guided__fields guided__fields--after">
-                    <label>Size<input aria-label={`${NODE_LABEL[spec.head]} size`} value={spec.headSize} placeholder="e.g. 38" onChange={(e) => setSpec({ ...spec, headSize: e.target.value })} /></label>
+                    <PartPicker list="masterlinkSizes" label={`${NODE_LABEL[spec.head]} size`} value={spec.headSize} notStock={spec.headNotStock} placeholder="e.g. 25B7"
+                      onChange={(v, n) => { const { headNotStock: _, ...rest } = spec; setSpec(n ? { ...rest, headSize: v, headNotStock: true } : { ...rest, headSize: v }); }} />
                     <label>Type code<input aria-label={`${NODE_LABEL[spec.head]} type code`} value={spec.headCode} placeholder="e.g. Gunnebo PO" onChange={(e) => setSpec({ ...spec, headCode: e.target.value })} /></label>
                   </div>
                 )}
@@ -489,12 +492,12 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
               <h2 className="guided__q">{chain ? `What's on the bottom of ${multi ? "each leg" : "the chain"}?` : "Anything fitted to the bottom end?"}</h2>
               {multi && <SameOrPerLeg perLeg={perLeg} onChange={setPerLeg} />}
               {perLeg ? (
-                <PerLegEnds spec={spec} part="fitting" onChange={(i, e) => setBottoms((x, j) => (j === i ? pickFitting(e, e.fitting) : x))} />
+                <PerLegEnds spec={spec} part="fitting" onChange={(i, e) => setBottoms((x, j) => (j !== i ? x : e.fitting !== x.fitting ? pickFitting(x, e.fitting) : e))} />
               ) : (<>
                 <FittingChoices usual={usual} label="Bottom fitting" options={chain ? CHAIN_BOTTOMS : WIRE_ADDONS} value={b0.fitting} onPick={(f) => setBottoms((b) => pickFitting(b, f))} />
                 {b0.fitting !== "none" && (
                   <FittingFields label={FITTING_LABEL[b0.fitting]} e={b0} sizeHint={chain ? String(spec.rope.size) : "e.g. 4.75T"}
-                    onChange={(e) => setBottoms((b) => ({ ...b, fittingSize: e.fittingSize, fittingCode: e.fittingCode }))} />
+                    onChange={(e) => setBottoms((b) => ({ ...withFittingSize(b, e.fittingSize, !!e.notStock), fittingCode: e.fittingCode }))} />
                 )}
               </>)}
             </>) : null}

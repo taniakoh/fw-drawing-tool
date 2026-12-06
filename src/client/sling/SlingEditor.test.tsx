@@ -32,6 +32,13 @@ const pickGuided = (user: ReturnType<typeof userEvent.setup>) => user.click(scre
 const nextButton = () => screen.getByRole("button", { name: /^Next/ });
 const materialRows = () => within(screen.getByRole("region", { name: "Materials" })).getAllByRole("row").map((r) => r.textContent);
 type User = ReturnType<typeof userEvent.setup>;
+/** Type into a part list Picker and leave it: what is typed is picked (from the list, or as not stock). */
+async function pick(user: User, name: string, text: string) {
+  const box = screen.getByRole("combobox", { name });
+  await user.clear(box);
+  await user.type(box, text);
+  await user.click(document.body);
+}
 /** Click Next, keeping every answer, until the named question (or the Finish button) shows. */
 async function nextUntil(user: User, question: string | "Finish") {
   const there = () => (question === "Finish" ? screen.queryByRole("button", { name: "Finish drawing" }) : screen.queryByRole("heading", { name: question }));
@@ -51,7 +58,7 @@ describe("Guided drawing of a 1-leg wire sling", () => {
     expect(screen.queryByRole("list", { name: "Sling A so far" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "1 leg" }));
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
-    await user.selectOptions(screen.getByLabelText("Size"), "20");
+    await pick(user, "Size", "20");
     expect(nextButton().textContent).toBe("Next: Top end");
     await user.click(nextButton());
     // thimble eyes at both ends are already chosen; keep them. Each end is its own question.
@@ -88,21 +95,22 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     await user.click(screen.getByRole("button", { name: "4 legs" }));
     await user.click(screen.getByRole("button", { name: /Chain/ }));
 
-    await user.selectOptions(screen.getByLabelText("Size"), "16");
-    await user.selectOptions(screen.getByLabelText("Grade"), "Alloy");
+    await pick(user, "Size", "16");
+    await pick(user, "Grade", "Alloy");
     await user.click(nextButton());
 
     // a masterlink assembly is the usual head for 4 legs, joined with a hammerlock of the chain size:
     // shown as "Usual", not as picked, until someone answers
-    const assembly = screen.getByRole("button", { name: /Masterlink assembly/ });
+    const assembly = screen.getByRole("button", { name: /^Masterlink assembly/ });
     expect(assembly.textContent).toContain("Usual for 4 legs");
     expect(assembly.getAttribute("aria-pressed")).toBe("false");
-    await user.type(screen.getByLabelText("Masterlink assembly size"), "38");
+    // 38mm isn't on the masterlink list (16B7 to 38B7), so it goes in as not stock
+    await pick(user, "Masterlink assembly size", "38");
     expect(nextButton().textContent).toBe("Next: Joined with");
     await user.click(nextButton());
     expect(screen.getByRole("heading", { name: "What joins each chain leg to the masterlink assembly?" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Hammerlock/ }).textContent).toContain("Usual");
-    expect((screen.getByLabelText("Hammerlock size") as HTMLInputElement).value).toBe("16");
+    expect(screen.getByRole("button", { name: /^Hammerlock/ }).textContent).toContain("Usual");
+    expect((screen.getByRole("combobox", { name: "Hammerlock size" }) as HTMLInputElement).value).toBe("16mm");
     await user.type(screen.getByLabelText("Hammerlock type code"), "+ 3 link");
     await user.click(nextButton());
 
@@ -126,7 +134,7 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     expect(stampsOf()).toEqual(["16mm Alloy", "4 legs", "6 m", "Qty 1 set"]);
     expect(materialRows()).toEqual([
       "Chain, 16mm thick (Alloy)4 legs × 6 m, measured end to end24 m total",
-      "Masterlink assembly 38mm1",
+      "Masterlink assembly 38mmNot stock1",
       "Hammerlock 16mm + 3 link4",
       "Clevis grab hook 16mm (LHS)2",
       "Clevis hook 16mm Bk2",
@@ -191,7 +199,7 @@ describe("Starting a sling", () => {
     await user.click(screen.getByRole("button", { name: "Change answers" }));
     await user.click(screen.getByRole("button", { name: "1 leg" }));
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
-    await user.selectOptions(screen.getByLabelText("Size"), "10");
+    await pick(user, "Size", "10");
     await nextUntil(user, "Finish");
     await user.click(screen.getByRole("button", { name: "Finish drawing" }));
     expect(screen.getByTestId("description").textContent).toMatch(/^10mm/);
@@ -345,7 +353,7 @@ describe("Rule notes", () => {
     expect(screen.queryByText("Enter the quantity.")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Add 16mm hammerlock" }));
     expect(screen.queryByText(/Join the chain/)).toBeNull();
-    expect(screen.getByRole("button", { name: /Hammerlock/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Hammerlock/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("lists notes under the materials of a finished sling, on screen only, and a Fix corrects the size", async () => {
@@ -405,5 +413,46 @@ describe("Finished sling", () => {
     await user.click(screen.getByRole("button", { name: "Step 8: Quantity" }));
     await user.click(screen.getByRole("button", { name: "Finish drawing" }));
     expect(screen.getByTestId("description").textContent).toBe("Per customer drawing 4471");
+  });
+});
+
+describe("Part list pickers", () => {
+  it("filter as you type, offer anything else as not stock, and flag it in the materials", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "1 leg" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+
+    const size = screen.getByRole("combobox", { name: "Size" });
+    // a size has to be a number: other text isn't offered, and leaving the field puts the size back
+    await user.clear(size);
+    await user.type(size, "abc");
+    expect(screen.queryByRole("option", { name: /not stock/ })).toBeNull();
+    await user.click(document.body);
+    expect((size as HTMLInputElement).value).toBe("20mm");
+    await user.clear(size);
+    await user.type(size, "3");
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["32mm", "36mm", "38mm", "Use “3mm” not stock"]);
+    await user.type(size, "0");
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Use “30mm” not stock"]);
+    await user.click(screen.getByRole("option", { name: /Use “30mm”/ }));
+    expect((size as HTMLInputElement).value).toBe("30mm");
+    expect(screen.getByText("Not stock")).toBeTruthy();
+
+    // a construction not on the list is not stock too, until a listed one is picked
+    await pick(user, "Construction", "6x24");
+    expect(screen.getAllByText("Not stock")).toHaveLength(2);
+    await pick(user, "Construction", "6x24 FC");
+    expect(screen.getAllByText("Not stock")).toHaveLength(1);
+
+    await nextUntil(user, "Finished length");
+    await user.type(screen.getByLabelText("Finished length in metres"), "4");
+    await nextUntil(user, "How many?");
+    await user.type(screen.getByLabelText("Quantity"), "2");
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+    const rope = materialRows().find((r) => r?.startsWith("Wire rope, 30mm thick (6x24 FC galv)"));
+    expect(rope).toContain("Not stock");
+    expect(materialRows().filter((r) => r?.includes("Not stock"))).toHaveLength(1);
   });
 });

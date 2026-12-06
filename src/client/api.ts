@@ -1,4 +1,5 @@
 import type { FwData, FwDetail, FwSummary } from "../shared/fw";
+import type { PartChange, PartListsData } from "../shared/parts";
 import { localApi } from "./localApi";
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -17,6 +18,13 @@ const serverApi = {
   save: (id: number, data: FwData) => call<FwDetail>(`/fws/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   revert: (id: number, v: number) => call<FwDetail>(`/fws/${id}/revert/${v}`, { method: "POST" }),
   duplicate: (id: number) => call<FwDetail>(`/fws/${id}/duplicate`, { method: "POST" }),
+  parts: () => call<PartListsData>("/parts"),
+  /** A refused change (a duplicate, an empty value) comes back as `{ error }` with the reason in words. */
+  changeParts: async (c: PartChange): Promise<PartListsData | { error: string }> => {
+    const res = await fetch("/api/parts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) });
+    if (res.ok || res.status === 400) return res.json() as Promise<PartListsData | { error: string }>;
+    throw new Error(`${res.status} ${await res.text()}`);
+  },
 };
 
 /** `npm run build:demo` swaps in the in-browser stand-in (no server). */

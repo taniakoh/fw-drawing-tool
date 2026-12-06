@@ -7,10 +7,11 @@ import {
   remove, ropeForAll, setEnd, updateLeg, type Point, type Target,
 } from "../../shared/custom";
 import {
-  FITTING_LABEL, NODE_LABEL, START_LISTS, TERM_LABEL, WIRE_TERMS,
+  fittingList, FITTING_LABEL, flagRope, NODE_LABEL, reflagFitting, TERM_LABEL, withFittingSize, WIRE_TERMS,
   type End, type FittingKind, type Graph, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button } from "../ui/controls";
+import { PartPicker, usePartLists } from "../parts";
 import { FittingGlyph, NodeGlyph, SlingSvg, TermGlyph } from "./SlingSvg";
 
 /** What a pick-and-click places. */
@@ -201,8 +202,12 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
   const leg = selected && selected.type !== "node" ? g.legs.find((l) => l.id === selected.id) : undefined;
   const legNo = leg ? g.legs.indexOf(leg) + 1 : 0;
   const start = legStart && tool?.t === "leg" ? legStart : null;
-  const setNode = (patch: Partial<{ kind: NodeKind; size: string; code: string }>) =>
-    node && onGraph({ ...g, nodes: g.nodes.map((n) => (n.id === node.id ? { ...n, ...patch } : n)) });
+  const setNode = (patch: Partial<{ kind: NodeKind; size: string; code: string; notStock: boolean }>) =>
+    node && onGraph({ ...g, nodes: g.nodes.map((n) => {
+      if (n.id !== node.id) return n;
+      const { notStock: _, ...rest } = { ...n, ...patch };
+      return patch.notStock ?? n.notStock ? { ...rest, notStock: true } : rest;
+    }) });
 
   return (
     <div className={`cust${details ? " cust--details" : ""}`}>
@@ -264,7 +269,8 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
                 <option value="masterlink">Masterlink</option><option value="assembly">Masterlink assembly</option>
               </select>
             </label>
-            <label>Size<input value={node.size} placeholder="e.g. 38" onChange={(e) => setNode({ size: e.target.value })} /></label>
+            <PartPicker list="masterlinkSizes" label="Size" value={node.size} notStock={node.notStock} placeholder="e.g. 25B7"
+              onChange={(v, notStock) => setNode({ size: v, notStock })} />
             <label>Type code<input value={node.code} placeholder="e.g. Gunnebo PO" onChange={(e) => setNode({ code: e.target.value })} /></label>
           </>)}
           {leg && details.type === "leg" && (<>
@@ -301,7 +307,8 @@ function PartGroup({ title, children }: { title: string; children: React.ReactNo
 
 function RopeFields({ rope, onChange }: { rope: RopeSpec; onChange: (r: RopeSpec) => void }) {
   const chain = rope.material === "chain";
-  const sizes = chain ? START_LISTS.chainSizes : START_LISTS.wireSizes;
+  const ns = (f: "size" | "construction" | "finish" | "grade") => !!rope.notStock?.includes(f);
+  const set = (f: "construction" | "finish" | "grade") => (v: string, notStock: boolean) => onChange(flagRope({ ...rope, [f]: v }, f, notStock));
   return (<>
     <label>Made of
       <select value={rope.material} onChange={(e) => {
@@ -311,34 +318,20 @@ function RopeFields({ rope, onChange }: { rope: RopeSpec; onChange: (r: RopeSpec
         <option value="wire">Wire rope</option><option value="chain">Chain</option>
       </select>
     </label>
-    <label>Size
-      <select value={rope.size} onChange={(e) => onChange({ ...rope, size: Number(e.target.value) })}>
-        {[...new Set([...sizes, rope.size])].sort((a, b) => a - b).map((d) => <option key={d} value={d}>{d}mm</option>)}
-      </select>
-    </label>
+    <PartPicker numeric list={chain ? "chainSizes" : "wireSizes"} label="Size" value={String(rope.size)} notStock={ns("size")}
+      onChange={(v, notStock) => { const d = Number(v); if (d) onChange(flagRope({ ...rope, size: d }, "size", notStock)); }} />
     {chain ? (
-      <label>Grade
-        <select value={rope.grade} onChange={(e) => onChange({ ...rope, grade: e.target.value })}>
-          {[...new Set([...START_LISTS.chainGrades, rope.grade])].filter(Boolean).map((x) => <option key={x}>{x}</option>)}
-        </select>
-      </label>
+      <PartPicker list="chainGrades" label="Grade" value={rope.grade} notStock={ns("grade")} onChange={set("grade")} />
     ) : (<>
-      <label>Construction
-        <select value={rope.construction} onChange={(e) => onChange({ ...rope, construction: e.target.value })}>
-          {[...new Set([...START_LISTS.constructions, rope.construction])].filter(Boolean).map((x) => <option key={x}>{x}</option>)}
-        </select>
-      </label>
-      <label>Finish
-        <select value={rope.finish} onChange={(e) => onChange({ ...rope, finish: e.target.value })}>
-          {[...new Set([...START_LISTS.finishes, rope.finish])].filter(Boolean).map((x) => <option key={x}>{x}</option>)}
-        </select>
-      </label>
+      <PartPicker list="constructions" label="Construction" value={rope.construction} notStock={ns("construction")} onChange={set("construction")} />
+      <PartPicker list="finishes" label="Finish" value={rope.finish} notStock={ns("finish")} onChange={set("finish")} />
     </>)}
   </>);
 }
 
 /** A leg end: the rope end (wire only) and any fitting on it, with the fitting's size and type code. */
 function EndFields({ title, e, chain, onChange }: { title?: string; e: End; chain: boolean; onChange: (e: End) => void }) {
+  const { lists } = usePartLists();
   const terms: TermKind[] = [...new Set<TermKind>([...WIRE_TERMS, e.term])].filter((t) => t !== "none");
   const body = (<>
     {!chain && (
@@ -349,12 +342,13 @@ function EndFields({ title, e, chain, onChange }: { title?: string; e: End; chai
       </label>
     )}
     <label>Fitting
-      <select value={e.fitting} onChange={(x) => onChange({ ...e, fitting: x.target.value as FittingKind })}>
+      <select value={e.fitting} onChange={(x) => onChange(reflagFitting({ ...e, fitting: x.target.value as FittingKind }, lists))}>
         {(["none", ...FITTINGS] as FittingKind[]).map((f) => <option key={f} value={f}>{FITTING_LABEL[f]}</option>)}
       </select>
     </label>
     {e.fitting !== "none" && (<>
-      <label>Fitting size<input value={e.fittingSize} placeholder={chain ? "e.g. 16" : "e.g. 4.75T"} onChange={(x) => onChange({ ...e, fittingSize: x.target.value })} /></label>
+      <PartPicker list={fittingList(e.fitting)} label="Fitting size" value={e.fittingSize} notStock={e.notStock} placeholder={chain ? "e.g. 16" : "e.g. 4.75T"}
+        onChange={(v, notStock) => onChange(withFittingSize(e, v, notStock))} />
       <label>Type code<input value={e.fittingCode} placeholder="e.g. Bk, Bow Sp" onChange={(x) => onChange({ ...e, fittingCode: x.target.value })} /></label>
     </>)}
   </>);
