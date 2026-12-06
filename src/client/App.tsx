@@ -8,6 +8,7 @@ import { FwBar } from "./FwBar";
 import { FwPrint } from "./print/FwPrint";
 import { useConfirm } from "./ui/aria";
 import { UiKit } from "./ui/UiKit";
+import { PartSheet } from "./sling/PartSheet";
 import { hrefOf, useRoute } from "./route";
 import { envLabel } from "./env";
 import { PartListsProvider } from "./parts";
@@ -22,6 +23,8 @@ const fmtStamp = (iso: string) =>
 export function App() {
   // Component catalogue for development: /?ui
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("ui")) return <UiKit />;
+  // Parts reference sheet, /?parts: in every build, so it can be shown to the workshop on staging.
+  if (new URLSearchParams(location.search).has("parts")) return <PartSheet />;
   return <Screens />;
 }
 

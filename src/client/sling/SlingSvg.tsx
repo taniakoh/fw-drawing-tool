@@ -12,54 +12,109 @@ export const TERM_LEN: Record<TermKind, number> = {
 };
 const FIT_LEN: Record<FittingKind, number> = { none: 0, hammerlock: 22, link: 18, "eye-hook": 46, "clevis-hook": 46, "grab-hook": 40, shackle: 34 };
 
+// The part drawings. One look throughout: shapes like the real hardware (the catalogue pictures in
+// docs/source/spreadsheet-images), kept as plain as the workshop's own shorthand (a triangle for a thimble eye,
+// an Ω for a shackle). One stroke weight, no fill or shading, black and white. A 4-sling A4 FW prints them at about
+// 0.1 mm per unit, so nothing here is finer than a few units. Each part keeps its own fixed footprint (TERM_LEN,
+// FIT_LEN and the masterlink attach points) so legs and labels never move when a drawing changes.
+// See them all at /?parts (PartSheet.tsx).
+
+/** The pressed sleeve that closes an eye, from x to x + 12. */
+const Ferrule = ({ x }: { x: number }) => <rect x={x} y={-5} width={12} height={10} rx={2} />;
+/** A thimble: straight sides from the rope to a round end at x = 0 (the workshop draws it as a triangle). */
+const THIMBLE = "M-28 0 L-10 -10 C-3 -10.5 0 -5.5 0 0 C0 5.5 -3 10.5 -10 10 Z";
+/** A spelter socket's basket, narrow where the rope goes in. */
+const basket = (to: number) => `M-38 -4 L${to} -8 L${to} 8 L-38 4 Z`;
+
 export function TermGlyph({ kind }: { kind: TermKind }) {
   // Drawn from x = -len (leg side) to x = 0 (outer end).
   switch (kind) {
     case "thimble-eye":
-      return <g><rect x={-40} y={-4} width={12} height={8} rx={1.5} /><path d="M-28 -3 C-14 -13 0 -11 0 0 C0 11 -14 13 -28 3" /><path d="M-24 -1.5 C-14 -8 -4 -7 -4 0 C-4 7 -14 8 -24 1.5" /></g>;
+      // the rope wraps a grooved thimble: an outline with the groove inside
+      return <g><Ferrule x={-40} /><path d={THIMBLE} /><path d="M-21 0 L-10 -5.5 C-6 -5.5 -4 -3 -4 0 C-4 3 -6 5.5 -10 5.5 Z" /></g>;
     case "soft-eye":
-      return <g><rect x={-56} y={-4} width={12} height={8} rx={1.5} /><path d="M-44 -2 C-24 -10 0 -10 0 0 C0 10 -24 10 -44 2" /></g>;
+      // the rope itself bent back into a long open eye, no thimble
+      return <g><Ferrule x={-56} /><path d="M-44 -3 C-34 -10 -10 -11 -3 -7 C1 -4.5 1 4.5 -3 7 C-10 11 -34 10 -44 3" className="pd-rope" /></g>;
     case "solid-thimble":
-      return <g><rect x={-40} y={-4} width={12} height={8} rx={1.5} /><path d="M-28 -3 C-14 -14 0 -12 0 0 C0 12 -14 14 -28 3" /><circle cx={-10} cy={0} r={5} /></g>;
+      // a solid thimble: the same outline with a round hole for the pin
+      return <g><Ferrule x={-40} /><path d={THIMBLE} /><circle cx={-9} cy={0} r={4.5} /></g>;
     case "closed-socket":
-      return <g><path d="M-38 -3 L-16 -8 L-16 8 L-38 3 Z" /><circle cx={-7} cy={0} r={7} /></g>;
+      // the basket, then a closed eye with its hole
+      return <g><path d={basket(-20)} /><path d="M-20 -8 L-11 -8 C-4 -8 0 -4.5 0 0 C0 4.5 -4 8 -11 8 L-20 8" /><ellipse cx={-10} cy={0} rx={4.5} ry={3.5} /></g>;
     case "open-socket":
-      return <g><path d="M-38 -3 L-18 -8 L-18 8 L-38 3 Z" /><path d="M-18 -8 L0 -8 M-18 8 L0 8 M-3 -11 L-3 11" /></g>;
+      // the basket, then two jaws with a pin across
+      return <g><path d={basket(-22)} /><path d="M-22 -8 L-3 -8 L-3 -4 L-22 -4 M-22 8 L-3 8 L-3 4 L-22 4" /><path d="M-7 -12.5 L-7 12.5 M-10 -12.5 L-4 -12.5" /></g>;
     case "fused-tapered":
-      return <path d="M-22 -2.5 L0 -0.5 M-22 2.5 L0 0.5" />;
+      // the rope end fused and ground to a point
+      return <path d="M-22 -3.5 L-9 -3.5 L0 0 L-9 3.5 L-22 3.5 Z" />;
     case "seizing":
-      return <g><line x1={-12} y1={0} x2={0} y2={0} className="pd-rope" /><path d="M-11 -5 L-11 5 M-7 -5 L-7 5 M-3 -5 L-3 5" /></g>;
+      // wire wrapped round the cut end
+      return <g><line x1={-12} y1={0} x2={0} y2={0} className="pd-rope" /><path d="M-12 -5 L-10 5 M-8 -5 L-6 5 M-4 -5 L-2 5" /></g>;
     case "stopper":
-      return <rect x={-14} y={-5} width={14} height={10} rx={2} />;
+      // a sleeve pressed on the rope end
+      return <g><rect x={-14} y={-6} width={14} height={12} rx={2.5} /><path d="M-4 -6 L-4 6" /></g>;
     default:
       return null;
   }
 }
+
+/** A hook's shank from x to 24, then its bowl, open towards the leg like the real thing. */
+const Bowl = ({ from }: { from: number }) => (
+  <g>
+    <path d={`M${from} -3 L24 -3 C37 -3 45 4 45 13 C45 21 39 25 32 24 C27 23 24.5 19 25 14`} />
+    <path d={`M${from} 3 L24 3 C33 3 39 7 39 13 C39 17 36 19 33 18.5 C30.5 18 29.5 16 29.5 14`} />
+    <path d="M25 14 L29.5 14" />
+    {/* the safety latch across the throat */}
+    <path d="M21 3 L26.5 13" />
+  </g>
+);
+/** A clevis: a U open towards the leg, with a pin across. */
+const Clevis = () => <path d="M0 -7.5 L9 -7.5 L9 7.5 L0 7.5 M2.5 -10.5 L2.5 10.5" />;
 
 export function FittingGlyph({ kind }: { kind: FittingKind }) {
   // Drawn from x = 0 (joins the leg) outwards.
   switch (kind) {
     case "hammerlock":
-      return <g><path d="M0 -7 L22 -7 M0 7 L22 7 M0 -7 C-4 -7 -4 7 0 7 M22 -7 C26 -7 26 7 22 7" /><path d="M11 -7 L11 7" /></g>;
+      // two halves hinged on a centre pin: a figure 8 pinched at the pin, an eye at each end
+      return <g><path d="M0 0 C0 -7 3 -9.5 6.5 -9.5 C9 -9.5 10 -7 11 -3 C12 -7 13 -9.5 15.5 -9.5 C19 -9.5 22 -7 22 0 C22 7 19 9.5 15.5 9.5 C13 9.5 12 7 11 3 C10 7 9 9.5 6.5 9.5 C3 9.5 0 7 0 0 Z" /><path d="M11 -6.5 L11 6.5" /><circle cx={5.5} cy={0} r={3} /><circle cx={16.5} cy={0} r={3} /></g>;
     case "link":
-      return <ellipse cx={9} cy={0} rx={9} ry={5} />;
+      return <rect x={0} y={-5.5} width={18} height={11} rx={5.5} />;
     case "eye-hook":
-      return <g><circle cx={5} cy={0} r={5} /><path d="M10 0 L22 0 C40 0 46 12 38 20 C32 26 22 22 22 14" /><path d="M22 14 L26 4" /></g>;
+      return <g><circle cx={6} cy={0} r={6} /><Bowl from={12} /></g>;
     case "clevis-hook":
-      return <g><path d="M0 -6 L8 -6 M0 6 L8 6 M3 -8 L3 8 M8 -6 L8 6 M8 0 L22 0 C40 0 46 12 38 20 C32 26 22 22 22 14" /><path d="M22 14 L26 4" /></g>;
+      return <g><Clevis /><Bowl from={9} /></g>;
     case "grab-hook":
-      return <g><path d="M0 -6 L8 -6 M0 6 L8 6 M3 -8 L3 8 M8 -6 L8 6 M8 0 L18 0 C34 -2 40 8 32 14 L20 14" /><path d="M24 8 L36 8" /></g>;
+      // a narrow, straight-sided throat that grips one chain link
+      return <g><Clevis /><path d="M9 -3 L22 -3 C33 -3 39 2 39 9 C39 15 35 18 29 18 L20 18 L20 13 L29 13 C32 13 33.5 11.5 33.5 9 C33.5 5 30 3 22 3 L9 3" /></g>;
     case "shackle":
-      return <g><path d="M0 -9 L14 -9 C34 -9 34 9 14 9 L0 9" /><path d="M0 -12 L0 12" /></g>;
+      // the workshop's Ω: a round bow on a straight pin
+      return <g><path d="M3 -7 L11 -7 C13 -11.5 18 -14 24 -14 C31 -14 34 -7.5 34 0 C34 7.5 31 14 24 14 C18 14 13 11.5 11 7 L3 7" /><path d="M3 -12 L3 12" /><circle cx={3} cy={-13.5} r={2} /></g>;
     default:
       return null;
   }
 }
 
+/** A link as the hardware looks: straight sides, round ends, drawn as a ring (outline and inner edge). */
+const Ring = ({ cx, cy, w, h, deg = 0 }: { cx: number; cy: number; w: number; h: number; deg?: number }) => {
+  const t = w >= 30 ? 5 : 4; // the bar's thickness
+  return (
+    <g transform={`translate(${cx} ${cy}) rotate(${deg})`}>
+      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={w / 2} />
+      <rect x={-w / 2 + t} y={-h / 2 + t} width={w - 2 * t} height={h - 2 * t} rx={w / 2 - t} />
+    </g>
+  );
+};
+
 export function NodeGlyph({ node }: { node: GNode }) {
-  if (node.kind === "assembly")
-    return <g><ellipse cx={0} cy={0} rx={20} ry={30} /><ellipse cx={-17} cy={50} rx={10} ry={22} /><ellipse cx={17} cy={50} rx={10} ry={22} /></g>;
-  return <ellipse cx={0} cy={0} rx={22} ry={36} />;
+  // Legs hang from the masterlink's bottom (0, 36), or from the bottom of each sub-link (±17, 72): see attachPoint.
+  if (node.kind === "assembly") {
+    // the master link with two sub-links hanging from it in a V, as in the catalogue picture
+    // each sub-link runs from inside the master link's bottom (±8, 24) to its leg's attach point (±17, 72)
+    const tilt = (Math.atan2(9, 48) * 180) / Math.PI;
+    const len = Math.hypot(9, 48);
+    return <g><Ring cx={0} cy={0} w={36} h={60} /><Ring cx={-12.5} cy={48} w={15} h={len} deg={tilt} /><Ring cx={12.5} cy={48} w={15} h={len} deg={-tilt} /></g>;
+  }
+  return <Ring cx={0} cy={0} w={40} h={72} />;
 }
 
 const short: Record<FittingKind, string> = { none: "", hammerlock: "hammerlock", link: "link", "eye-hook": "eye hook", "clevis-hook": "clevis hook", "grab-hook": "grab hook", shackle: "shackle" };
@@ -78,7 +133,8 @@ function EndText({ x, y, anchor, text }: { x: number; y: number; anchor: "start"
   return <text x={x} y={y} textAnchor={anchor} className="pd-label"><tspan x={x}>{a}</tspan>{b && <tspan x={x} dy={14} className="pd-label--quiet">{b}</tspan>}</text>;
 }
 
-function ChainBody({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) {
+export function ChainBody({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) {
+  // Links alternate face-on (a ring, like the Link fitting) and edge-on (a bar), overlapping as real chain does.
   const len = Math.hypot(x2 - x1, y2 - y1);
   const n = Math.max(1, Math.floor(len / 13));
   const ang = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
@@ -86,7 +142,10 @@ function ChainBody({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2:
     <g>
       {Array.from({ length: n }, (_, i) => {
         const t = (i + 0.5) / n;
-        return <ellipse key={i} cx={x1 + (x2 - x1) * t} cy={y1 + (y2 - y1) * t} rx={8} ry={i % 2 ? 1.6 : 4.5} transform={`rotate(${ang} ${x1 + (x2 - x1) * t} ${y1 + (y2 - y1) * t})`} />;
+        const cx = x1 + (x2 - x1) * t, cy = y1 + (y2 - y1) * t;
+        return i % 2
+          ? <rect key={i} x={cx - 8.5} y={cy - 1.6} width={17} height={3.2} rx={1.6} transform={`rotate(${ang} ${cx} ${cy})`} />
+          : <rect key={i} x={cx - 8.5} y={cy - 5} width={17} height={10} rx={5} transform={`rotate(${ang} ${cx} ${cy})`} />;
       })}
     </g>
   );
