@@ -215,3 +215,20 @@
     .cust__parts { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: none; }
   }
 }
+
+/* Full screen: the sling's tag takes the whole window, tag strip across the top and the drawing filling the rest. Screen only. */
+@media screen {
+  .has-full, .has-full body { overflow: hidden; }
+  .ui-tag.is-full {
+    position: fixed; inset: 0; z-index: 40; height: auto; border: 0; border-radius: 0;
+    display: flex; flex-direction: column;
+  }
+  .ui-tag.is-full .ui-tag__body { flex: 1; min-height: 0; overflow-y: auto; }
+  .ui-tag.is-full .ui-tag__body:has(.guided) { padding-bottom: 96px; }
+  /* the drawing grows into the room the window gives it */
+  .ui-tag.is-full .cust .pd-svg--edit { height: max(360px, calc(100dvh - 150px)); }
+  .ui-tag.is-full .guided__preview .pd-svg, .ui-tag.is-full .sling-done__drawing .pd-svg { max-height: calc(100dvh - 200px); }
+  .ui-tag.is-full .ui-tag__label { margin: 0; font-size: var(--t-control); }
+  .ui-tag.is-full .ui-tag__full { margin-left: auto; }
+  .ui-tag.is-full .ui-tag__done ~ .ui-tag__full { margin-left: 0; }
+}

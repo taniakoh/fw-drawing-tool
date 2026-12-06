@@ -456,3 +456,89 @@ describe("Part list pickers", () => {
     expect(materialRows().filter((r) => r?.includes("Not stock"))).toHaveLength(1);
   });
 });
+
+describe("Full screen", () => {
+  const singmar = SAMPLE_SPECS.singmar;
+  const finished: SlingDraft = { description: "", quantity: "2 lengths", drawing: { source: "guided", spec: singmar, graph: layout(singmar), finished: true } };
+  /** The FW around the sling: the rest of the page, which full screen puts out of reach. */
+  function OnFw({ start }: { start: SlingDraft }) {
+    return (<><button type="button">Save</button><div className="sling"><Harness start={start} /></div></>);
+  }
+  const tag = () => screen.getByRole("region", { name: "Sling A" });
+  const enter = (user: User) => user.click(screen.getByRole("button", { name: "Full screen Sling A" }));
+  const exitButton = () => screen.getByRole("button", { name: /^Exit full screen/ });
+
+  it("works for a finished sling: the rest of the FW is out of reach, and Exit returns focus to the button", async () => {
+    const user = userEvent.setup();
+    render(<OnFw start={finished} />);
+    expect(screen.getByTestId("description")).toBeTruthy();
+    await enter(user);
+    expect(tag().classList.contains("is-full")).toBe(true);
+    // the drawing and its materials fill the window; the FW's own fields stay behind
+    expect(within(tag()).getByRole("region", { name: "Materials" })).toBeTruthy();
+    expect(screen.queryByTestId("description")).toBeNull();
+    // everything around the sling is inert, so focus can't leave it
+    expect(screen.getByRole("button", { name: "Save" }).closest("[inert]")).toBeTruthy();
+    expect(tag().closest("[inert]")).toBeNull();
+
+    await user.click(exitButton());
+    expect(tag().classList.contains("is-full")).toBe(false);
+    expect(screen.getByRole("button", { name: "Save" }).closest("[inert]")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Full screen Sling A" }));
+  });
+
+  it("works on a Guided step, with Back and Next inside it, and Esc returns to the FW", async () => {
+    const user = userEvent.setup();
+    render(<OnFw start={{ description: "", quantity: "" }} />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "1 leg" }));
+    await enter(user);
+    // the pinned Back / Next bar moves inside the full-screen tag, so it can still be used
+    expect(within(tag()).getByRole("navigation", { name: "Sling A steps" })).toBeTruthy();
+    await user.click(within(tag()).getByRole("button", { name: /Wire rope/ }));
+    expect(screen.getByRole("heading", { name: "Rope size and construction" })).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    expect(tag().classList.contains("is-full")).toBe(false);
+    // still on the same question: nothing started over
+    expect(screen.getByRole("heading", { name: "Rope size and construction" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Full screen Sling A" }));
+  });
+
+  it("Esc on an open part list only closes the list", async () => {
+    const user = userEvent.setup();
+    render(<OnFw start={{ description: "", quantity: "" }} />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "1 leg" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    await enter(user);
+    await user.click(screen.getByRole("combobox", { name: "Construction" }));
+    expect(screen.getByRole("listbox")).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(tag().classList.contains("is-full")).toBe(true);
+
+    await user.keyboard("{Escape}");
+    expect(tag().classList.contains("is-full")).toBe(false);
+  });
+
+  it("works in Custom; Esc while placing a part only cancels the placing", async () => {
+    const user = userEvent.setup();
+    render(<OnFw start={{ ...finished, drawing: { ...finished.drawing!, source: "custom" } }} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    await enter(user);
+    expect(within(tag()).getByRole("navigation", { name: "Sling A parts" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Masterlink" }));
+    expect(screen.getByRole("button", { name: "Masterlink" }).getAttribute("aria-pressed")).toBe("true");
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Masterlink" }).getAttribute("aria-pressed")).toBe("false");
+    expect(tag().classList.contains("is-full")).toBe(true);
+
+    await user.keyboard("{Escape}");
+    expect(tag().classList.contains("is-full")).toBe(false);
+    // Custom is still open, with its work
+    expect(screen.getByRole("navigation", { name: "Sling A parts" })).toBeTruthy();
+  });
+});

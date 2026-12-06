@@ -1,5 +1,5 @@
 // Simple controls: plain React + CSS (see ADR 0002; React Aria is only for the hard ones).
-import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
 import { Icon, type IconName } from "./Icon";
 import { enter, STAMP, STAMP_MS } from "./motion";
 
@@ -8,6 +8,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "quiet" | "danger";
   icon?: IconName;
   size?: "normal" | "big";
+  ref?: Ref<HTMLButtonElement>;
 };
 
 export function Button({ variant = "secondary", icon, size = "normal", className, children, type = "button", ...rest }: ButtonProps) {
@@ -101,8 +102,12 @@ export function StepRail({ steps, current, reached = current, onJump }: { steps:
 export type Stamp = { key: string; text: string };
 
 /** The sling ID tag: a card whose head strip shows what the sling is so far. */
-export function SlingTag({ label, item, stamps, done, actions, children }: {
+export function SlingTag({ label, showLabel, item, stamps, done, actions, children, className, tagRef }: {
   label: string;
+  /** Name the sling in the strip, when the sling tabs that normally name it are out of sight (full screen). */
+  showLabel?: boolean;
+  className?: string;
+  tagRef?: Ref<HTMLElement>;
   item: "wire" | "chain" | null;
   stamps: Stamp[];
   done?: boolean;
@@ -124,9 +129,10 @@ export function SlingTag({ label, item, stamps, done, actions, children }: {
     seen.current = { keys: new Set(stamps.map((s) => s.key)), done: !!done };
   });
   return (
-    <section className={`ui-tag${item ? ` ui-tag--${item}` : ""}`} aria-label={label}>
+    <section ref={tagRef} className={`ui-tag${item ? ` ui-tag--${item}` : ""}${className ? ` ${className}` : ""}`} aria-label={label}>
       <header className="ui-tag__strip no-print">
         {/* The sling tab above names the sling; the header only says what it is. */}
+        {showLabel && <h2 className="ui-tag__label">{label}</h2>}
         {item && <span className="ui-tag__item">{item === "chain" ? "Chain" : "Wire"}</span>}
         {stamps.length === 0
           ? <span className="ui-tag__empty">Not drawn yet</span>
