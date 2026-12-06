@@ -58,12 +58,14 @@ function PartButton({ tool, armed, onPick, label, glyph }: { tool: Tool; armed: 
   );
 }
 
-export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDone, doneLabel }: {
+export function CustomEditor({ graph, onGraph, label, active, full = false, onStartAgain, onDone, doneLabel }: {
   graph: Graph;
   onGraph: (g: Graph) => void;
   label: string;
   /** Only the sling on screen listens for Delete and Esc. */
   active: boolean;
+  /** In full screen; the drawing is fitted again when this changes, to the bigger (or smaller) area. */
+  full?: boolean;
   onStartAgain: () => void;
   onDone: () => void;
   doneLabel: string;
@@ -119,13 +121,24 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
     const drawn = g.nodes.length > 0 || g.legs.length > 0;
     const b = drawn && typeof content?.getBBox === "function" ? content.getBBox() : null;
     setView(fitView(b && { x: b.x, y: b.y, w: b.width, h: b.height }, aspect));
+    if (r) lastRect.current = r;
   };
+  /** The drawing area's size the view was last set for; a resize scales the view from it. */
+  const lastRect = useRef<DOMRect | null>(null);
   // Custom opens fitted to the sling and scrolled into view.
   useLayoutEffect(() => {
     fit();
     rootRef.current?.scrollIntoView?.({ block: "nearest" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Going in or out of full screen fits the sling to the new area (after the first render, which fits already).
+  const fullSeen = useRef(full);
+  useLayoutEffect(() => {
+    if (fullSeen.current === full) return;
+    fullSeen.current = full;
+    fit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [full]);
   /** A pointer position in drawing coordinates, wherever it is (for zooming about it). */
   const at = (e: { clientX: number; clientY: number }): Point | undefined => {
     const m = svgRef.current?.getScreenCTM?.();
@@ -138,14 +151,15 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg || typeof ResizeObserver === "undefined") return;
-    let last = svg.getBoundingClientRect();
+    lastRect.current ??= svg.getBoundingClientRect();
     const ro = new ResizeObserver(() => {
       const r = svg.getBoundingClientRect();
-      if (last.width && last.height && r.width && r.height && (r.width !== last.width || r.height !== last.height)) {
+      const last = lastRect.current;
+      if (last && last.width && last.height && r.width && r.height && (r.width !== last.width || r.height !== last.height)) {
         const kw = r.width / last.width, kh = r.height / last.height;
         setView((v) => ({ ...v, w: v.w * kw, h: v.h * kh }));
       }
-      last = r;
+      lastRect.current = r;
     });
     ro.observe(svg);
     return () => ro.disconnect();
@@ -293,7 +307,8 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
       const typing = el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
       if (e.key === "Escape") {
         // Esc first cancels a part being placed, then lets go of the selection
-        if (tool || legStart) { setTool(null); setLegStart(null); } else if (!typing) setSel(null);
+        // (marked as used, so full screen stays open: Esc there only leaves once nothing is being placed)
+        if (tool || legStart) { e.preventDefault(); setTool(null); setLegStart(null); } else if (!typing) setSel(null);
       }
       if (!typing && (e.key === "Delete" || e.key === "Backspace") && selected) { e.preventDefault(); removeSel(); }
       // Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z); in a field they undo the typing instead, as usual
@@ -303,8 +318,9 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
         step(key === "z" && !e.shiftKey);
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // on the document, so it runs before full screen's own Esc on the window
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   });
 
   const details = selected && !holding ? selected : null;

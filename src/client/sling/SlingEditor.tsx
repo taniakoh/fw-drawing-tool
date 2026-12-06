@@ -1,5 +1,5 @@
 // One sling on the FW: choose Guided or Custom, answer Guided one question at a time or draw in Custom, then see the finished drawing and materials.
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
@@ -231,6 +231,40 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
 }) {
   const confirm = useConfirm();
   const formId = useId();
+  /** Full screen: the tag takes the whole window. It is the same tag, made fixed, so nothing in it starts over. */
+  const [full, setFull] = useState(false);
+  const [tagEl, setTagEl] = useState<HTMLElement | null>(null);
+  const fullBtn = useRef<HTMLButtonElement>(null);
+  const wasFull = useRef(false);
+  // While in full screen everything else on the page is inert, so keyboard focus (and clicks) stay inside.
+  // Pop-ups and dialogs render outside the app root and stay usable.
+  useLayoutEffect(() => {
+    if (!full || !tagEl) return;
+    const root = tagEl.closest("#root") ?? document.body;
+    const made: Element[] = [];
+    for (let el: Element = tagEl; el !== root && el.parentElement; el = el.parentElement) {
+      for (const sib of Array.from(el.parentElement.children)) {
+        if (sib !== el && !sib.hasAttribute("inert")) { sib.setAttribute("inert", ""); made.push(sib); }
+      }
+    }
+    document.documentElement.classList.add("has-full");
+    return () => {
+      for (const el of made) el.removeAttribute("inert");
+      document.documentElement.classList.remove("has-full");
+    };
+  }, [full, tagEl]);
+  // Leaving full screen puts focus back on the Full screen button.
+  useEffect(() => {
+    if (wasFull.current && !full) fullBtn.current?.focus();
+    wasFull.current = full;
+  }, [full]);
+  // Esc leaves full screen, unless something inside used it first (Custom cancelling a part being placed, a list closing).
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) setFull(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [full]);
   const [stepId, setStepId] = useState<StepId>("legs");
   /** The furthest step reached: steps up to here are ticked and can be jumped to. Change answers opens them all. */
   const [reached, setReached] = useState(0);
@@ -370,7 +404,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     );
   } else if (drawing && ((drawing.source === "custom" && !drawing.finished) || (drawing.finished && editing))) {
     body = (
-      <CustomEditor graph={drawing.graph} label={label} active={active}
+      <CustomEditor graph={drawing.graph} label={label} active={active} full={full}
         onGraph={(graph) => onChange({ ...sling, drawing: { ...drawing, source: "custom", graph } })}
         onStartAgain={() => void startAgain()}
         onDone={() => { onChange({ ...sling, drawing: { ...drawing, finished: true } }); setEditing(false); }}
@@ -554,7 +588,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
               )}
             </div>
           </nav>,
-          document.body,
+          // in full screen the bar goes inside the tag, so it stays reachable while the rest of the page is inert
+          full && tagEl ? tagEl : document.body,
         )}
       </div>
     );
@@ -578,9 +613,17 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   }
 
   return (
-    <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} actions={actions}>
+    <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} className={full ? "is-full" : undefined} showLabel={full} tagRef={setTagEl}
+      actions={<>
+        {actions}
+        <Button ref={fullBtn} className="no-print ui-tag__full" icon={full ? "exitFullscreen" : "fullscreen"} onClick={() => setFull(!full)}
+          aria-label={full ? `Exit full screen, back to the FW` : `Full screen ${label}`}>
+          {full ? "Exit full screen" : "Full screen"}
+        </Button>
+      </>}>
       <div className="no-print">{body}</div>
-      {children}
+      {/* The FW's own fields stay on the FW: full screen is for the drawing. */}
+      {!full && children}
     </SlingTag>
   );
 }
