@@ -258,12 +258,19 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     if (wasFull.current && !full) fullBtn.current?.focus();
     wasFull.current = full;
   }, [full]);
-  // Esc leaves full screen, unless something inside used it first (Custom cancelling a part being placed, a list closing).
+  // Esc leaves full screen, unless something inside used it first: Custom cancelling a part being placed, a confirm
+  // dialog closing (both mark the key as used), or a part list closing. A list's Esc isn't marked, so it is caught on
+  // the way down, while its field still says the list is open.
   useEffect(() => {
     if (!full) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) setFull(false); };
+    let listOpen = false;
+    const onDown = (e: KeyboardEvent) => {
+      listOpen = e.key === "Escape" && e.target instanceof Element && !!e.target.closest('[aria-expanded="true"]');
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !listOpen) setFull(false); };
+    window.addEventListener("keydown", onDown, true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onDown, true); window.removeEventListener("keydown", onKey); };
   }, [full]);
   const [stepId, setStepId] = useState<StepId>("legs");
   /** The furthest step reached: steps up to here are ticked and can be jumped to. Change answers opens them all. */

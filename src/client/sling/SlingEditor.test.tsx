@@ -505,6 +505,24 @@ describe("Full screen", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Full screen Sling A" }));
   });
 
+  it("Esc on an open part list only closes the list", async () => {
+    const user = userEvent.setup();
+    render(<OnFw start={{ description: "", quantity: "" }} />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "1 leg" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    await enter(user);
+    await user.click(screen.getByRole("combobox", { name: "Construction" }));
+    expect(screen.getByRole("listbox")).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(tag().classList.contains("is-full")).toBe(true);
+
+    await user.keyboard("{Escape}");
+    expect(tag().classList.contains("is-full")).toBe(false);
+  });
+
   it("works in Custom; Esc while placing a part only cancels the placing", async () => {
     const user = userEvent.setup();
     render(<OnFw start={{ ...finished, drawing: { ...finished.drawing!, source: "custom" } }} />);
