@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -189,5 +189,69 @@ describe("Custom drawing", () => {
     expect(latest.drawing).toMatchObject({ source: "custom", finished: false, graph: { nodes: [], legs: [] } });
     expect(screen.getByRole("navigation", { name: "Sling A parts" })).toBeTruthy();
     await act(async () => {});
+  });
+
+  it("undoes and redoes with the buttons and Ctrl+Z / Ctrl+Y, a whole drag counting as one step", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    const undo = screen.getByRole("button", { name: "Undo" });
+    const redo = screen.getByRole("button", { name: "Redo" });
+    expect((undo as HTMLButtonElement).disabled).toBe(true);
+
+    await place(user, "Masterlink");
+    await place(user, "Wire rope");
+    expect(latest.drawing?.graph.legs).toHaveLength(1);
+    await user.click(undo);
+    expect(latest.drawing?.graph.legs).toHaveLength(0);
+    expect(latest.drawing?.graph.nodes).toHaveLength(1);
+    await user.click(redo);
+    expect(latest.drawing?.graph.legs).toHaveLength(1);
+
+    // drag the masterlink about: many moves, one step back
+    const before = latest.drawing!.graph.nodes[0]!;
+    const svg = screen.getByRole("img", { name: "Sling drawing" });
+    const ring = svg.querySelector(".pd-part")!;
+    fireEvent.pointerDown(ring, { pointerId: 1, clientX: 10, clientY: 10 });
+    for (const x of [20, 30, 40]) fireEvent.pointerMove(svg, { pointerId: 1, clientX: x, clientY: x });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    const moved = latest.drawing!.graph.nodes[0]!;
+    expect({ x: moved.x, y: moved.y }).not.toEqual({ x: before.x, y: before.y });
+    await user.click(document.body);
+    await user.keyboard("{Control>}z{/Control}");
+    expect(latest.drawing!.graph.nodes[0]).toMatchObject({ x: before.x, y: before.y });
+    expect(latest.drawing?.graph.legs).toHaveLength(1);
+    await user.keyboard("{Control>}y{/Control}");
+    expect(latest.drawing!.graph.nodes[0]).toMatchObject({ x: moved.x, y: moved.y });
+
+    // typing a type code is one step, however many letters
+    await place(user, "Masterlink"); // selects the new one
+    await user.type(within(details()!).getByLabelText("Type code"), "PO");
+    expect(latest.drawing!.graph.nodes[1]!.code).toBe("PO");
+    await user.click(undo);
+    expect(latest.drawing!.graph.nodes[1]!.code).toBe("");
+    // a new edit after an undo clears what could be redone
+    await user.click(undo);
+    expect(latest.drawing?.graph.nodes).toHaveLength(1);
+    await place(user, "Masterlink");
+    expect((redo as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("zooms with the buttons and Fit, keeping the drawing's coordinates", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided()} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    const svg = screen.getByRole("img", { name: "Sling drawing" });
+    const box = () => svg.getAttribute("viewBox")!.split(" ").map(Number);
+    const [, , w0] = box();
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(box()[2]).toBeLessThan(w0!);
+    await user.click(screen.getByRole("button", { name: "Zoom out" }));
+    await user.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(box()[2]).toBeGreaterThan(w0!);
+    await user.click(screen.getByRole("button", { name: "Fit" }));
+    expect(box()[2]).toBeCloseTo(w0!);
+    // zooming is not an edit
+    expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
