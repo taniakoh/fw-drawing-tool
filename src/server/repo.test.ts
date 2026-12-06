@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { api } from "./app.js";
-import { changeParts, createFw, duplicateFw, getFw, listFws, listParts, openDb, revertFw, saveFw } from "./repo.js";
+import { changeParts, createFw, duplicateFw, getFw, listFws, listParts, openDb, recordPrint, revertFw, saveFw } from "./repo.js";
 import { visibleLists, type PartListsData } from "../shared/parts.js";
 import { emptyFw } from "../shared/fw.js";
 import { layout, SAMPLE_SPECS } from "../shared/sling.js";
@@ -69,6 +69,41 @@ describe("FW versions", () => {
     expect(listFws(db, "alt").map((f) => f.doNo)).toEqual(["09/1561"]);
     expect(listFws(db, "0974").map((f) => f.customer)).toEqual(["Singmar"]);
     expect(listFws(db)).toHaveLength(2);
+  });
+});
+
+describe("Printing", () => {
+  it("records which version was printed and when, and leaves the FW editable", () => {
+    const db = openDb(":memory:");
+    const a = createFw(db, fw("09/0974", "Singmar"));
+    saveFw(db, a.id, { ...a.data, requestor: "Tan" });
+    const p = recordPrint(db, a.id, 2)!;
+    expect(p.currentVersion).toBe(2);
+    expect(p.versions[0]!.printedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(p.versions[1]!.printedAt).toBeUndefined();
+    // a later save is a new, unprinted version; the printed one keeps its mark
+    const b = saveFw(db, a.id, { ...a.data, requestor: "Lim" })!;
+    expect(b.versions.map((v) => [v.version, !!v.printedAt])).toEqual([[3, false], [2, true], [1, false]]);
+  });
+
+  it("keeps the latest time when a version is printed again", async () => {
+    const db = openDb(":memory:");
+    const a = createFw(db, fw("09/0974", "Singmar"));
+    const first = recordPrint(db, a.id, 1)!.versions[0]!.printedAt!;
+    await new Promise((r) => setTimeout(r, 5));
+    const again = recordPrint(db, a.id, 1)!.versions[0]!.printedAt!;
+    expect(again > first).toBe(true);
+  });
+
+  it("is recorded through the API, and refuses a version that doesn't exist", async () => {
+    const db = openDb(":memory:");
+    const app = api(db);
+    const a = createFw(db, fw("09/0974", "Singmar"));
+    const ok = await app.request(`/fws/${a.id}/print/1`, { method: "POST" });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { versions: { printedAt?: string }[] }).versions[0]!.printedAt).toBeTruthy();
+    expect((await app.request(`/fws/${a.id}/print/9`, { method: "POST" })).status).toBe(404);
+    expect((await app.request("/fws/99/print/1", { method: "POST" })).status).toBe(404);
   });
 });
 

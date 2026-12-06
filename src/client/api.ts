@@ -17,6 +17,8 @@ const serverApi = {
   create: (data: FwData) => call<FwDetail>("/fws", { method: "POST", body: JSON.stringify(data) }),
   save: (id: number, data: FwData) => call<FwDetail>(`/fws/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   revert: (id: number, v: number) => call<FwDetail>(`/fws/${id}/revert/${v}`, { method: "POST" }),
+  /** Records that version `v` was printed now. */
+  print: (id: number, v: number) => call<FwDetail>(`/fws/${id}/print/${v}`, { method: "POST" }),
   duplicate: (id: number) => call<FwDetail>(`/fws/${id}/duplicate`, { method: "POST" }),
   parts: () => call<PartListsData>("/parts"),
   /** A refused change (a duplicate, an empty value) comes back as `{ error }` with the reason in words. */
