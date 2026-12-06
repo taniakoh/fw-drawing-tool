@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, defaultSpot, dropEnd, EMPTY_GRAPH, endAt, moveEnd, moveNode, putFitting, putTerm, remove, ropeForAll } from "./custom.js";
+import { addLeg, addNode, CANVAS, defaultSpot, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, putFitting, putTerm, remove, ropeForAll, WHOLE, ZOOM, zoomView } from "./custom.js";
 import { anchorPoint, layout, materials, SAMPLE_SPECS, type Graph } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
@@ -90,5 +90,38 @@ describe("Custom drawing", () => {
     const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
     const spot = defaultSpot(m.graph, "leg");
     expect(addLeg(m.graph, "wire", spot.from, spot.to).graph.legs[0]!.a).toEqual({ node: m.id, slot: 0 });
+  });
+});
+
+describe("Custom drawing view", () => {
+  it("keeps a part dragged to the edge inside the drawing", () => {
+    const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
+    const node = moveNode(m.graph, m.id, { x: -50, y: 9999 }).nodes[0]!;
+    expect(node.x).toBeGreaterThanOrEqual(30);
+    expect(node.y).toBeLessThanOrEqual(CANVAS.height - 80);
+    const l = addLeg(EMPTY_GRAPH, "wire", { x: 70, y: 150 }, { x: 530, y: 150 });
+    const b = moveEnd(l.graph, l.id, "b", { x: CANVAS.width + 40, y: -20 }).legs[0]!.b;
+    expect(b).toEqual({ x: CANVAS.width - 48, y: 48 });
+  });
+
+  it("fits a sling with a margin, in the frame's shape, and zooms about a point that stays put", () => {
+    const v = fitView({ x: 100, y: 50, w: 400, h: 300 }, 2);
+    expect(v.w / v.h).toBeCloseTo(2);
+    expect(v.x).toBeLessThan(100);
+    expect(v.y).toBeLessThan(50);
+    expect(v.x + v.w).toBeGreaterThan(500);
+    expect(v.y + v.h).toBeGreaterThan(350);
+    // nothing drawn: the whole drawing area
+    expect(fitView(null, CANVAS.width / CANVAS.height)).toEqual(WHOLE);
+
+    const about = { x: 150, y: 100 };
+    const z = zoomView(WHOLE, 2, about);
+    expect(z.w).toBe(CANVAS.width / 2);
+    // the point keeps its place in the frame
+    expect((about.x - z.x) / z.w).toBeCloseTo((about.x - WHOLE.x) / WHOLE.w);
+    expect((about.y - z.y) / z.h).toBeCloseTo((about.y - WHOLE.y) / WHOLE.h);
+    // and zoom stops at its limits
+    expect(zoomView(WHOLE, 100).w).toBe(ZOOM.minW);
+    expect(zoomView(WHOLE, 0.01).w).toBe(ZOOM.maxW);
   });
 });

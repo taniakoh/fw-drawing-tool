@@ -13,6 +13,45 @@ export const EMPTY_GRAPH: Graph = { nodes: [], legs: [] };
 /** The drawing area's coordinates: the same frame Guided lays slings out in. */
 export const CANVAS = { width: 600, height: 510 };
 
+/**
+ * Keep a point far enough inside the drawing area that what is drawn there stays inside it: a masterlink's ring, or a
+ * rope end with the fitting on it.
+ */
+export function inside(p: Point, kind: "node" | "end"): Point {
+  const m = kind === "node" ? { l: 34, r: 34, t: 44, b: 90 } : { l: 48, r: 48, t: 48, b: 48 };
+  const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)));
+  return { x: clamp(p.x, m.l, CANVAS.width - m.r), y: clamp(p.y, m.t, CANVAS.height - m.b) };
+}
+
+/** A view of the drawing: the part of it on screen, in drawing coordinates. */
+export type View = { x: number; y: number; w: number; h: number };
+export const WHOLE: View = { x: 0, y: 0, w: CANVAS.width, h: CANVAS.height };
+/** How far in and out the view zooms: from a quarter of the drawing to four times it. */
+export const ZOOM = { minW: CANVAS.width / 4, maxW: CANVAS.width * 4 };
+
+/**
+ * The view that shows a box (what is drawn) whole, with a margin, in a frame of the given shape (width / height).
+ * A small sling isn't blown up past twice its size.
+ */
+export function fitView(box: View | null, aspect: number): View {
+  if (!box || !box.w || !box.h) return frame(WHOLE, aspect);
+  const pad = 28;
+  const b = { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 };
+  return frame({ ...b, w: Math.max(b.w, CANVAS.width / 2), h: Math.max(b.h, CANVAS.height / 2), x: b.x - Math.max(0, CANVAS.width / 2 - b.w) / 2, y: b.y - Math.max(0, CANVAS.height / 2 - b.h) / 2 }, aspect);
+}
+/** Widen or heighten a view about its middle to the frame's shape, so it fills the frame with nothing cut off. */
+function frame(v: View, aspect: number): View {
+  if (!(aspect > 0)) return v;
+  const w = Math.max(v.w, v.h * aspect), h = w / aspect;
+  return { x: v.x + (v.w - w) / 2, y: v.y + (v.h - h) / 2, w, h };
+}
+/** Zoom a view by a factor (above 1 zooms in) about a point that stays where it is on screen. */
+export function zoomView(v: View, factor: number, about: Point = { x: v.x + v.w / 2, y: v.y + v.h / 2 }): View {
+  const w = Math.min(ZOOM.maxW, Math.max(ZOOM.minW, v.w / factor));
+  const k = w / v.w;
+  return { x: about.x - (about.x - v.x) * k, y: about.y - (about.y - v.y) * k, w, h: v.h * k };
+}
+
 /** An id not yet used in this drawing: "n3", "l5". Guided's own ids ("n1", "l1"…) are respected. */
 export function nextId(g: Graph, prefix: "n" | "l"): string {
   const used = new Set([...g.nodes.map((n) => n.id), ...g.legs.map((l) => l.id)]);
@@ -59,12 +98,14 @@ export const anchorAt = (g: Graph, p: Point): Anchor => {
 
 export function addNode(g: Graph, kind: NodeKind, p: Point): { graph: Graph; id: string } {
   const id = nextId(g, "n");
-  return { graph: { ...g, nodes: [...g.nodes, { id, kind, size: "", code: "", x: p.x, y: p.y }] }, id };
+  const at = inside(p, "node");
+  return { graph: { ...g, nodes: [...g.nodes, { id, kind, size: "", code: "", x: at.x, y: at.y }] }, id };
 }
 
 /** A leg from one point to another; either end attaches to a masterlink it starts or ends on. */
-export function addLeg(g: Graph, material: Material, from: Point, to: Point): { graph: Graph; id: string } {
+export function addLeg(g: Graph, material: Material, start: Point, finish: Point): { graph: Graph; id: string } {
   const id = nextId(g, "l");
+  const from = inside(start, "end"), to = inside(finish, "end");
   const draft: Leg = { id, a: anchorAt(g, from), b: to, endA: startEnd(material), endB: startEnd(material), rope: ropeFor(g, material), length: 0 };
   // the end slot on a masterlink counts this leg's top end if it hangs from the same one
   const b = anchorAt({ ...g, legs: [...g.legs, draft] }, to);
@@ -106,14 +147,16 @@ export const putFitting = (g: Graph, id: string, which: "a" | "b", fitting: Fitt
 };
 
 export function moveNode(g: Graph, id: string, p: Point): Graph {
-  return { ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, x: p.x, y: p.y } : n)) };
+  const at = inside(p, "node");
+  return { ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, x: at.x, y: at.y } : n)) };
 }
 /** Move a loose leg end. An end hung on a masterlink moves with the masterlink instead. */
 export function moveEnd(g: Graph, id: string, which: "a" | "b", p: Point): Graph {
   return updateLeg(g, id, (l) => {
     const at = which === "a" ? l.a : l.b;
     if ("node" in at) return l;
-    return which === "a" ? { ...l, a: p } : { ...l, b: p };
+    const q = inside(p, "end");
+    return which === "a" ? { ...l, a: q } : { ...l, b: q };
   });
 }
 /** Where a dragged loose end is let go: onto a masterlink it attaches (unless the leg's other end is already on it). */

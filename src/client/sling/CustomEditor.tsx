@@ -1,16 +1,16 @@
 // Custom drawing: a parts list down the side, the drawing, and a details panel for what is selected.
 // Place a part by dragging it onto the drawing, or by picking it and clicking where it goes.
 // With the keyboard, pressing a part places it in a sensible spot (or on the selected leg end).
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  addLeg, addNode, CANVAS, defaultSpot, dropEnd, endAt, exists, moveEnd, moveNode, putFitting, putTerm,
-  remove, ropeForAll, setEnd, updateLeg, type Point, type Target,
+  addLeg, addNode, CANVAS, defaultSpot, dropEnd, endAt, exists, fitView, moveEnd, moveNode, putFitting, putTerm,
+  remove, ropeForAll, setEnd, updateLeg, WHOLE, ZOOM, zoomView, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
   fittingList, FITTING_LABEL, flagRope, NODE_LABEL, reflagFitting, TERM_LABEL, withFittingSize, WIRE_TERMS,
   type End, type FittingKind, type Graph, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
-import { Button } from "../ui/controls";
+import { Button, IconButton } from "../ui/controls";
 import { PartPicker, usePartLists } from "../parts";
 import { FittingGlyph, NodeGlyph, SlingSvg, TermGlyph } from "./SlingSvg";
 
@@ -76,9 +76,93 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
   const [say, setSay] = useState("");
   /** While a part is held, the details panel waits: opening it would narrow the drawing under the pointer. */
   const [holding, setHolding] = useState(false);
-  const drag = useRef<{ target: Target; moved: boolean } | null>(null);
+  const drag = useRef<{ target: Target; moved: boolean; group: string } | null>(null);
+  const drags = useRef(0);
   const svgRef = useRef<SVGSVGElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const selected = exists(g, sel) ? sel : null;
+
+  /**
+   * Undo and redo. Each edit is a step, except that edits in one group make one step between them: a whole drag, or
+   * typing into one field of the details panel.
+   */
+  const hist = useRef<{ past: Graph[]; future: Graph[]; group: string | null }>({ past: [], future: [], group: null });
+  const edit = (next: Graph, group: string | null = null) => {
+    if (next === g) return;
+    const h = hist.current;
+    if (!group || group !== h.group) h.past = [...h.past.slice(-99), g];
+    h.future = [];
+    h.group = group;
+    onGraph(next);
+  };
+  const step = (back: boolean) => {
+    const h = hist.current;
+    const to = (back ? h.past : h.future).at(-1);
+    if (!to) return;
+    if (back) { h.past = h.past.slice(0, -1); h.future = [...h.future, g]; } else { h.future = h.future.slice(0, -1); h.past = [...h.past, g]; }
+    h.group = null;
+    onGraph(to);
+    setSay(back ? "Undone." : "Redone.");
+  };
+  const canUndo = hist.current.past.length > 0;
+  const canRedo = hist.current.future.length > 0;
+
+  /** The part of the drawing on screen. Fit shows the whole sling; zoom and pan move about it. */
+  const [view, setView] = useState<View>(WHOLE);
+  const pan = useRef<{ x: number; y: number; view: View; scale: number; moved: boolean } | null>(null);
+  const [panning, setPanning] = useState(false);
+  const fit = () => {
+    const svg = svgRef.current;
+    const r = svg?.getBoundingClientRect();
+    const aspect = r && r.width && r.height ? r.width / r.height : CANVAS.width / CANVAS.height;
+    const content = svg?.querySelector<SVGGElement>(".pd-content");
+    const drawn = g.nodes.length > 0 || g.legs.length > 0;
+    const b = drawn && typeof content?.getBBox === "function" ? content.getBBox() : null;
+    setView(fitView(b && { x: b.x, y: b.y, w: b.width, h: b.height }, aspect));
+  };
+  // Custom opens fitted to the sling and scrolled into view.
+  useLayoutEffect(() => {
+    fit();
+    rootRef.current?.scrollIntoView?.({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** A pointer position in drawing coordinates, wherever it is (for zooming about it). */
+  const at = (e: { clientX: number; clientY: number }): Point | undefined => {
+    const m = svgRef.current?.getScreenCTM?.();
+    if (!m) return undefined;
+    const r = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return { x: r.x, y: r.y };
+  };
+  // When the drawing area changes size (the details panel opening beside it, the window resized) the drawing keeps its
+  // size and place: the view grows or shrinks from its top-left corner, so nothing moves under the pointer.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || typeof ResizeObserver === "undefined") return;
+    let last = svg.getBoundingClientRect();
+    const ro = new ResizeObserver(() => {
+      const r = svg.getBoundingClientRect();
+      if (last.width && last.height && r.width && r.height && (r.width !== last.width || r.height !== last.height)) {
+        const kw = r.width / last.width, kh = r.height / last.height;
+        setView((v) => ({ ...v, w: v.w * kw, h: v.h * kh }));
+      }
+      last = r;
+    });
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
+  // Ctrl + wheel zooms about the pointer. A wheel listener must be added by hand to be allowed to stop the page zooming.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const about = at(e);
+      setView((v) => zoomView(v, Math.exp(-e.deltaY * 0.0015), about));
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+  }, []);
 
   /** A pointer position in drawing coordinates. Without layout (tests) it is the middle of the drawing. */
   const pt = (e: { clientX: number; clientY: number }): Point => {
@@ -90,7 +174,7 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
   };
 
   const done = (next: Graph, select: Target | null, message: string) => {
-    onGraph(next);
+    edit(next);
     setSel(select);
     setSay(message);
   };
@@ -132,11 +216,16 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
     e.stopPropagation();
     setSel(target);
     setHolding(true);
-    drag.current = { target, moved: false };
+    drag.current = { target, moved: false, group: `drag${++drags.current}` };
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
   const onDown = (e: RPointerEvent) => {
-    if (!tool) { setSel(null); return; }
+    if (!tool) {
+      // Dragging the background pans; a click on it lets go of the selection.
+      pan.current = { x: e.clientX, y: e.clientY, view, scale: svgRef.current?.getScreenCTM?.()?.a ?? 0, moved: false };
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+      return;
+    }
     const p = pt(e);
     if (tool.t === "leg") {
       if (!legStart) { setLegStart(p); return; }
@@ -149,19 +238,34 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
     if (tool.t === "node") setTool(null);
   };
   const onMove = (e: RPointerEvent) => {
+    const p0 = pan.current;
+    if (p0) {
+      const dx = e.clientX - p0.x, dy = e.clientY - p0.y;
+      if (!p0.moved && Math.hypot(dx, dy) < 4) return;
+      if (!p0.moved) { p0.moved = true; setPanning(true); }
+      if (p0.scale) setView({ ...p0.view, x: p0.view.x - dx / p0.scale, y: p0.view.y - dy / p0.scale });
+      return;
+    }
     const p = pt(e);
     setHover(p);
     const d = drag.current;
     if (!d) return;
     d.moved = true;
-    if (d.target.type === "node") onGraph(moveNode(g, d.target.id, p));
-    else if (d.target.type === "end") onGraph(moveEnd(g, d.target.id, d.target.which, p));
+    if (d.target.type === "node") edit(moveNode(g, d.target.id, p), d.group);
+    else if (d.target.type === "end") edit(moveEnd(g, d.target.id, d.target.which, p), d.group);
   };
   const onUp = (e: RPointerEvent) => {
+    const p0 = pan.current;
+    if (p0) {
+      pan.current = null;
+      setPanning(false);
+      if (!p0.moved) setSel(null);
+      return;
+    }
     const d = drag.current;
     drag.current = null;
     setHolding(false);
-    if (d?.moved && d.target.type === "end") onGraph(dropEnd(g, d.target.id, d.target.which, pt(e)));
+    if (d?.moved && d.target.type === "end") edit(dropEnd(g, d.target.id, d.target.which, pt(e)), d.group);
   };
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -192,6 +296,12 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
         if (tool || legStart) { setTool(null); setLegStart(null); } else if (!typing) setSel(null);
       }
       if (!typing && (e.key === "Delete" || e.key === "Backspace") && selected) { e.preventDefault(); removeSel(); }
+      // Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z); in a field they undo the typing instead, as usual
+      const key = e.key.toLowerCase();
+      if (!typing && (e.ctrlKey || e.metaKey) && !e.altKey && (key === "z" || key === "y")) {
+        e.preventDefault();
+        step(key === "z" && !e.shiftKey);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -202,15 +312,17 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
   const leg = selected && selected.type !== "node" ? g.legs.find((l) => l.id === selected.id) : undefined;
   const legNo = leg ? g.legs.indexOf(leg) + 1 : 0;
   const start = legStart && tool?.t === "leg" ? legStart : null;
-  const setNode = (patch: Partial<{ kind: NodeKind; size: string; code: string; notStock: boolean }>) =>
-    node && onGraph({ ...g, nodes: g.nodes.map((n) => {
+  /** An edit in the details panel: typing on in one field is one step to undo. */
+  const panelEdit = (field: string) => (next: Graph) => edit(next, `panel:${JSON.stringify(details)}:${field}`);
+  const setNode = (field: "kind" | "size" | "code", patch: Partial<{ kind: NodeKind; size: string; code: string; notStock: boolean }>) =>
+    node && panelEdit(field)({ ...g, nodes: g.nodes.map((n) => {
       if (n.id !== node.id) return n;
       const { notStock: _, ...rest } = { ...n, ...patch };
       return patch.notStock ?? n.notStock ? { ...rest, notStock: true } : rest;
     }) });
 
   return (
-    <div className={`cust${details ? " cust--details" : ""}`}>
+    <div ref={rootRef} className={`cust${details ? " cust--details" : ""}`}>
       <nav className="cust__parts" aria-label={`${label} parts`}>
         <PartGroup title="Top">
           {(["masterlink", "assembly"] as const).map((k) => {
@@ -245,12 +357,21 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
       <div className="cust__canvas">
         <div className="cust__bar">
           <p className="cust__hint">{hintFor(tool, !!start)}</p>
+          <div className="cust__tools" role="group" aria-label="Drawing tools">
+            <IconButton icon="undo" label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled={!canUndo} onClick={() => step(true)} />
+            <IconButton icon="redo" label="Redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y" disabled={!canRedo} onClick={() => step(false)} />
+            <span className="cust__sep" aria-hidden="true" />
+            <IconButton icon="zoomOut" label="Zoom out" disabled={view.w >= ZOOM.maxW} onClick={() => setView((v) => zoomView(v, 0.8))} />
+            <IconButton icon="zoomIn" label="Zoom in" disabled={view.w <= ZOOM.minW} onClick={() => setView((v) => zoomView(v, 1.25))} />
+            <Button variant="quiet" onClick={fit}>Fit</Button>
+          </div>
           <Button variant="quiet" onClick={onStartAgain}>Start again</Button>
           <Button variant="primary" onClick={onDone}>{doneLabel}</Button>
         </div>
-        <SlingSvg graph={g} selected={selected} onItemDown={onItemDown} svgRef={svgRef} viewBox={`0 0 ${CANVAS.width} ${CANVAS.height}`}
+        <SlingSvg graph={g} selected={selected} onItemDown={onItemDown} svgRef={svgRef} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+          backdrop={<rect x={0} y={0} width={CANVAS.width} height={CANVAS.height} className="cust__area" />}
           svgProps={{
-            className: `pd-svg pd-svg--edit${tool ? " is-placing" : ""}`,
+            className: `pd-svg pd-svg--edit${tool ? " is-placing" : ""}${panning ? " is-panning" : ""}`,
             onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerLeave: () => setHover(null),
             onDragOver: (e) => e.preventDefault(), onDrop,
           }}
@@ -265,32 +386,32 @@ export function CustomEditor({ graph, onGraph, label, active, onStartAgain, onDo
           {node && (<>
             <h3 className="cust__title">{NODE_LABEL[node.kind]}</h3>
             <label>Kind
-              <select value={node.kind} onChange={(e) => setNode({ kind: e.target.value as NodeKind })}>
+              <select value={node.kind} onChange={(e) => setNode("kind", { kind: e.target.value as NodeKind })}>
                 <option value="masterlink">Masterlink</option><option value="assembly">Masterlink assembly</option>
               </select>
             </label>
             <PartPicker list="masterlinkSizes" label="Size" value={node.size} notStock={node.notStock} placeholder="e.g. 25B7"
-              onChange={(v, notStock) => setNode({ size: v, notStock })} />
-            <label>Type code<input value={node.code} placeholder="e.g. Gunnebo PO" onChange={(e) => setNode({ code: e.target.value })} /></label>
+              onChange={(v, notStock) => setNode("size", { size: v, notStock })} />
+            <label>Type code<input value={node.code} placeholder="e.g. Gunnebo PO" onChange={(e) => setNode("code", { code: e.target.value })} /></label>
           </>)}
           {leg && details.type === "leg" && (<>
             <h3 className="cust__title">Leg {legNo}</h3>
             <label>Finished length (m)
-              <input type="number" min={0} step={0.5} value={leg.length || ""} onChange={(e) => onGraph(updateLeg(g, leg.id, (l) => ({ ...l, length: Number(e.target.value) })))} />
+              <input type="number" min={0} step={0.5} value={leg.length || ""} onChange={(e) => panelEdit("length")(updateLeg(g, leg.id, (l) => ({ ...l, length: Number(e.target.value) })))} />
             </label>
-            <RopeFields rope={leg.rope} onChange={(r) => onGraph(updateLeg(g, leg.id, (l) => ({
+            <RopeFields rope={leg.rope} onChange={(r) => panelEdit("rope")(updateLeg(g, leg.id, (l) => ({
               ...l, rope: r,
               // chain takes no rope ends
               ...(r.material === "chain" ? { endA: { ...l.endA, term: "none" as const }, endB: { ...l.endB, term: "none" as const } } : {}),
             })))} />
             {g.legs.length > 1 && <Button onClick={() => done(ropeForAll(g, leg.id), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
-            <EndFields title="Top end" e={leg.endA} chain={leg.rope.material === "chain"} onChange={(x) => onGraph(setEnd(g, leg.id, "a", () => x))} />
-            <EndFields title="Bottom end" e={leg.endB} chain={leg.rope.material === "chain"} onChange={(x) => onGraph(setEnd(g, leg.id, "b", () => x))} />
+            <EndFields title="Top end" e={leg.endA} chain={leg.rope.material === "chain"} onChange={(x) => panelEdit("endA")(setEnd(g, leg.id, "a", () => x))} />
+            <EndFields title="Bottom end" e={leg.endB} chain={leg.rope.material === "chain"} onChange={(x) => panelEdit("endB")(setEnd(g, leg.id, "b", () => x))} />
           </>)}
           {leg && details.type === "end" && (<>
             <h3 className="cust__title">Leg {legNo}, {details.which === "a" ? "top" : "bottom"} end</h3>
             <EndFields e={details.which === "a" ? leg.endA : leg.endB} chain={leg.rope.material === "chain"}
-              onChange={(x) => onGraph(setEnd(g, leg.id, details.which, () => x))} />
+              onChange={(x) => panelEdit("end")(setEnd(g, leg.id, details.which, () => x))} />
           </>)}
           <Button variant="danger" onClick={removeSel}>
             {details.type === "end" ? "Clear this end" : details.type === "leg" ? `Delete leg ${legNo}` : `Delete ${node ? NODE_LABEL[node.kind].toLowerCase() : "part"}`}

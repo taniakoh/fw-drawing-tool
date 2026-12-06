@@ -132,9 +132,11 @@ type Props = {
   children?: ReactNode;
   empty?: ReactNode;
   viewBox?: string;
+  /** Drawn under the sling and left out of its size, e.g. the edge of the drawing area. */
+  backdrop?: ReactNode;
 };
 
-export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, svgProps, children, empty, viewBox }: Props) {
+export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, svgProps, children, empty, viewBox, backdrop }: Props) {
   // Read-only drawings crop to what is drawn so the sling fills its space; the editable canvas keeps fixed coordinates.
   const fit = !onItemDown;
   const content = useRef<SVGGElement>(null);
@@ -154,7 +156,8 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
   const legLabelSeen = new Set<string>();
   return (
     <svg ref={svgRef} className="pd-svg" viewBox={viewBox ?? ((fit && box) || `0 0 600 ${height + 30}`)} role="img" aria-label="Sling drawing" {...svgProps}>
-      <g ref={content}>
+      {backdrop}
+      <g ref={content} className="pd-content">
       {graph.nodes.length === 0 && graph.legs.length === 0 && empty}
       {graph.nodes.map((n) => (
         <g key={n.id} transform={`translate(${n.x} ${n.y})`} className={`pd-part${isSel({ type: "node", id: n.id }) ? " is-sel" : ""}`}
