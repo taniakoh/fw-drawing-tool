@@ -28,6 +28,18 @@ export const fwVersions = sqliteTable(
   (t) => [uniqueIndex("fw_versions_fw_version").on(t.fwId, t.version)],
 );
 
+/** Every time a version was printed. A version can print more than once; history shows the latest. */
+export const fwPrints = sqliteTable(
+  "fw_prints",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    fwId: integer("fw_id").notNull().references(() => fws.id),
+    version: integer("version").notNull(),
+    printedAt: text("printed_at").notNull(),
+  },
+  (t) => [index("fw_prints_fw").on(t.fwId)],
+);
+
 /** Part list entries (wire rope sizes, masterlink sizes…). Never deleted: hiding takes one out of the pickers. */
 export const partEntries = sqliteTable("part_entries", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -64,6 +76,13 @@ CREATE TABLE IF NOT EXISTS fw_versions (
   note TEXT NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS fw_versions_fw_version ON fw_versions(fw_id, version);
+CREATE TABLE IF NOT EXISTS fw_prints (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  fw_id INTEGER NOT NULL REFERENCES fws(id),
+  version INTEGER NOT NULL,
+  printed_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS fw_prints_fw ON fw_prints(fw_id);
 CREATE TABLE IF NOT EXISTS part_entries (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   list TEXT NOT NULL,

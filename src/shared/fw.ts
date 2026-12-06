@@ -57,6 +57,8 @@ export interface FwVersionInfo {
   version: number;
   savedAt: string;
   note: string;
+  /** when this version was last printed; absent if it never was */
+  printedAt?: string;
 }
 
 export interface FwDetail extends FwSummary {

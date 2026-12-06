@@ -61,7 +61,7 @@ function detail(fw: StoredFw): FwDetail {
   return {
     ...summary(fw),
     data: clone(current(fw).data),
-    versions: [...fw.versions].reverse().map(({ version, savedAt, note }) => ({ version, savedAt, note })),
+    versions: [...fw.versions].reverse().map(({ version, savedAt, note, printedAt }) => ({ version, savedAt, note, ...(printedAt ? { printedAt } : {}) })),
   };
 }
 
@@ -130,6 +130,14 @@ export const localApi = {
     const old = find(id).versions.find((x) => x.version === v);
     if (!old) throw new Error("404 Not found");
     return save(id, old.data, `Reverted to version ${v}`);
+  },
+  print: async (id: number, v: number): Promise<FwDetail> => {
+    const fw = find(id);
+    const ver = fw.versions.find((x) => x.version === v);
+    if (!ver) throw new Error("404 Not found");
+    ver.printedAt = now();
+    persist();
+    return detail(fw);
   },
   duplicate: async (id: number): Promise<FwDetail> => {
     const src = detail(find(id));
