@@ -232,3 +232,15 @@
   .ui-tag.is-full .ui-tag__full { margin-left: auto; }
   .ui-tag.is-full .ui-tag__done ~ .ui-tag__full { margin-left: 0; }
 }
+
+/* The parts reference sheet (/?parts). Screen and print: it is meant to be printed and checked on paper. */
+.part-sheet__head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.part-sheet__hide { font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+.part-sheet__group h2 { font-size: 15px; margin: 20px 0 8px; }
+.part-sheet__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.part-sheet__part { margin: 0; padding: 10px 12px; border: 1px solid #d9dde3; border-radius: 8px; break-inside: avoid; }
+.part-sheet__part figcaption { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.part-sheet__row { display: flex; align-items: center; gap: 14px; min-height: 60px; }
+.part-sheet .pd-svg { color: #000; flex: none; }
+.part-sheet__src { max-width: 120px; max-height: 70px; object-fit: contain; }
+.part-sheet__nosrc { font-size: 12px; }
