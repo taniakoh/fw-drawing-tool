@@ -278,6 +278,8 @@
   .history-list { list-style: none; margin: 0; padding: 0; }
   .history-list li { padding: 10px 0; border-bottom: 1px solid var(--cc-line); font-size: var(--t-small); font-variant-numeric: tabular-nums; }
   .history-list li:last-child { border-bottom: 0; }
+  .history-list__printed { display: flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--cc-ink-2); }
+  .printed-note { margin: 0 0 10px; flex-shrink: 0; }
   .history-list .current strong::after { content: " · current"; color: var(--cc-ok); font-weight: 600; }
 
   /* the sheet: the slings and the strip (the printed FW is its own sheet, print/FwPrint.tsx) */

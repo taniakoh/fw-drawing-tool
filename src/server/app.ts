@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Db } from "./repo.js";
-import { changeParts, createFw, duplicateFw, getFw, listFws, listParts, revertFw, saveFw } from "./repo.js";
+import { changeParts, createFw, duplicateFw, getFw, listFws, listParts, recordPrint, revertFw, saveFw } from "./repo.js";
 import type { FwData } from "../shared/fw.js";
 import { isPartChange } from "../shared/parts.js";
 
@@ -20,6 +20,10 @@ export function api(db: Db) {
   });
   app.post("/fws/:id/revert/:version", (c) => {
     const fw = revertFw(db, idOf(c.req.param("id")), idOf(c.req.param("version")));
+    return fw ? c.json(fw) : c.json({ error: "Not found" }, 404);
+  });
+  app.post("/fws/:id/print/:version", (c) => {
+    const fw = recordPrint(db, idOf(c.req.param("id")), idOf(c.req.param("version")));
     return fw ? c.json(fw) : c.json({ error: "Not found" }, 404);
   });
   app.post("/fws/:id/duplicate", (c) => {

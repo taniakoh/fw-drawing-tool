@@ -147,10 +147,18 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
   }, [dirty, onDirtyChange]);
   // The printed sheet is built only while printing (Print, or the browser's own Ctrl+P), so editing never pays for
   // drawing every sling twice. flushSync puts it in the page before the browser lays the page out for print.
-  const [printing, setPrinting] = useState(false);
+  // Printing a saved FW with no unsaved changes records which version was printed and when (Print, or Ctrl+P).
+  // The browser doesn't say whether the print dialog was cancelled, so opening it counts as printing.
+  const [printing, setPrinting] = useState<string | null>(null);
+  const printFrom = useRef({ fw, dirty });
+  printFrom.current = { fw, dirty };
   useEffect(() => {
-    const before = () => flushSync(() => setPrinting(true));
-    const after = () => setPrinting(false);
+    const before = () => {
+      flushSync(() => setPrinting(new Date().toISOString()));
+      const { fw: f, dirty: d } = printFrom.current;
+      if (f && !d) api.print(f.id, f.currentVersion).then((next) => setFw((cur) => (cur?.id === next.id ? next : cur)), () => {});
+    };
+    const after = () => setPrinting(null);
     window.addEventListener("beforeprint", before);
     window.addEventListener("afterprint", after);
     return () => {
@@ -231,6 +239,7 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
           <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
             <div><strong>v{v.version}</strong> · {fmtStamp(v.savedAt)}</div>
             <div className="muted">{v.note}</div>
+            {v.printedAt && <div className="history-list__printed"><Icon name="print" size={14} />Printed {fmtStamp(v.printedAt)}</div>}
             {v.version !== fw.currentVersion && (
               <Button variant="quiet" disabled={busy} onClick={() => void revert(v.version)}>Revert to this</Button>
             )}
@@ -246,6 +255,7 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
       onHome={onBack} unsaved={dirty} more={more}
       busy={busy} onSave={() => void save()} />
     <main className="page editor">
+      {fw && <PrintedNote fw={fw} dirty={dirty} />}
       <div className="layout no-print">
         <section className="sheet">
           <div className="body">
@@ -275,13 +285,27 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
         </section>
 
       </div>
-      {printing && <FwPrint data={data} fwLabel={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : "New FW"} />}
+      {printing && <FwPrint data={data} fwLabel={`${fw ? `FW-${fw.id} · version ${fw.currentVersion}${dirty ? " with unsaved changes" : ""}` : "New FW, not saved"} · printed ${fmtStamp(printing)}`} />}
     </main>
     </>
   );
 }
 
 const letter = (i: number) => String.fromCharCode(65 + i);
+
+/** The paper in the workshop is out of date: the printed version is being changed, or a newer version was saved
+ *  since. A reminder only: it never blocks saving or printing. */
+export function PrintedNote({ fw, dirty }: { fw: FwDetail; dirty: boolean }) {
+  const last = fw.versions.find((v) => v.printedAt);
+  if (!last) return null;
+  const text = dirty
+    ? `Version ${last.version} was printed. After saving, print again and replace the paper in the workshop.`
+    : last.version < fw.currentVersion
+      ? `Version ${last.version} was printed. Print version ${fw.currentVersion} and replace the paper in the workshop.`
+      : null;
+  if (!text) return null;
+  return <p className="ui-note ui-note--warn printed-note no-print" role="status"><Icon name="print" /><span>{text}</span></p>;
+}
 
 /** The bottom strip: one short card per sling (letter, status, spec line), plus Add sling. Screen only.
  *  An FW holds up to four slings (they share one A4 page), so Add sling gives way to a message at four. */

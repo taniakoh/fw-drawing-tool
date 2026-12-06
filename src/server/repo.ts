@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { and, desc, eq, like, or } from "drizzle-orm";
-import { CREATE_SQL, fws, fwVersions, partEntries, partLog } from "./schema.js";
+import { CREATE_SQL, fwPrints, fws, fwVersions, partEntries, partLog } from "./schema.js";
 import type { FwData, FwDetail, FwSummary } from "../shared/fw.js";
 import { checkChange, seedEntries, type PartChange, type PartEntry, type PartListKey, type PartListsData } from "../shared/parts.js";
 
@@ -52,10 +52,16 @@ export function getFw(db: Db, id: number): FwDetail | null {
     .all();
   const current = versions.find((v) => v.version === row.currentVersion);
   if (!current) throw new Error(`FW ${id} is missing version ${row.currentVersion}`);
+  // the latest print of each version
+  const printed = new Map<number, string>();
+  for (const p of db.select().from(fwPrints).where(eq(fwPrints.fwId, id)).orderBy(fwPrints.id).all()) printed.set(p.version, p.printedAt);
   return {
     ...summary(row),
     data: JSON.parse(current.data) as FwData,
-    versions: versions.map((v) => ({ version: v.version, savedAt: v.savedAt, note: v.note })),
+    versions: versions.map((v) => ({
+      version: v.version, savedAt: v.savedAt, note: v.note,
+      ...(printed.has(v.version) ? { printedAt: printed.get(v.version)! } : {}),
+    })),
   };
 }
 
@@ -99,6 +105,18 @@ export function revertFw(db: Db, id: number, version: number): FwDetail | null {
     .get();
   if (!old) return null;
   return saveFw(db, id, JSON.parse(old.data) as FwData, `Reverted to version ${version}`);
+}
+
+/** Records that `version` was printed now. Adds a row; the FW and its versions are unchanged and stay editable. */
+export function recordPrint(db: Db, id: number, version: number): FwDetail | null {
+  const v = db
+    .select({ id: fwVersions.id })
+    .from(fwVersions)
+    .where(and(eq(fwVersions.fwId, id), eq(fwVersions.version, version)))
+    .get();
+  if (!v) return null;
+  db.insert(fwPrints).values({ fwId: id, version, printedAt: now() }).run();
+  return getFw(db, id);
 }
 
 export function duplicateFw(db: Db, id: number): FwDetail | null {
