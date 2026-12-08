@@ -115,10 +115,16 @@ describe("Custom drawing", () => {
     expect(latest.drawing!.graph.nodes[0]).toMatchObject({ size: "38B7", code: "Gunnebo PO" });
     expect(latest.drawing!.graph.nodes[0]!.notStock).toBeUndefined();
 
-    // Esc in a field keeps the selection; Esc on the drawing lets it go
+    // Esc in a field keeps the selection; Esc on the drawing lets it go, and uses the key,
+    // so the same press doesn't also close the FW
     (document.activeElement as HTMLElement).blur();
+    let used: boolean | undefined;
+    const spy = (e: KeyboardEvent) => { used = e.defaultPrevented; };
+    window.addEventListener("keydown", spy);
     await user.keyboard("{Escape}");
+    window.removeEventListener("keydown", spy);
     expect(details()).toBeNull();
+    expect(used).toBe(true);
 
     await place(user, "Wire rope");
     await place(user, "Wire rope");

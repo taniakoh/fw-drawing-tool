@@ -1,5 +1,5 @@
 // The FW editor's one bar: it replaces the app top bar on an FW, so the sling workspace gets the height.
-// C&C mark (back to the list) | the FW title, whose details drop down on hover and pin on click | Save and More.
+// C&C mark (back to the list) | the FW title, whose details drop down on hover and pin on click | Cancel/Close, Save and More.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TEST_TICKS, type FwData } from "../shared/fw";
 import { IconPopoverButton } from "./ui/aria";
@@ -46,10 +46,10 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
     setFocusField(null);
   }, [focusField, open]);
 
-  // Pinned: Esc or a click outside closes it.
+  // Pinned: Esc or a click outside closes it. Esc is marked as used, so the same press doesn't also close the FW.
   useEffect(() => {
     if (!pinned) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPinned(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setPinned(false); } };
     const onDown = (e: PointerEvent) => { if (job.current && !job.current.contains(e.target as Node)) setPinned(false); };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
@@ -138,7 +138,9 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
       {meta && <span className="fw-bar__meta">{meta}</span>}
       <div className="fw-bar__right">
         <span className="staging">{envLabel}</span>
-        {unsaved && <span className="unsaved" role="status">Unsaved changes</span>}
+        {unsaved && <span className="unsaved" role="status">{saved ? "Unsaved changes" : "Not created yet"}</span>}
+        {/* the way out, labelled so nobody has to guess that the C&C mark is one; it asks first if anything is unsaved */}
+        <Button title={`${saved ? "Close" : "Cancel"} (Esc)`} onClick={onHome}>{saved ? "Close" : "Cancel"}</Button>
         <Button variant="primary" icon="save" disabled={busy || nothingToSave} title={nothingToSave ? "No changes to save" : undefined} onClick={submit}>
           {saved ? "Save" : "Create FW"}
         </Button>

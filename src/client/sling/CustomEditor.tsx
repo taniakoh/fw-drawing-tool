@@ -307,8 +307,8 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       const typing = el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
       if (e.key === "Escape") {
         // Esc first cancels a part being placed, then lets go of the selection
-        // (marked as used, so full screen stays open: Esc there only leaves once nothing is being placed)
-        if (tool || legStart) { e.preventDefault(); setTool(null); setLegStart(null); } else if (!typing) setSel(null);
+        // (marked as used either way, so full screen stays open and the FW stays open: Esc there only leaves once nothing is placed or selected)
+        if (tool || legStart) { e.preventDefault(); setTool(null); setLegStart(null); } else if (!typing && selected) { e.preventDefault(); setSel(null); }
       }
       if (!typing && (e.key === "Delete" || e.key === "Backspace") && selected) { e.preventDefault(); removeSel(); }
       // Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z); in a field they undo the typing instead, as usual
