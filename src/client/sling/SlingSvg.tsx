@@ -1,6 +1,6 @@
 // Draws a sling graph as a line drawing, like the paper FW. Read-only drawings crop to what is drawn.
 import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
-import { anchorPoint, FITTING_LABEL, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
+import { anchorPoint, FITTING_LABEL, gradeText, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
 
 import type { Target } from "../../shared/custom";
 export type { Target };
@@ -124,7 +124,7 @@ function endLabel(e: End, size: number, chain: boolean) {
   return `${sz}${short[e.fitting]}${e.fittingCode ? ` ${e.fittingCode}` : ""}`.trim() || (chain ? `${size}mm` : FITTING_LABEL[e.fitting]);
 }
 
-const ropeText = (l: Leg) => l.rope.material === "chain" ? `${l.rope.size}mm ${l.rope.grade} chain` : `${l.rope.size}mm ${l.rope.construction} ${l.rope.finish}`;
+const ropeText = (l: Leg) => l.rope.material === "chain" ? `${l.rope.size}mm ${gradeText(l.rope.grade)} chain` : `${l.rope.size}mm ${l.rope.construction} ${l.rope.finish}`;
 
 function EndText({ x, y, anchor, text }: { x: number; y: number; anchor: "start" | "middle" | "end"; text: string }) {
   // Two lines: part, then its type code (anything after the part name).

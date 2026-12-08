@@ -26,7 +26,7 @@ export function PartListsPage() {
         </div>
       ) : <p className="muted">Loading the part lists…</p>) : (<>
         <div className="parts__grid">
-          {PART_LIST_KEYS.map((k) => <PartList key={k} list={k} entries={data.entries.filter((e) => e.list === k)} />)}
+          {PART_LIST_KEYS.filter((k) => !PART_LISTS[k].unused).map((k) => <PartList key={k} list={k} entries={data.entries.filter((e) => e.list === k)} />)}
         </div>
         <section className="parts__card parts__log" aria-labelledby="parts-log">
           <h2 id="parts-log">Change log</h2>

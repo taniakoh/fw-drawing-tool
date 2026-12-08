@@ -2,7 +2,7 @@
  * Custom drawing: the edits a requestor makes to a sling's Graph by hand. Pure functions, no UI.
  * A Guided drawing opened in Custom is edited here as it is: nothing is redrawn.
  */
-import { anchorPoint, end, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind } from "./sling.js";
+import { anchorPoint, CHAIN_START, end, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind } from "./sling.js";
 
 /** What can be selected in a drawing. An end is a leg's top ("a") or bottom ("b"). */
 export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
@@ -62,7 +62,7 @@ export function nextId(g: Graph, prefix: "n" | "l"): string {
 
 const DEFAULT_ROPE: Record<Material, RopeSpec> = {
   wire: { material: "wire", size: 16, construction: "6x36 IWRC", finish: "galv", grade: "" },
-  chain: { material: "chain", size: 16, construction: "", finish: "", grade: "G80" },
+  chain: CHAIN_START,
 };
 /** A new leg takes the rope of the last leg of the same material, so a sling's legs match unless changed. */
 export function ropeFor(g: Graph, material: Material): RopeSpec {

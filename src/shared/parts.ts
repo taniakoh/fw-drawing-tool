@@ -8,13 +8,15 @@ export type PartListKey =
   | "wireSizes" | "constructions" | "finishes" | "chainSizes" | "chainGrades"
   | "masterlinkSizes" | "hammerlockSizes" | "hookSizes" | "shackleRatings";
 
-/** Each list's name on screen, and "mm" for lists of sizes in millimetres (kept as plain numbers: "16", shown "16mm"). */
-export const PART_LISTS: Record<PartListKey, { label: string; unit?: "mm" }> = {
+/** Each list's name on screen, and "mm" for lists of sizes in millimetres (kept as plain numbers: "16", shown "16mm").
+ *  `unused`: nothing picks from it now, so the Part lists page leaves it out. Its entries stay stored, to bring it back. */
+export const PART_LISTS: Record<PartListKey, { label: string; unit?: "mm"; unused?: true }> = {
   wireSizes: { label: "Wire rope sizes", unit: "mm" },
   constructions: { label: "Wire rope constructions" },
   finishes: { label: "Wire rope finishes" },
   chainSizes: { label: "Chain sizes", unit: "mm" },
-  chainGrades: { label: "Chain grades" },
+  // Chain is always alloy chain: nobody picks a grade (CONTEXT.md, #46).
+  chainGrades: { label: "Chain grades", unused: true },
   masterlinkSizes: { label: "Masterlink sizes" },
   hammerlockSizes: { label: "Hammerlock sizes", unit: "mm" },
   hookSizes: { label: "Hook and link sizes", unit: "mm" },

@@ -95,8 +95,10 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     await user.click(screen.getByRole("button", { name: "4 legs" }));
     await user.click(screen.getByRole("button", { name: /Chain/ }));
 
+    // alloy chain is the only chain: the step asks the size, no grade (#46)
+    expect(screen.getByRole("heading", { name: "Chain size" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Grade" })).toBeNull();
     await pick(user, "Size", "16");
-    await pick(user, "Grade", "Alloy");
     await user.click(nextButton());
 
     // a masterlink assembly is the usual head for 4 legs, joined with a hammerlock of the chain size:
@@ -132,15 +134,16 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     expect(within(tag).getByText("Chain")).toBeTruthy();
     expect(within(tag).getByText("Drawn")).toBeTruthy();
     expect(stampsOf()).toEqual(["16mm Alloy", "4 legs", "6 m", "Qty 1 set"]);
+    expect(screen.getByText("4 × 16mm alloy chain")).toBeTruthy();
     expect(materialRows()).toEqual([
-      "Chain, 16mm thick (Alloy)4 legs × 6 m, measured end to end24 m total",
+      "Chain, 16mm thick (alloy)4 legs × 6 m, measured end to end24 m total",
       "Masterlink assembly 38mmNot stock1",
       "Hammerlock 16mm + 3 link4",
       "Clevis grab hook 16mm (LHS)2",
       "Clevis hook 16mm Bk2",
     ]);
     expect(screen.getByTestId("description").textContent).toBe(
-      "4-leg 16mm Alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 16mm clevis grab hook (LHS), legs 3-4 16mm clevis hook Bk, 6 mtr",
+      "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 16mm clevis grab hook (LHS), legs 3-4 16mm clevis hook Bk, 6 mtr",
     );
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, putFitting, putTerm, remove, ropeForAll, WHOLE, ZOOM, zoomView } from "./custom.js";
+import { addLeg, addNode, CANVAS, defaultSpot, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, putFitting, putTerm, remove, ropeFor, ropeForAll, WHOLE, ZOOM, zoomView } from "./custom.js";
 import { anchorPoint, layout, materials, SAMPLE_SPECS, type Graph } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
@@ -90,6 +90,12 @@ describe("Custom drawing", () => {
     const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
     const spot = defaultSpot(m.graph, "leg");
     expect(addLeg(m.graph, "wire", spot.from, spot.to).graph.legs[0]!.a).toEqual({ node: m.id, slot: 0 });
+  });
+});
+
+describe("Custom chain (#46)", () => {
+  it("draws a first chain leg in alloy chain", () => {
+    expect(ropeFor(EMPTY_GRAPH, "chain").grade).toBe("Alloy");
   });
 });
 

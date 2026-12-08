@@ -85,7 +85,7 @@ export function UiKit() {
         <h2>Sling tag</h2>
         <SlingTag label="Sling A" item={null} stamps={[]}><p className="muted">Before wire or chain is chosen.</p></SlingTag>
         <SlingTag label="Sling A" item="wire" stamps={[{ key: "size", text: "24mm 6x36 IWRC" }, { key: "legs", text: "4 legs" }, { key: "length", text: "6 m / 8.5 m" }, { key: "qty", text: "Qty 1 set" }]} actions={<Button icon="fullscreen">Full screen</Button>}><p className="muted">Wire sling being drawn.</p></SlingTag>
-        <SlingTag label="Sling B" item="chain" stamps={[{ key: "size", text: "16mm G100" }, { key: "legs", text: "4 legs" }, { key: "length", text: "6 m" }, { key: "qty", text: "Qty 1 set" }]} done actions={<Button icon="fullscreen">Full screen</Button>}><p className="muted">Finished chain sling.</p></SlingTag>
+        <SlingTag label="Sling B" item="chain" stamps={[{ key: "size", text: "16mm Alloy" }, { key: "legs", text: "4 legs" }, { key: "length", text: "6 m" }, { key: "qty", text: "Qty 1 set" }]} done actions={<Button icon="fullscreen">Full screen</Button>}><p className="muted">Finished chain sling.</p></SlingTag>
       </section>
     </main>
   );
