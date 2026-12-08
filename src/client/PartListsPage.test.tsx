@@ -40,6 +40,9 @@ describe("Part lists page", () => {
       </PartListsProvider>,
     );
     expect(await screen.findByText(/No changes yet/)).toBeTruthy();
+    // chain grades aren't picked any more (#46), so their list isn't shown
+    expect(screen.queryByRole("region", { name: "Chain grades" })).toBeNull();
+    expect(card("Chain sizes")).toBeTruthy();
 
     const sizes = card("Wire rope sizes");
     await user.type(within(sizes).getByLabelText("Add to Wire rope sizes"), "30mm");

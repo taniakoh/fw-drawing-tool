@@ -78,7 +78,7 @@ describe("multi-leg and chain slings (sample FWs)", () => {
 
   it("lists Altech B's chain, assembly, 4 hammerlocks, 2 grab hooks (LHS) and 2 clevis hooks Bk", () => {
     expect(materials(layout(SAMPLE_SPECS.altechB), "1 set")).toEqual([
-      { item: "Chain, 16mm thick (Alloy)", qty: "24 m total", note: "4 legs × 6 m, measured end to end" },
+      { item: "Chain, 16mm thick (alloy)", qty: "24 m total", note: "4 legs × 6 m, measured end to end" },
       { item: "Masterlink assembly 38mm", qty: "1" },
       { item: "Hammerlock 16mm + 3 link", qty: "4" },
       { item: "Clevis grab hook 16mm (LHS)", qty: "2" },
@@ -131,9 +131,21 @@ describe("description line", () => {
     ["holeeA", "4-leg 24mm (6x36 IWRC) galv, 45mm masterlink Gunnebo PO, thimble eye both ends, 2 × 6 mtr + 2 × 8.5 mtr"],
     ["holeeB", "26mm (6x36 IWRC) galv, soft eye both ends, 6 mtr"],
     ["altechA", "4-leg 16mm (6x36 IWRC) galv, 25mm masterlink assembly, thimble eye both ends, 4.75T shackle Bow Sp on each leg, 2 mtr"],
-    ["altechB", "4-leg 16mm Alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 16mm clevis grab hook (LHS), legs 3-4 16mm clevis hook Bk, 6 mtr"],
+    ["altechB", "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 16mm clevis grab hook (LHS), legs 3-4 16mm clevis hook Bk, 6 mtr"],
   ] as const)("describes %s from its answers", (k, text) => {
     expect(description(SAMPLE_SPECS[k])).toBe(text);
+  });
+});
+
+describe("alloy chain (#46)", () => {
+  it("starts new chain as alloy chain: nobody picks a grade", () => {
+    expect(withMaterial(newSpec(), "chain").rope.grade).toBe("Alloy");
+  });
+
+  it("keeps the grade an older FW was saved with, in the description and materials", () => {
+    const old: Spec = { ...SAMPLE_SPECS.altechB, rope: { ...SAMPLE_SPECS.altechB.rope, grade: "G80" } };
+    expect(description(old)).toMatch(/^4-leg 16mm G80 chain, /);
+    expect(materials(layout(old), "1 set")[0]!.item).toBe("Chain, 16mm thick (G80)");
   });
 });
 

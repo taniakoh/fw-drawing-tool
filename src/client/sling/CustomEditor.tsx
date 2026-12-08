@@ -7,7 +7,7 @@ import {
   remove, ropeForAll, setEnd, updateLeg, WHOLE, ZOOM, zoomView, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
-  fittingList, FITTING_LABEL, flagRope, NODE_LABEL, reflagFitting, TERM_LABEL, withFittingSize, WIRE_TERMS,
+  CHAIN_START, fittingList, FITTING_LABEL, flagRope, NODE_LABEL, reflagFitting, TERM_LABEL, withFittingSize, WIRE_TERMS,
   type End, type FittingKind, type Graph, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
@@ -450,16 +450,15 @@ function RopeFields({ rope, onChange }: { rope: RopeSpec; onChange: (r: RopeSpec
     <label>Made of
       <select value={rope.material} onChange={(e) => {
         const m = e.target.value as Material;
-        onChange(m === "chain" ? { material: "chain", size: 16, construction: "", finish: "", grade: "G80" } : { material: "wire", size: 16, construction: "6x36 IWRC", finish: "galv", grade: "" });
+        onChange(m === "chain" ? CHAIN_START : { material: "wire", size: 16, construction: "6x36 IWRC", finish: "galv", grade: "" });
       }}>
         <option value="wire">Wire rope</option><option value="chain">Chain</option>
       </select>
     </label>
     <PartPicker numeric list={chain ? "chainSizes" : "wireSizes"} label="Size" value={String(rope.size)} notStock={ns("size")}
       onChange={(v, notStock) => { const d = Number(v); if (d) onChange(flagRope({ ...rope, size: d }, "size", notStock)); }} />
-    {chain ? (
-      <PartPicker list="chainGrades" label="Grade" value={rope.grade} notStock={ns("grade")} onChange={set("grade")} />
-    ) : (<>
+    {/* Chain is always alloy chain: no grade to pick (#46). */}
+    {!chain && (<>
       <PartPicker list="constructions" label="Construction" value={rope.construction} notStock={ns("construction")} onChange={set("construction")} />
       <PartPicker list="finishes" label="Finish" value={rope.finish} notStock={ns("finish")} onChange={set("finish")} />
     </>)}

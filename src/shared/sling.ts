@@ -124,9 +124,14 @@ export function layout(s: Spec): Graph {
   return { nodes: [head], legs };
 }
 
-/** In plain words for the materials list: "Wire rope, 16mm thick (6x36 IWRC galv)", "Chain, 16mm thick (Alloy)". */
+/** The grade every new chain leg gets: C&C only builds with alloy chain, so nobody picks one (CONTEXT.md, #46). */
+export const ALLOY = "Alloy";
+/** A chain's grade in running text: "alloy" for alloy chain, else the grade an older FW was saved with ("G80"). */
+export const gradeText = (grade: string) => (grade === ALLOY ? "alloy" : grade);
+
+/** In plain words for the materials list: "Wire rope, 16mm thick (6x36 IWRC galv)", "Chain, 16mm thick (alloy)". */
 const ropeName = (r: RopeSpec) => {
-  const kind = r.material === "chain" ? [r.grade] : [r.construction, r.finish];
+  const kind = r.material === "chain" ? [gradeText(r.grade)] : [r.construction, r.finish];
   const extra = kind.filter(Boolean).join(" ");
   return `${r.material === "chain" ? "Chain" : "Wire rope"}, ${r.size}mm thick${extra ? ` (${extra})` : ""}`;
 };
@@ -295,9 +300,9 @@ export type SlingDrawing =
 export const end = (term: TermKind, fitting: FittingKind = "none", fittingSize = "", fittingCode = ""): End =>
   ({ term, fitting, fittingSize, fittingCode });
 const wire = (size: number, construction: string, finish = "galv"): RopeSpec => ({ material: "wire", size, construction, finish, grade: "" });
-const chain = (size: number, grade: string): RopeSpec => ({ material: "chain", size, construction: "", finish: "", grade });
+const chain = (size: number, grade = ALLOY): RopeSpec => ({ material: "chain", size, construction: "", finish: "", grade });
 /** The chain a sling starts with when "Chain" is picked, before a size is chosen. */
-const CHAIN_START = chain(16, "G80");
+export const CHAIN_START = chain(16);
 const each = <T,>(n: number, x: T): T[] => Array.from({ length: n }, () => x);
 
 /** The real sample FWs (docs/source/sample-worksheets.md) as Guided answers: test fixtures and "Try a sample". */
@@ -308,7 +313,7 @@ export const SAMPLE_SPECS = {
   holeeB: { legs: 1, rope: wire(26, "6x36 IWRC"), head: "none", headSize: "", headCode: "", top: end("soft-eye"), bottoms: [end("soft-eye")], lengths: [6], qty: "4", unit: "lengths" },
   altechA: { legs: 4, rope: wire(16, "6x36 IWRC"), head: "assembly", headSize: "25", headCode: "", top: end("thimble-eye"), bottoms: each(4, end("thimble-eye", "shackle", "4.75T", "Bow Sp")), lengths: [2, 2, 2, 2], qty: "2", unit: "sets" },
   altechB: {
-    legs: 4, rope: chain(16, "Alloy"), head: "assembly", headSize: "38", headCode: "", top: end("none", "hammerlock", "16", "+ 3 link"),
+    legs: 4, rope: chain(16), head: "assembly", headSize: "38", headCode: "", top: end("none", "hammerlock", "16", "+ 3 link"),
     bottoms: [end("none", "grab-hook", "16", "(LHS)"), end("none", "grab-hook", "16", "(LHS)"), end("none", "clevis-hook", "16", "Bk"), end("none", "clevis-hook", "16", "Bk")],
     lengths: [6, 6, 6, 6], qty: "1", unit: "sets", bottomsPerLeg: true,
   },
@@ -364,7 +369,7 @@ export function withRopeSize(s: Spec, size: number, lists?: FittingLists): Spec 
   return { ...s, rope: { ...s.rope, size }, top: follow(s.top), bottoms: s.bottoms.map(follow) };
 }
 
-const ropeShort = (r: RopeSpec) => (r.material === "chain" ? `${r.size}mm ${r.grade} chain`.replace(/\s+/g, " ") : `${r.size}mm (${r.construction}) ${r.finish}`.trim());
+const ropeShort = (r: RopeSpec) => (r.material === "chain" ? `${r.size}mm ${gradeText(r.grade)} chain`.replace(/\s+/g, " ") : `${r.size}mm (${r.construction}) ${r.finish}`.trim());
 const fittingText = (e: End) => partText(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode);
 const termText = (t: TermKind) => TERM_LABEL[t].toLowerCase();
 const sameEnd = (a: End, b: End) => a.term === b.term && a.fitting === b.fitting && a.fittingSize === b.fittingSize && a.fittingCode === b.fittingCode;

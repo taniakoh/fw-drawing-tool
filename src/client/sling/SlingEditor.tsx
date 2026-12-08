@@ -476,7 +476,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
               </Choices>
             </>)}
             {cur === "size" && (<>
-              <h2 className="guided__q">{chain ? "Chain size and grade" : "Rope size and construction"}</h2>
+              <h2 className="guided__q">{chain ? "Chain size" : "Rope size and construction"}</h2>
               <div className="guided__fields">
                 <PartPicker numeric list={chain ? "chainSizes" : "wireSizes"} label="Size" value={String(spec.rope.size)} notStock={ns("size")}
                   onChange={(v, notStock) => {
@@ -486,9 +486,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                     const s = withRopeSize(spec, d, lists);
                     setSpec({ ...s, rope: flagRope(s.rope, "size", notStock) });
                   }} />
-                {chain ? (
-                  <PartPicker list="chainGrades" label="Grade" value={spec.rope.grade} notStock={ns("grade")} onChange={(v, n) => setRope("grade", v, n)} />
-                ) : (<>
+                {/* Chain is always alloy chain: no grade to pick (#46). */}
+                {!chain && (<>
                   <PartPicker list="constructions" label="Construction" value={spec.rope.construction} notStock={ns("construction")} onChange={(v, n) => setRope("construction", v, n)} />
                   <PartPicker list="finishes" label="Finish" value={spec.rope.finish} notStock={ns("finish")} onChange={(v, n) => setRope("finish", v, n)} />
                 </>)}

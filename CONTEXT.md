@@ -36,8 +36,11 @@ _Avoid_: length (on its own)
 **Ferrule**:
 A sleeve pressed onto a wire rope eye to secure it. Implied by eye terminations even when not drawn, and counted on the materials list.
 
+**Alloy chain**:
+The only chain C&C stocks and builds slings from: alloy steel lifting chain, G80 today. Every chain leg is alloy chain; nobody picks a grade.
+
 **Grade**:
-The strength class of a chain (e.g. G80, G100). Chosen with the chain size.
+The strength class of an alloy chain (e.g. G80, G100). Not chosen on an FW while C&C stocks only G80. Older FWs saved with a grade keep showing it.
 
 **Termination**:
 What finishes one end of a wire rope leg: soft eye, thimble eye, solid thimble, closed or open spelter socket, fused and tapered (plain, with nut, with padeye, with loop), seizing, stopper or plain.

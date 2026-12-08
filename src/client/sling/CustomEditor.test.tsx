@@ -70,6 +70,10 @@ describe("Custom drawing", () => {
     await place(user, "Masterlink assembly");
     await place(user, "Chain");
     await place(user, "Chain");
+    // alloy chain is the only chain: the leg's details ask its size, no grade (#46)
+    expect(latest.drawing!.graph.legs[1]!.rope.grade).toBe("Alloy");
+    expect(within(details()!).getByRole("combobox", { name: "Size" })).toBeTruthy();
+    expect(within(details()!).queryByRole("combobox", { name: "Grade" })).toBeNull();
     const g = latest.drawing!.graph;
     expect(g.nodes.map((n) => n.kind)).toEqual(["assembly"]);
     expect(g.legs.map((l) => l.a)).toEqual([{ node: g.nodes[0]!.id, slot: 0 }, { node: g.nodes[0]!.id, slot: 1 }]);
