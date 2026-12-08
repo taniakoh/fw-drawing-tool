@@ -140,7 +140,7 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
         <span className="staging">{envLabel}</span>
         {unsaved && <span className="unsaved" role="status">{saved ? "Unsaved changes" : "Not created yet"}</span>}
         {/* the way out, labelled so nobody has to guess that the C&C mark is one; it asks first if anything is unsaved */}
-        <Button title={`${saved ? "Close" : "Cancel"} (Esc)`} onClick={onHome}>{saved ? "Close" : "Cancel"}</Button>
+        <Button title={`${saved ? "Close" : "Cancel"} (Esc)`} disabled={busy} onClick={onHome}>{saved ? "Close" : "Cancel"}</Button>
         <Button variant="primary" icon="save" disabled={busy || nothingToSave} title={nothingToSave ? "No changes to save" : undefined} onClick={submit}>
           {saved ? "Save" : "Create FW"}
         </Button>

@@ -7,6 +7,7 @@ import { SlingEditor } from "./sling/SlingEditor";
 import { FwBar } from "./FwBar";
 import { FwPrint } from "./print/FwPrint";
 import { useConfirm, type ConfirmOpts } from "./ui/aria";
+import { useScreenEscape } from "./ui/escape";
 import { UiKit } from "./ui/UiKit";
 import { PartSheet } from "./sling/PartSheet";
 import { hrefOf, useRoute } from "./route";
@@ -35,7 +36,7 @@ function Screens() {
   const leave = useRef<ConfirmOpts | null>(null);
   const [view, go] = useRoute({
     isDirty: () => leave.current !== null,
-    confirmLeave: () => confirm(leave.current!),
+    confirmLeave: () => (leave.current ? confirm(leave.current) : Promise.resolve(true)),
   });
   const onUnsavedChange = useCallback((ask: ConfirmOpts | null) => { leave.current = ask; }, []);
   // Closing the tab or reloading: the browser shows its own prompt.
@@ -129,7 +130,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
 }
 
 /** The question to ask before leaving an FW with unsaved work: it says plainly what is lost and what is kept. */
-export function leavePrompt(fw: FwDetail | null): ConfirmOpts {
+function leavePrompt(fw: FwDetail | null): ConfirmOpts {
   return fw
     ? { title: "Discard your changes?", body: `FW-${fw.id} stays as version ${fw.currentVersion}. Only the changes since then are lost.`, confirm: "Discard changes", cancel: "Keep editing", danger: true }
     : { title: "Discard this FW?", body: "It hasn't been created yet, so what you've entered is lost.", confirm: "Discard", cancel: "Keep editing", danger: true };
@@ -178,29 +179,16 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
       window.removeEventListener("afterprint", after);
     };
   }, []);
-  // Esc closes the FW, like Cancel/Close, once nothing else uses it: not in a text field, not on an open list, menu or
-  // dialog, not in full screen, and not when pinned details or Custom marked the key as used. What was open is read
-  // on the way down, before anything closes on the same press.
-  const backRef = useRef(onBack);
-  backRef.current = onBack;
+  // Esc closes the FW, like Cancel/Close, once nothing else uses it: not in a text field, not with a menu or dialog
+  // open, not in full screen (Esc leaves that first), and not while saving.
+  useScreenEscape(onBack, {
+    enabled: !busy,
+    claimedBy: (t) => !!t?.closest('input, textarea, select, [contenteditable="true"]')
+      || document.documentElement.classList.contains("has-full")
+      || !!document.querySelector('[role="dialog"], [role="alertdialog"]'),
+  });
   useEffect(() => {
-    let claimed = false;
-    const onDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      const t = e.target instanceof Element ? e.target : null;
-      claimed = !!t?.closest('input, textarea, select, [contenteditable="true"], [aria-expanded="true"]')
-        || document.documentElement.classList.contains("has-full")
-        || !!document.querySelector('[role="dialog"], [role="alertdialog"]');
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && !claimed) backRef.current();
-    };
-    window.addEventListener("keydown", onDown, true);
-    window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onDown, true); window.removeEventListener("keydown", onKey); };
-  }, []);
-  useEffect(() => {
-    document.title =`${data.doNo ? `D/O ${data.doNo}` : id !== undefined ? `FW-${id}` : "New FW"} · Fabrication Worksheets`;
+    document.title = `${data.doNo ? `D/O ${data.doNo}` : id !== undefined ? `FW-${id}` : "New FW"} · Fabrication Worksheets`;
   }, [data.doNo, id]);
 
   const set = <K extends keyof FwData>(k: K, v: FwData[K]) => {
