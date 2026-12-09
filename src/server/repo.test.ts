@@ -52,6 +52,15 @@ describe("FW versions", () => {
     expect(duplicateFw(db, a.id)!.data.slings[0]!.drawing).toEqual(drawn.slings[0]!.drawing);
   });
 
+  it("keeps a soft eye's size with the FW version, through revert (#51)", () => {
+    const db = openDb(":memory:");
+    const spec = SAMPLE_SPECS.holeeB;
+    const a = createFw(db, { ...fw("EXPRESS", "Ho Lee"), slings: [{ description: "", quantity: "4 lengths", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }] });
+    saveFw(db, a.id, fw("EXPRESS", "Ho Lee"));
+    const leg = revertFw(db, a.id, 1)!.data.slings[0]!.drawing!.graph.legs[0]!;
+    expect([leg.endA.eyeSize, leg.endB.eyeSize]).toEqual([500, 500]);
+  });
+
   it("keeps a Custom drawing like a Guided one: moved parts, an added leg and a loose end", () => {
     const db = openDb(":memory:");
     const g = layout(SAMPLE_SPECS.holeeA);

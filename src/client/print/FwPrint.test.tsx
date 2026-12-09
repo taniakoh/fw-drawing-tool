@@ -28,6 +28,14 @@ describe("Printed FW", () => {
     expect(a!.textContent).toContain("Cut length:");
   });
 
+  it("prints Ho Lee B's 500mm soft eyes: an eye dimension at each end, and the size in its text and materials (#51)", () => {
+    const [b] = parts(printed(fwWith([drawn(SAMPLE_SPECS.holeeB, "4 lengths")])));
+    const eyes = [...b!.querySelectorAll('svg [aria-label^="Eye 500mm"]')];
+    expect(eyes.map((e) => e.getAttribute("aria-label"))).toEqual(["Eye 500mm, top end", "Eye 500mm, bottom end"]);
+    expect(b!.querySelector(".fw-print__desc")!.textContent).toContain("500mm soft eye both ends");
+    expect(b!.querySelector(".fw-print__materials")!.textContent).toContain("500mm soft eye both ends");
+  });
+
   it("splits into halves for two slings and quarters for three or four", () => {
     expect(printed(fwWith([drawn(SAMPLE_SPECS.holeeA, "1 set"), drawn(SAMPLE_SPECS.holeeB, "4 lengths")])).querySelector(".fw-print__body--halves")).not.toBeNull();
     cleanup();

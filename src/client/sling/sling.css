@@ -58,9 +58,10 @@
   /* Ends and fittings per leg: one grid, column heads said once, so every row lines up */
   .perleg--term, .perleg--fitting { grid-template-columns: 3.6em minmax(0, 14em); column-gap: 10px; row-gap: 8px; }
   .perleg--fitting { grid-template-columns: 3.6em minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .perleg--term.perleg--eyes { grid-template-columns: 3.6em minmax(0, 14em) minmax(0, 8em); }
   .perleg--term > *, .perleg--fitting > * { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
   .perleg__head { font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
-  .perleg--term select, .perleg--fitting select, .perleg--fitting input { width: 100%; min-width: 0; }
+  .perleg--term select, .perleg--term input, .perleg--fitting select, .perleg--fitting input { width: 100%; min-width: 0; }
   .perleg .ui-picker { min-width: 0; }
   .guided__big select { font-size: var(--t-title); min-height: 58px; }
   /* Back / Next bar pinned to the bottom of the screen while a Guided question is open. */

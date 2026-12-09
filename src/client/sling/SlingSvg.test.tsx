@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { end, layout, SAMPLE_SPECS } from "../../shared/sling";
-import { lengthDimensions, SlingSvg } from "./SlingSvg";
+import { end, layout, SAMPLE_SPECS, withEyeSize } from "../../shared/sling";
+import { eyeDimensions, lengthDimensions, SlingSvg } from "./SlingSvg";
 
 afterEach(cleanup);
 
@@ -86,5 +86,57 @@ describe("lengthDimensions", () => {
   it("still dimensions a leg with no length, as \"? m\"", () => {
     const g = layout({ ...SAMPLE_SPECS.singmar, lengths: [0] });
     expect(lengthDimensions(g).map((d) => d.text)).toEqual(["? m"]);
+  });
+});
+
+describe("eye dimensions (#51)", () => {
+  const soft = (mm?: number) => withEyeSize(end("soft-eye"), mm);
+
+  it("dimensions each sized soft eye from its tip to where the ferrule starts (Ho Lee B)", () => {
+    // the soft eye reaches 56 in from the leg's end; its ferrule takes the 12 nearest the rope, so the eye is 44 long
+    expect(eyeDimensions(layout(SAMPLE_SPECS.holeeB))).toEqual([
+      { leg: "l1", which: "a", text: "500mm", from: { x: 70, y: 150 }, to: { x: 114, y: 150 } },
+      { leg: "l1", which: "b", text: "500mm", from: { x: 530, y: 150 }, to: { x: 486, y: 150 } },
+    ]);
+  });
+
+  it("starts at the eye's tip, inside a fitting through it", () => {
+    const g = layout({ ...SAMPLE_SPECS.holeeB, bottoms: [withEyeSize({ ...end("soft-eye", "shackle", "4.75T") }, 300)] });
+    expect(eyeDimensions(g)[1]).toMatchObject({ which: "b", text: "300mm", from: { x: 496, y: 150 }, to: { x: 452, y: 150 } });
+  });
+
+  it("draws no eye dimension for a soft eye with no size", () => {
+    expect(eyeDimensions(layout({ ...SAMPLE_SPECS.holeeB, top: soft(), bottoms: [soft()] }))).toEqual([]);
+    const { container } = render(<SlingSvg graph={layout({ ...SAMPLE_SPECS.holeeB, top: soft(), bottoms: [soft(500)] })} />);
+    expect(screen.getAllByRole("group", { name: /^Eye/ })).toHaveLength(1);
+    expect(container.querySelectorAll(".pd-dim__arrow")).toHaveLength(4); // the length's two, the eye's two
+  });
+
+  it("draws an eye like a length: extension lines, a line with an arrowhead at each end, and the size", () => {
+    render(<SlingSvg graph={layout(SAMPLE_SPECS.holeeB)} />);
+    const eyes = screen.getAllByRole("group", { name: /^Eye/ });
+    expect(eyes.map((e) => e.getAttribute("aria-label"))).toEqual(["Eye 500mm, top end", "Eye 500mm, bottom end"]);
+    for (const e of eyes) {
+      expect(e.querySelectorAll(".pd-dim__ext")).toHaveLength(2);
+      expect(e.querySelectorAll(".pd-dim__line")).toHaveLength(1);
+      expect(e.querySelectorAll(".pd-dim__arrow")).toHaveLength(2);
+      expect(within(e).getByText("500mm")).toBeTruthy();
+    }
+  });
+
+  it("keeps the eye sizes clear of the length, on the leg's outer side (Ho Lee B)", () => {
+    const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.holeeB)} />);
+    const boxes = [...container.querySelectorAll(".pd-len")].map((t) => {
+      const x = Number(t.getAttribute("x")), y = Number(t.getAttribute("y")) - 5.5, w = t.textContent!.length * 9 + 10;
+      return { text: t.textContent, l: x - w / 2, r: x + w / 2, t: y - 9, b: y + 9 };
+    });
+    expect(boxes.map((b) => b.text)).toEqual(["500mm", "500mm", "6 m"]);
+    // above the leg (y 150), like the length, and clear of the rope
+    for (const b of boxes) expect(b.b).toBeLessThan(150 - 6);
+    // and clear of the length's own dimension line
+    const lengthLine = Number(container.querySelector('[aria-label="Length 6 m"] .pd-dim__line')!.getAttribute("y1"));
+    for (const b of boxes.slice(0, 2)) expect(b.t).toBeGreaterThan(lengthLine + 2);
+    // and of the length's extension lines at the eye tips (x 70 and 530)
+    for (const b of boxes.slice(0, 2)) expect(b.l > 70 && b.r < 530).toBe(true);
   });
 });
