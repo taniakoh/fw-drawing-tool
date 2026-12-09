@@ -94,7 +94,7 @@ export function Picker({ label, options, value, onChange, placeholder, unit, hid
 
 /* ---------- Confirm dialog: replaces the browser's confirm() ---------- */
 
-type ConfirmOpts = { title: string; body?: ReactNode; confirm: string; cancel?: string; danger?: boolean };
+export type ConfirmOpts = { title: string; body?: ReactNode; confirm: string; cancel?: string; danger?: boolean };
 const ConfirmCtx = createContext<(o: ConfirmOpts) => Promise<boolean>>(async () => false);
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {

@@ -6,7 +6,8 @@ import { Icon } from "./ui/Icon";
 import { SlingEditor } from "./sling/SlingEditor";
 import { FwBar } from "./FwBar";
 import { FwPrint } from "./print/FwPrint";
-import { useConfirm } from "./ui/aria";
+import { useConfirm, type ConfirmOpts } from "./ui/aria";
+import { useScreenEscape } from "./ui/escape";
 import { UiKit } from "./ui/UiKit";
 import { PartSheet } from "./sling/PartSheet";
 import { hrefOf, useRoute } from "./route";
@@ -30,15 +31,17 @@ export function App() {
 
 function Screens() {
   const confirm = useConfirm();
-  const dirty = useRef(false);
+  // What to ask before leaving the open FW: null when nothing is unsaved. The FW editor keeps it current,
+  // so every way out (Cancel/Close, Esc, the C&C mark, Back) asks the same question.
+  const leave = useRef<ConfirmOpts | null>(null);
   const [view, go] = useRoute({
-    isDirty: () => dirty.current,
-    confirmLeave: () => confirm({ title: "Leave without saving?", body: "Your changes to this FW have not been saved.", confirm: "Leave", cancel: "Stay", danger: true }),
+    isDirty: () => leave.current !== null,
+    confirmLeave: () => (leave.current ? confirm(leave.current) : Promise.resolve(true)),
   });
-  const onDirtyChange = useCallback((d: boolean) => { dirty.current = d; }, []);
+  const onUnsavedChange = useCallback((ask: ConfirmOpts | null) => { leave.current = ask; }, []);
   // Closing the tab or reloading: the browser shows its own prompt.
   useEffect(() => {
-    const onUnload = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault(); };
+    const onUnload = (e: BeforeUnloadEvent) => { if (leave.current) e.preventDefault(); };
     window.addEventListener("beforeunload", onUnload);
     return () => window.removeEventListener("beforeunload", onUnload);
   }, []);
@@ -53,9 +56,9 @@ function Screens() {
       {(view.kind === "list" || view.kind === "parts") && <AppTopbar onHome={toList} onParts={toParts} here={view.kind} />}
       {view.kind === "list" && <FwList onOpen={(id) => go({ kind: "fw", id })} onNew={() => go({ kind: "new" })} />}
       {view.kind === "parts" && <PartListsPage />}
-      {view.kind === "new" && <FwEditor key="new" onSaved={onSaved} onBack={toList} onDirtyChange={onDirtyChange} />}
+      {view.kind === "new" && <FwEditor key="new" onSaved={onSaved} onBack={toList} onUnsavedChange={onUnsavedChange} />}
       {view.kind === "fw" && (
-        <FwEditor key={view.id} id={view.id} onSaved={onSaved} onBack={toList} onDirtyChange={onDirtyChange} />
+        <FwEditor key={view.id} id={view.id} onSaved={onSaved} onBack={toList} onUnsavedChange={onUnsavedChange} />
       )}
     </div>
     </PartListsProvider>
@@ -126,7 +129,14 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
   );
 }
 
-function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved: (id: number) => void; onBack: () => void; onDirtyChange: (dirty: boolean) => void }) {
+/** The question to ask before leaving an FW with unsaved work: it says plainly what is lost and what is kept. */
+function leavePrompt(fw: FwDetail | null): ConfirmOpts {
+  return fw
+    ? { title: "Discard your changes?", body: `FW-${fw.id} stays as version ${fw.currentVersion}. Only the changes since then are lost.`, confirm: "Discard changes", cancel: "Keep editing", danger: true }
+    : { title: "Discard this FW?", body: "It hasn't been created yet, so what you've entered is lost.", confirm: "Discard", cancel: "Keep editing", danger: true };
+}
+
+function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSaved: (id: number) => void; onBack: () => void; onUnsavedChange: (ask: ConfirmOpts | null) => void }) {
   const [fw, setFw] = useState<FwDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const [data, setData] = useState<FwData>(() => emptyFw(today()));
@@ -145,9 +155,9 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
     if (id !== undefined) api.get(id).then(load, () => setMissing(true));
   }, [id, load]);
   useEffect(() => {
-    onDirtyChange(dirty);
-    return () => onDirtyChange(false);
-  }, [dirty, onDirtyChange]);
+    onUnsavedChange(dirty ? leavePrompt(fw) : null);
+    return () => onUnsavedChange(null);
+  }, [dirty, fw, onUnsavedChange]);
   // The printed sheet is built only while printing (Print, or the browser's own Ctrl+P), so editing never pays for
   // drawing every sling twice. flushSync puts it in the page before the browser lays the page out for print.
   // Printing a saved FW with no unsaved changes records which version was printed and when (Print, or Ctrl+P).
@@ -169,6 +179,14 @@ function FwEditor({ id, onSaved, onBack, onDirtyChange }: { id?: number; onSaved
       window.removeEventListener("afterprint", after);
     };
   }, []);
+  // Esc closes the FW, like Cancel/Close, once nothing else uses it: not in a text field, not with a menu or dialog
+  // open, not in full screen (Esc leaves that first), and not while saving.
+  useScreenEscape(onBack, {
+    enabled: !busy,
+    claimedBy: (t) => !!t?.closest('input, textarea, select, [contenteditable="true"]')
+      || document.documentElement.classList.contains("has-full")
+      || !!document.querySelector('[role="dialog"], [role="alertdialog"]'),
+  });
   useEffect(() => {
     document.title = `${data.doNo ? `D/O ${data.doNo}` : id !== undefined ? `FW-${id}` : "New FW"} · Fabrication Worksheets`;
   }, [data.doNo, id]);

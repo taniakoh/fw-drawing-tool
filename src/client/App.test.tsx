@@ -3,6 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyFw, type FwData, type FwDetail } from "../shared/fw";
+import { api } from "./api";
 import { App } from "./App";
 import { ConfirmProvider } from "./ui/aria";
 
@@ -124,7 +125,7 @@ describe("Every FW has its own address", () => {
     expect(await screen.findByRole("heading", { name: "FW-999 not found" })).toBeTruthy();
   });
 
-  it("asks before leaving unsaved changes, and Stay keeps them", async () => {
+  it("asks before leaving unsaved changes, and Keep editing keeps them", async () => {
     const user = userEvent.setup();
     start("/");
     await user.click(await screen.findByRole("link", { name: "09/0974" }));
@@ -133,19 +134,264 @@ describe("Every FW has its own address", () => {
     await user.type(customer, " Pte");
 
     await user.click(screen.getByRole("button", { name: "All FWs" }));
-    expect(await screen.findByRole("alertdialog")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Stay" }));
+    expect(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
     expect(location.pathname).toBe("/fw/1");
     // the details close when focus leaves them; the bar's title still shows the edited customer
     expect(screen.getByRole("heading", { name: /Altech Pte/ })).toBeTruthy();
 
     await back();
-    expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    expect(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).toBeTruthy();
     expect(location.pathname).toBe("/fw/1");
-    await user.click(screen.getByRole("button", { name: "Leave" }));
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
     await act(() => new Promise((r) => setTimeout(r, 20)));
     expect(location.pathname).toBe("/");
     expect(await screen.findByRole("heading", { name: "Fabrication Worksheets" })).toBeTruthy();
+  });
+});
+
+describe("The way out of an FW", () => {
+  /** Opens a new FW from the list, so leaving has somewhere to go back to. */
+  const openNew = async (user: ReturnType<typeof userEvent.setup>) => {
+    start("/");
+    await user.click(await screen.findByRole("button", { name: "New FW" }));
+  };
+  const openSaved = async (user: ReturnType<typeof userEvent.setup>) => {
+    start("/");
+    await user.click(await screen.findByRole("link", { name: "09/0974" }));
+    await screen.findByText(/FW-1 · version 1/);
+  };
+  const onList = async () => {
+    expect(await screen.findByRole("heading", { name: "Fabrication Worksheets" })).toBeTruthy();
+    expect(location.pathname).toBe("/");
+  };
+
+  it("a new FW has Cancel next to Create FW, and leaves at once with nothing typed", async () => {
+    const user = userEvent.setup();
+    await openNew(user);
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(cancel.getAttribute("title")).toBe("Cancel (Esc)");
+    expect(screen.queryByRole("status")).toBeNull();
+
+    await user.click(cancel);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await onList();
+  });
+
+  it("a new FW with something typed says it's not created yet, and Cancel then Discard creates nothing", async () => {
+    const user = userEvent.setup();
+    await openNew(user);
+    await user.type(screen.getByLabelText("Customer"), "Singmar");
+    expect(screen.getByRole("status").textContent).toBe("Not created yet");
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Discard this FW?" });
+    expect(dialog.textContent).toContain("It hasn't been created yet, so what you've entered is lost.");
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    await onList();
+    expect([...fws.keys()]).toEqual([1]);
+  });
+
+  it("a saved FW has Close next to Save, and leaves at once with nothing unsaved", async () => {
+    const user = userEvent.setup();
+    await openSaved(user);
+    const close = screen.getByRole("button", { name: "Close" });
+    expect(close.getAttribute("title")).toBe("Close (Esc)");
+
+    await user.click(close);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await onList();
+  });
+
+  it("a saved FW with unsaved changes: Keep editing keeps them, Discard changes leaves the saved version alone", async () => {
+    const user = userEvent.setup();
+    await openSaved(user);
+    await user.click(screen.getByRole("button", { name: /09\/0974/, expanded: false }));
+    await user.type(screen.getByDisplayValue("Altech"), " Pte");
+    expect(screen.getByRole("status").textContent).toBe("Unsaved changes");
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Discard your changes?" });
+    expect(dialog.textContent).toContain("FW-1 stays as version 1. Only the changes since then are lost.");
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(location.pathname).toBe("/fw/1");
+    expect(screen.getByRole("heading", { name: /Altech Pte/ })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(await screen.findByRole("button", { name: "Discard changes" }));
+    await onList();
+    expect(fws.get(1)!.currentVersion).toBe(1);
+    expect(fws.get(1)!.data.customer).toBe("Altech");
+  });
+});
+
+describe("Esc closes the FW once nothing else uses it", () => {
+  const openSaved = async (user: ReturnType<typeof userEvent.setup>) => {
+    start("/");
+    await user.click(await screen.findByRole("link", { name: "09/0974" }));
+    await screen.findByText(/FW-1 · version 1/);
+  };
+  const blur = () => (document.activeElement as HTMLElement | null)?.blur();
+
+  it("with nothing unsaved, goes straight to the list", async () => {
+    const user = userEvent.setup();
+    await openSaved(user);
+    blur();
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("heading", { name: "Fabrication Worksheets" })).toBeTruthy();
+    expect(location.pathname).toBe("/");
+  });
+
+  it("with unsaved changes, asks the same question as Close", async () => {
+    const user = userEvent.setup();
+    await openSaved(user);
+    await user.click(screen.getByRole("button", { name: /09\/0974/, expanded: false }));
+    await user.type(screen.getByDisplayValue("Altech"), " Pte");
+    // Esc in a text field does nothing to the FW
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(location.pathname).toBe("/fw/1");
+
+    blur();
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).toBeTruthy();
+    // Esc on the prompt only closes the prompt
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(location.pathname).toBe("/fw/1");
+  });
+
+  it("closes pinned FW details first, then the FW", async () => {
+    const user = userEvent.setup();
+    start("/");
+    await user.click(await screen.findByRole("button", { name: "New FW" }));
+    // a new FW opens with its details pinned
+    expect(screen.getByLabelText("D/O No.")).toBeTruthy();
+    blur();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByLabelText("D/O No.")).toBeNull();
+    expect(location.pathname).toBe("/fw/new");
+
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("heading", { name: "Fabrication Worksheets" })).toBeTruthy();
+  });
+
+  it("closes the More menu first, then the FW", async () => {
+    const user = userEvent.setup();
+    await openSaved(user);
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("dialog", { name: "More actions" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "More actions" })).toBeNull();
+    expect(location.pathname).toBe("/fw/1");
+
+    blur();
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("heading", { name: "Fabrication Worksheets" })).toBeTruthy();
+  });
+
+  it("leaves full screen first, then the FW", async () => {
+    const user = userEvent.setup();
+    await openSaved(user);
+    await user.click(screen.getByRole("button", { name: "Full screen Sling A" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Full screen Sling A" })).toBeTruthy();
+    expect(location.pathname).toBe("/fw/1");
+
+    blur();
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("heading", { name: "Fabrication Worksheets" })).toBeTruthy();
+  });
+
+  it("in Custom, lets go of a part being placed, then of the selection, and only then leaves the FW", async () => {
+    const user = userEvent.setup();
+    await openSaved(user);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    // a part picked with the pointer waits to be placed: Esc cancels that
+    await user.click(screen.getByRole("button", { name: "Masterlink" }));
+    blur();
+    await user.keyboard("{Escape}");
+    expect(location.pathname).toBe("/fw/1");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    // a part placed with the keyboard is selected: Esc lets it go
+    screen.getByRole("button", { name: "Masterlink" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("complementary", { name: "Details" })).toBeTruthy();
+    blur();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("complementary", { name: "Details" })).toBeNull();
+    expect(location.pathname).toBe("/fw/1");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).toBeTruthy();
+  });
+
+  it("does nothing while the FW is being saved, and Cancel waits too", async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    const create = api.create;
+    vi.spyOn(api, "create").mockImplementationOnce((d) => new Promise((r) => { release = () => r(create(d)); }));
+    start("/");
+    await user.click(await screen.findByRole("button", { name: "New FW" }));
+    await user.type(screen.getByLabelText("D/O No."), "10/0001");
+    await user.type(screen.getByLabelText("Customer"), "Singmar");
+    await user.click(screen.getByRole("button", { name: "Create FW" }));
+    expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true);
+    blur();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(location.pathname).toBe("/fw/new");
+
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(location.pathname).toBe("/fw/2");
+  });
+});
+
+describe("A new FW asks the same question from every way out", () => {
+  const typed = async (user: ReturnType<typeof userEvent.setup>) => {
+    start("/");
+    await user.click(await screen.findByRole("button", { name: "New FW" }));
+    await user.type(screen.getByLabelText("Customer"), "Singmar");
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
+  const asked = async () => {
+    const dialog = await screen.findByRole("alertdialog", { name: "Discard this FW?" });
+    expect(dialog.textContent).toContain("It hasn't been created yet, so what you've entered is lost.");
+  };
+
+  it("the C&C mark, and Keep editing keeps what was typed", async () => {
+    const user = userEvent.setup();
+    await typed(user);
+    await user.click(screen.getByRole("button", { name: "All FWs" }));
+    await asked();
+    await user.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(location.pathname).toBe("/fw/new");
+    expect(screen.getByRole("status").textContent).toBe("Not created yet");
+    expect(screen.getByRole("heading", { name: /Singmar/ })).toBeTruthy();
+  });
+
+  it("Esc, once the details a new FW opens with are closed", async () => {
+    const user = userEvent.setup();
+    await typed(user);
+    // the first Esc closes the pinned details, the second asks
+    await user.keyboard("{Escape}");
+    await user.keyboard("{Escape}");
+    await asked();
+    expect(location.pathname).toBe("/fw/new");
+  });
+
+  it("the browser's Back, and Discard creates nothing", async () => {
+    const user = userEvent.setup();
+    await typed(user);
+    await back();
+    await asked();
+    expect(location.pathname).toBe("/fw/new");
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(location.pathname).toBe("/");
+    expect([...fws.keys()]).toEqual([1]);
   });
 });
 
