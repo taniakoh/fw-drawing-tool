@@ -2,9 +2,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import { attachPoint, FITTING_LABEL, NODE_LABEL, TERM_LABEL, type FittingKind, type TermKind } from "../../shared/sling";
+import { attachPoint, FITTING_LABEL, NODE_LABEL, TERM_LABEL, TERM_LEN, type FittingKind, type TermKind } from "../../shared/sling";
 import { PartSheet } from "./PartSheet";
-import { TERM_LEN, legGeometry } from "./SlingSvg";
+import { legGeometry } from "./SlingSvg";
 
 afterEach(cleanup);
 

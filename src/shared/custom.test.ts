@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, putFitting, putTerm, remove, ropeFor, ropeForAll, WHOLE, ZOOM, zoomView } from "./custom.js";
+import { addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, nudgeLength, putFitting, putTerm, remove, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView } from "./custom.js";
 import { anchorPoint, layout, materials, SAMPLE_SPECS, type Graph } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
@@ -129,5 +129,70 @@ describe("Custom drawing view", () => {
     // and zoom stops at its limits
     expect(zoomView(WHOLE, 100).w).toBe(ZOOM.minW);
     expect(zoomView(WHOLE, 0.01).w).toBe(ZOOM.maxW);
+  });
+});
+
+describe("Dragging a length arrow", () => {
+  it("changes a free leg's length by 0.5 m for every 12 drawing units, its held end following along the leg", () => {
+    const g = handDrawnSingmar(); // 4 m, from (70,150) to (530,150)
+    const shorter = dragLength(g, { legs: ["l1"], which: "b" }, -25); // two steps, rounded
+    expect(shorter.legs[0]).toMatchObject({ length: 3, a: { x: 70, y: 150 }, b: { x: 506, y: 150 } });
+    // the top end can be held instead: it moves, the bottom stays
+    const fromTop = dragLength(g, { legs: ["l1"], which: "a" }, 12);
+    expect(fromTop.legs[0]).toMatchObject({ length: 4.5, a: { x: 58, y: 150 }, b: { x: 530, y: 150 } });
+  });
+
+  it("stretches every leg on a masterlink together when they share one dimension, from their free ends (Altech A)", () => {
+    const g = layout(SAMPLE_SPECS.altechA); // 4 legs, all 2 m
+    const ids = g.legs.map((l) => l.id);
+    // which end is held makes no difference on a masterlink: the top stays on it
+    const r = dragLength(g, { legs: ids, which: "a" }, 24);
+    for (const [i, l] of r.legs.entries()) {
+      const before = g.legs[i]!;
+      expect(l.length).toBe(3);
+      expect(l.a).toEqual(before.a);
+      const top = anchorPoint(g, before.a), was = anchorPoint(g, before.b), now = anchorPoint(r, l.b);
+      const dist = (p: { x: number; y: number }) => Math.hypot(p.x - top.x, p.y - top.y);
+      expect(dist(now) - dist(was)).toBeCloseTo(24, 0);
+      // along the leg's own line
+      expect(Math.atan2(now.y - top.y, now.x - top.x)).toBeCloseTo(Math.atan2(was.y - top.y, was.x - top.x), 2);
+    }
+  });
+
+  it("never goes below 0.5 m, and the drawn leg stops at the canvas edge or where its ends would touch", () => {
+    const g = handDrawnSingmar(); // thimble eyes both ends: 40 units each
+    const held = { legs: ["l1"], which: "b" as const };
+    // far past the edge: the number keeps growing, the end stops inside the drawing area
+    expect(dragLength(g, held, 1000).legs[0]).toMatchObject({ length: 45.5, b: { x: CANVAS.width - 48, y: 150 } });
+    // far back: 0.5 m at the least, and the leg no shorter than its two eyes
+    expect(dragLength(g, held, -1000).legs[0]).toMatchObject({ length: 0.5, b: { x: 70 + 80, y: 150 } });
+  });
+
+  it("starts a leg with no length yet from 0, so a drag never leaves it at \"? m\"", () => {
+    const g = { ...handDrawnSingmar(), legs: handDrawnSingmar().legs.map((l) => ({ ...l, length: 0 })) };
+    expect(dragLength(g, { legs: ["l1"], which: "b" }, 12).legs[0]!.length).toBe(0.5);
+    expect(dragLength(g, { legs: ["l1"], which: "b" }, -60).legs[0]!.length).toBe(0.5);
+  });
+
+  it("leaves a leg hung between two masterlinks alone: neither end is free to stretch", () => {
+    const m1 = addNode(EMPTY_GRAPH, "masterlink", { x: 150, y: 70 });
+    const m2 = addNode(m1.graph, "masterlink", { x: 450, y: 70 });
+    const leg = addLeg(m2.graph, "wire", { x: 150, y: 80 }, { x: 450, y: 80 });
+    const g = { ...leg.graph, legs: leg.graph.legs.map((l) => ({ ...l, length: 3 })) };
+    expect(dragLength(g, { legs: [leg.id], which: "b" }, 48)).toEqual(g);
+    expect(stretchEnd(g.legs[0]!, "b")).toBeNull();
+  });
+});
+
+describe("Changing a length from the keyboard", () => {
+  it("steps the number only, never below 0.5 m, every leg of a shared dimension together", () => {
+    const g = layout(SAMPLE_SPECS.altechA); // 4 legs, all 2 m
+    const ids = g.legs.map((l) => l.id);
+    const up = nudgeLength(g, ids, 5);
+    expect(up.legs.map((l) => l.length)).toEqual([7, 7, 7, 7]);
+    // the drawing doesn't move
+    expect(up.legs.map((l) => l.b)).toEqual(g.legs.map((l) => l.b));
+    expect(nudgeLength(g, [ids[0]!], -0.5).legs.map((l) => l.length)).toEqual([1.5, 2, 2, 2]);
+    expect(nudgeLength(g, ids, -5).legs.map((l) => l.length)).toEqual([0.5, 0.5, 0.5, 0.5]);
   });
 });

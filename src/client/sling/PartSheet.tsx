@@ -1,8 +1,8 @@
 // The parts reference sheet: open /?parts. Every part drawing at print size, beside the picture it was drawn from
 // (docs/source/spreadsheet-images) where there is one. "Hide names" turns it into a quiz: can the workshop name each part?
 import { useState, type ReactNode } from "react";
-import { FITTING_LABEL, NODE_LABEL, TERM_LABEL, type FittingKind, type NodeKind, type TermKind } from "../../shared/sling";
-import { ChainBody, FittingGlyph, NodeGlyph, TERM_LEN, TermGlyph } from "./SlingSvg";
+import { FITTING_LABEL, NODE_LABEL, TERM_LABEL, TERM_LEN, type FittingKind, type NodeKind, type TermKind } from "../../shared/sling";
+import { ChainBody, FittingGlyph, NodeGlyph, TermGlyph } from "./SlingSvg";
 import "./sling.css";
 
 const img = (name: string) => new URL(`../../../docs/source/spreadsheet-images/${name}.png`, import.meta.url).href;
