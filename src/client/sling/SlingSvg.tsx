@@ -165,6 +165,98 @@ export function legGeometry(g: Graph, l: Leg) {
   };
 }
 
+type Pt = { x: number; y: number };
+/** One length dimension on the drawing: the legs it stands for, its text, and the two points it measures between. */
+/** An inner leg among mixed lengths gets a label instead: its dimension would cross the outer leg near the masterlink. */
+export type LengthDimension = { legs: string[]; text: string; kind: "dimension" | "label"; from: Pt; to: Pt };
+
+/** The finished-length dimensions a sling gets (CONTEXT.md "Finished length", #44). */
+export function lengthDimensions(g: Graph): LengthDimension[] {
+  const nodeOf = (l: Leg) => ("node" in l.a ? l.a.node : "node" in l.b ? l.b.node : null);
+  const out: LengthDimension[] = [];
+  const done = new Set<string>();
+  for (const l of g.legs) {
+    if (done.has(l.id)) continue;
+    const node = nodeOf(l);
+    const set = node ? g.legs.filter((m) => nodeOf(m) === node) : [l];
+    // Legs on one masterlink, all one length, share one dimension on the outer left leg. Otherwise each leg gets its own.
+    const shared = set.length > 1 && set.every((m) => m.length === l.length);
+    if (shared) out.push({ ...measure(g, outerLeft(g, set)), legs: set.map((s) => s.id), kind: "dimension" });
+    else {
+      const outer = set.length > 2 ? [outerLeft(g, set), outerRight(g, set)] : set;
+      for (const m of set) out.push({ ...measure(g, m), legs: [m.id], kind: outer.includes(m) ? "dimension" : "label" });
+    }
+    set.forEach((m) => done.add(m.id));
+  }
+  return out;
+}
+
+/** How far left or right a leg's far (free) end lies. */
+function farX(g: Graph, l: Leg) { const { A, B } = legGeometry(g, l); return "node" in l.a ? B.x : A.x; }
+const outerLeft = (g: Graph, legs: Leg[]) => legs.reduce((a, b) => (farX(g, b) < farX(g, a) ? b : a));
+const outerRight = (g: Graph, legs: Leg[]) => legs.reduce((a, b) => (farX(g, b) > farX(g, a) ? b : a));
+
+function measure(g: Graph, l: Leg): Omit<LengthDimension, "legs" | "kind"> {
+  const { A, B, ux, uy } = legGeometry(g, l);
+  // Wire rope is measured eye tip to eye tip: a fitting beyond the termination is left out.
+  // Chain is measured with its fittings, to the tip of the hook.
+  const wire = l.rope.material === "wire";
+  const inA = wire ? FIT_LEN[l.endA.fitting] : 0, inB = wire ? FIT_LEN[l.endB.fitting] : 0;
+  const from = { x: A.x + ux * inA, y: A.y + uy * inA };
+  const to = { x: B.x - ux * inB, y: B.y - uy * inB };
+  return { text: l.length ? `${l.length} m` : "? m", from, to };
+}
+
+/**
+ * A length dimension as a technical drawing has it: extension lines from the measured points, a dimension line
+ * parallel to them with an arrowhead at each end, and the length kept level in a break in the line. It sits on the
+ * side away from the middle of the drawing (above a horizontal leg), clear of the parts.
+ */
+function Dimension({ d, cx }: { d: LengthDimension; cx: number }) {
+  const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) || 1;
+  const ux = (d.to.x - d.from.x) / len, uy = (d.to.y - d.from.y) / len;
+  let nx = -uy, ny = ux;
+  const midX = (d.from.x + d.to.x) / 2;
+  const away = Math.abs(nx) > 0.3 ? Math.sign(nx) !== Math.sign(midX - cx || -1) : ny > 0;
+  if (away) { nx = -nx; ny = -ny; }
+  const OFF = 34, GAP = 6, PAST = 5, AH = 9, AW = 3.5;
+  const at = (p: Pt, k: number) => ({ x: p.x + nx * k, y: p.y + ny * k });
+  const a = at(d.from, OFF), b = at(d.to, OFF);
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  // half the break: enough that the level text's box clears the slanted line
+  const tw = d.text.length * 9 + 10, th = 18;
+  const half = Math.min(len / 2 - AH, Math.abs(ux) * tw / 2 + Math.abs(uy) * th / 2);
+  const p = (k: number) => ({ x: mid.x + ux * k, y: mid.y + uy * k });
+  const arrow = (tip: Pt, dir: 1 | -1) => {
+    const bx = tip.x + ux * AH * dir, by = tip.y + uy * AH * dir;
+    return `M${tip.x} ${tip.y} L${bx + nx * AW} ${by + ny * AW} L${bx - nx * AW} ${by - ny * AW} Z`;
+  };
+  const ext = (q: Pt) => { const s = at(q, GAP), e = at(q, OFF + PAST); return <line className="pd-dim__ext" x1={s.x} y1={s.y} x2={e.x} y2={e.y} />; };
+  const [l1, l2] = [p(-half), p(half)];
+  if (d.kind === "label") {
+    // beside the leg on its outer side, like the hand-drawn FWs, two-thirds of the way down: at the middle
+    // it would sit next to the outer leg's dimension text, and the two would read as one pair
+    const k = 8 + Math.abs(nx) * tw / 2 + Math.abs(ny) * th / 2; // the level text's box clears the leg
+    const LABEL_AT = 2 / 3;
+    const c = { x: d.from.x + (d.to.x - d.from.x) * LABEL_AT + nx * k, y: d.from.y + (d.to.y - d.from.y) * LABEL_AT + ny * k };
+    return (
+      <g className="pd-dim" role="group" aria-label={`Length ${d.text}`}>
+        <text x={c.x} y={c.y + 5.5} textAnchor="middle" className="pd-len">{d.text}</text>
+      </g>
+    );
+  }
+  return (
+    <g className="pd-dim" role="group" aria-label={`Length ${d.text}${d.legs.length > 1 ? ", all legs" : ""}`}>
+      {ext(d.from)}{ext(d.to)}
+      <line className="pd-dim__line" x1={a.x} y1={a.y} x2={l1.x} y2={l1.y} />
+      <line className="pd-dim__line" x1={l2.x} y1={l2.y} x2={b.x} y2={b.y} />
+      <path className="pd-dim__arrow" d={arrow(a, 1)} />
+      <path className="pd-dim__arrow" d={arrow(b, -1)} />
+      <text x={mid.x} y={mid.y + 5.5} textAnchor="middle" className="pd-len">{d.text}</text>
+    </g>
+  );
+}
+
 function EndAt({ at, dirDeg, e }: { at: { x: number; y: number }; dirDeg: number; e: End }) {
   const f = FIT_LEN[e.fitting];
   return (
@@ -265,13 +357,13 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
               const p = w === "a" ? A : B;
               return <circle key={w} cx={p.x} cy={p.y} r={13} className="pd-hit pd-endhit" onPointerDown={(e) => onItemDown(e, { type: "end", id: l.id, which: w })} />;
             })}
-            <text x={mid.x + nx * 24 * side} y={mid.y + ny * 24 * side + 5} textAnchor="middle" className="pd-len">{l.length ? `${l.length} m` : "? m"}</text>
             {showRope && <text x={mid.x - nx * 18 * side} y={mid.y - ny * 18 * side + 5} textAnchor="middle" className="pd-label pd-label--quiet">{rt}</text>}
             {labB && <EndText x={B.x + ux * 10} y={B.y + uy * 10 + (Math.abs(uy) > 0.5 ? 14 + (graph.legs.length > 2 && li % 2 ? 30 : 0) : 4)} anchor={Math.abs(uy) > 0.5 ? "middle" : "start"} text={labB} />}
             {labA && !fromNode && <EndText x={A.x - ux * 10} y={A.y - uy * 10 + 4} anchor="end" text={labA} />}
           </g>
         );
       })}
+      {lengthDimensions(graph).map((d) => <Dimension key={d.legs.join()} d={d} cx={graph.nodes[0]?.x ?? 300} />)}
       {children}
       </g>
     </svg>

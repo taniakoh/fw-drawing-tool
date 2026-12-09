@@ -27,7 +27,7 @@ One length of wire rope or chain in a sling. A sling has 1, 2, 3 or 4 legs, or a
 How many identical finished slings to build, written on the FW as "Qty: 2 lengths" or "Qty: 1 set".
 
 **Finished length**:
-The length of a leg as written on the drawing (e.g. "4 mtr").
+The length of a leg as written on the drawing (e.g. "4 mtr"). For wire rope it runs from the outer tip of the top-end termination to the outer tip of the bottom-end termination; fittings beyond them (shackles, hooks) are not included. For chain it runs from the masterlink to the tip of the bottom fitting, fittings included. (Both to be confirmed with C&C.)
 
 **Cut length**:
 The length of wire rope taken from stock for a leg: finished length plus an allowance for each termination. Written on the FW in red with a star (e.g. "*33mtr" for all legs of one size added together). The workshop works it out and writes it by hand; the tool doesn't calculate it.
