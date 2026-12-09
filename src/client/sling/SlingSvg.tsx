@@ -234,9 +234,11 @@ function Dimension({ d, cx }: { d: LengthDimension; cx: number }) {
   const ext = (q: Pt) => { const s = at(q, GAP), e = at(q, OFF + PAST); return <line className="pd-dim__ext" x1={s.x} y1={s.y} x2={e.x} y2={e.y} />; };
   const [l1, l2] = [p(-half), p(half)];
   if (d.kind === "label") {
-    // beside the middle of the leg, on its outer side, like the hand-drawn FWs
+    // beside the leg on its outer side, like the hand-drawn FWs, two-thirds of the way down: at the middle
+    // it would sit next to the outer leg's dimension text, and the two would read as one pair
     const k = 8 + Math.abs(nx) * tw / 2 + Math.abs(ny) * th / 2; // the level text's box clears the leg
-    const c = { x: (d.from.x + d.to.x) / 2 + nx * k, y: (d.from.y + d.to.y) / 2 + ny * k };
+    const LABEL_AT = 2 / 3;
+    const c = { x: d.from.x + (d.to.x - d.from.x) * LABEL_AT + nx * k, y: d.from.y + (d.to.y - d.from.y) * LABEL_AT + ny * k };
     return (
       <g className="pd-dim" role="group" aria-label={`Length ${d.text}`}>
         <text x={c.x} y={c.y + 5.5} textAnchor="middle" className="pd-len">{d.text}</text>

@@ -27,6 +27,21 @@ describe("Sling drawing", () => {
       ["Length 6 m", 2], ["Length 6 m", 0], ["Length 8.5 m", 0], ["Length 8.5 m", 2],
     ]);
   });
+
+  it("keeps every length's text clear of the others, so each reads as its own leg's (Ho Lee A)", () => {
+    const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.holeeA)} />);
+    // the text's box at drawing scale: about 9 per character plus padding, 18 high, baseline 5.5 below centre
+    const boxes = [...container.querySelectorAll(".pd-len")].map((t) => {
+      const x = Number(t.getAttribute("x")), y = Number(t.getAttribute("y")) - 5.5, w = t.textContent!.length * 9 + 10;
+      return { text: t.textContent, l: x - w / 2, r: x + w / 2, t: y - 9, b: y + 9 };
+    });
+    const CLEAR = 12;
+    for (const [i, p] of boxes.entries())
+      for (const q of boxes.slice(i + 1)) {
+        const gap = Math.max(q.l - p.r, p.l - q.r, q.t - p.b, p.t - q.b);
+        expect(gap, `${p.text} and ${q.text}`).toBeGreaterThanOrEqual(CLEAR);
+      }
+  });
 });
 
 describe("lengthDimensions", () => {
