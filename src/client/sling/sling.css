@@ -199,6 +199,11 @@
   /* legs are thin lines: a wide invisible strip along each one makes them easy to click */
   .pd-svg--edit .pd-hit--line { stroke-width: 16px; }
   .pd-svg--edit.is-placing, .pd-svg--edit.is-placing * { cursor: crosshair; }
+  /* a length arrow in Custom can be taken hold of (#45): it catches the pointer and lights up when pointed at; focused, it gets the usual focus ring */
+  .pd-svg--edit .pd-dim__handle { pointer-events: all; }
+  .pd-svg--edit.is-placing .pd-dim__handle { pointer-events: none; }
+  .pd-svg--edit .pd-dim__handle:hover .pd-dim__arrow, .pd-svg--edit .pd-dim__handle:focus-visible .pd-dim__arrow { fill: var(--cc-sky); }
+  .pd-svg--edit .pd-dim__handle:hover .pd-hit { fill: var(--cc-pale); }
   .pd-svg .pd-ghost { stroke: var(--cc-blue); stroke-dasharray: 5 5; }
   .cust__empty { fill: var(--cc-ink-2); font-size: 15px; }
 

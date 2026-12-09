@@ -3,8 +3,9 @@
 // With the keyboard, pressing a part places it in a sensible spot (or on the selected leg end).
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  addLeg, addNode, CANVAS, defaultSpot, dropEnd, endAt, exists, fitView, moveEnd, moveNode, putFitting, putTerm,
-  remove, ropeForAll, setEnd, updateLeg, WHOLE, ZOOM, zoomView, type Point, type Target, type View,
+  addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
+  nudgeLength, putFitting, putTerm, remove, ropeForAll, setEnd, UNITS_PER_STEP, updateLeg, WHOLE, ZOOM, zoomView,
+  type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
   CHAIN_START, fittingList, FITTING_LABEL, flagRope, NODE_LABEL, reflagFitting, TERM_LABEL, withFittingSize, WIRE_TERMS,
@@ -12,7 +13,7 @@ import {
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
 import { PartPicker, usePartLists } from "../parts";
-import { FittingGlyph, NodeGlyph, SlingSvg, TermGlyph } from "./SlingSvg";
+import { FittingGlyph, lengthKey, NodeGlyph, SlingSvg, TermGlyph, type LengthEvents } from "./SlingSvg";
 
 /** What a pick-and-click places. */
 type Tool =
@@ -38,7 +39,7 @@ function toolName(t: Tool) {
 
 function hintFor(tool: Tool | null, legStart: boolean) {
   if (legStart) return "Now click where the leg ends.";
-  if (!tool) return "Drag a part onto the drawing, or pick one and click where it goes. Click a part to change it.";
+  if (!tool) return "Drag a part onto the drawing, or pick one and click where it goes. Click a part to change it. Drag a length arrow to change the length.";
   switch (tool.t) {
     case "node": return `Click the drawing to place the ${toolName(tool)}. Esc cancels.`;
     case "leg": return "Click where the leg starts (on a masterlink to hang it there), then where it ends. Esc cancels.";
@@ -80,6 +81,15 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const [holding, setHolding] = useState(false);
   const drag = useRef<{ target: Target; moved: boolean; group: string } | null>(null);
   const drags = useRef(0);
+  /** A length arrow held (#45): the drawing when it was taken hold of, where, and which way along the leg is longer. */
+  const lenDrag = useRef<{ h: LengthHandle; start: Graph; from: Point; along: Point; steps: number; group: string } | null>(null);
+  /** The length arrow last changed from the keyboard, kept focused if the change redraws its dimension. */
+  const lenFocus = useRef<string | null>(null);
+  /**
+   * A run of key presses on one length arrow: the legs it started on. A leg stepped to another's length shares its
+   * dimension from then on, but the run keeps changing only the legs it started with, and stays one step to undo.
+   */
+  const lenRun = useRef<LengthHandle & { group: string } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const selected = exists(g, sel) ? sel : null;
@@ -251,7 +261,53 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     place(tool, p);
     if (tool.t === "node") setTool(null);
   };
+  const onLength: LengthEvents = {
+    down: (e, h, along) => {
+      if (tool) return; // placing: the drawing's own handler takes the click
+      e.stopPropagation();
+      const from = at(e);
+      if (!from) return;
+      lenDrag.current = { h, start: g, from, along, steps: 0, group: `drag${++drags.current}` };
+      // on the drawing, not the arrow: the arrow is redrawn as the length changes
+      svgRef.current?.setPointerCapture?.(e.pointerId);
+    },
+    key: (e, h) => {
+      const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+      if (!by || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      // a run of presses on one arrow is one step to undo, like typing in a field
+      const run = lenRun.current;
+      const going = run && hist.current.group === run.group && h.legs.includes(run.legs[0]!) ? run : { ...h, group: `length:${lengthKey(h)}` };
+      lenRun.current = going;
+      edit(nudgeLength(g, going.legs, by * (e.shiftKey ? LENGTH_BIG_STEP : LENGTH_STEP)), going.group);
+      lenFocus.current = `${going.legs[0]}|${going.which}`;
+    },
+  };
+  // a key press that joins legs into one shared dimension (or parts them) redraws the arrow: focus follows it
+  useLayoutEffect(() => {
+    const want = lenFocus.current;
+    lenFocus.current = null;
+    const svg = svgRef.current;
+    if (!want || !svg || (svg.contains(document.activeElement) && document.activeElement?.matches("[data-len]"))) return;
+    const [leg, which] = want.split("|");
+    const arrows = [...svg.querySelectorAll<SVGElement>("[data-len]")].map((el) => {
+      const [legs, w] = el.dataset.len!.split("|");
+      return { el, has: legs!.split(" ").includes(leg!), w };
+    });
+    (arrows.find((x) => x.has && x.w === which) ?? arrows.find((x) => x.has))?.el.focus();
+  });
   const onMove = (e: RPointerEvent) => {
+    const ld = lenDrag.current;
+    if (ld) {
+      const p = at(e);
+      if (!p) return;
+      const distance = (p.x - ld.from.x) * ld.along.x + (p.y - ld.from.y) * ld.along.y;
+      const steps = Math.round(distance / UNITS_PER_STEP);
+      if (steps === ld.steps) return;
+      ld.steps = steps;
+      edit(dragLength(ld.start, ld.h, distance), ld.group);
+      return;
+    }
     const p0 = pan.current;
     if (p0) {
       const dx = e.clientX - p0.x, dy = e.clientY - p0.y;
@@ -269,6 +325,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     else if (d.target.type === "end") edit(moveEnd(g, d.target.id, d.target.which, p), d.group);
   };
   const onUp = (e: RPointerEvent) => {
+    if (lenDrag.current) { lenDrag.current = null; return; }
     const p0 = pan.current;
     if (p0) {
       pan.current = null;
@@ -384,11 +441,13 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           <Button variant="quiet" onClick={onStartAgain}>Start again</Button>
           <Button variant="primary" onClick={onDone}>{doneLabel}</Button>
         </div>
-        <SlingSvg graph={g} selected={selected} onItemDown={onItemDown} svgRef={svgRef} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+        <SlingSvg graph={g} selected={selected} onItemDown={onItemDown} onLength={onLength} svgRef={svgRef} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
           backdrop={<rect x={0} y={0} width={CANVAS.width} height={CANVAS.height} className="cust__area" />}
           svgProps={{
             className: `pd-svg pd-svg--edit${tool ? " is-placing" : ""}${panning ? " is-panning" : ""}`,
             onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerLeave: () => setHover(null),
+            // a length arrow let go of by the browser (the pointer taken away): the length stays where it got to
+            onPointerCancel: () => { lenDrag.current = null; }, onLostPointerCapture: () => { lenDrag.current = null; },
             onDragOver: (e) => e.preventDefault(), onDrop,
           }}
           empty={<text x={CANVAS.width / 2} y={CANVAS.height / 2} textAnchor="middle" className="cust__empty">Drag a part here, or pick one and click.</text>}>

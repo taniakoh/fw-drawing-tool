@@ -264,4 +264,71 @@ describe("Custom drawing", () => {
     // zooming is not an edit
     expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it("changes a length with the arrow keys on a length arrow, the drawing staying put, and undoes the run in one step", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided()} />);
+    expect(screen.queryAllByRole("slider")).toHaveLength(0); // Guided's drawing has no handles
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    expect(screen.getByText(/Drag a length arrow to change the length/)).toBeTruthy();
+    // a free leg: either arrow
+    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length, top end", "Leg 1 length, bottom end"]);
+    const arrow = screen.getByRole("slider", { name: "Leg 1 length, bottom end" });
+    expect(arrow.getAttribute("tabindex")).toBe("0");
+    const before = latest.drawing!.graph.legs[0]!;
+
+    arrow.focus();
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+    expect(latest.drawing!.graph.legs[0]).toMatchObject({ length: 5, a: before.a, b: before.b });
+    await user.keyboard("{Shift>}{ArrowRight}{/Shift}{ArrowDown}");
+    expect(latest.drawing!.graph.legs[0]!.length).toBe(9.5);
+    const now = screen.getByRole("slider", { name: "Leg 1 length, bottom end" });
+    expect(now.getAttribute("aria-valuenow")).toBe("9.5");
+    expect(document.activeElement).toBe(now);
+    expect(within(screen.getByRole("group", { name: /^Length/ })).getByText("9.5 m")).toBeTruthy();
+
+    // the leg's own Finished length field says the same
+    const svg = screen.getByRole("img", { name: "Sling drawing" });
+    const line = svg.querySelector(".pd-hit--line")!;
+    fireEvent.pointerDown(line, { pointerId: 1 });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    expect((within(details()!).getByLabelText("Finished length (m)") as HTMLInputElement).value).toBe("9.5");
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(latest.drawing!.graph.legs[0]!.length).toBe(4);
+    await user.click(screen.getByRole("button", { name: "Redo" }));
+    // and the materials list agrees
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(materialRows().join()).toMatch(/1 leg × 9\.5 m/);
+  });
+
+  it("puts a handle only on the bottom arrow of legs on a masterlink, one for a shared dimension", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided(SAMPLE_SPECS.altechA, "2 sets")} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Every leg's length"]);
+    screen.getByRole("slider").focus();
+    await user.keyboard("{ArrowUp}");
+    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([2.5, 2.5, 2.5, 2.5]);
+  });
+
+  it("gives each outer leg of mixed lengths its own handle; inner legs, labelled only, are typed (Ho Lee A)", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided(SAMPLE_SPECS.holeeA, "1 set")} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length", "Leg 4 length"]);
+  });
+
+  it("keeps a run of key presses on its own leg, even past another leg's length, and undoes it in one step", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, lengths: [2, 3] }, "1 set")} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    screen.getByRole("slider", { name: "Leg 1 length" }).focus();
+    // 2 → 3 m meets leg 2's length (the two then share one dimension), and on to 3.5 m: leg 2 stays at 3 m
+    await user.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}");
+    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([3.5, 3]);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([2, 3]);
+  });
 });
+

@@ -1,16 +1,9 @@
 // Draws a sling graph as a line drawing, like the paper FW. Read-only drawings crop to what is drawn.
 import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
-import { anchorPoint, FITTING_LABEL, gradeText, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
+import { anchorPoint, endReach, FIT_LEN, FITTING_LABEL, gradeText, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
 
-import type { Target } from "../../shared/custom";
+import { stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
 export type { Target };
-
-/** How far each termination reaches in from the outer end; the rope stops where it starts. */
-export const TERM_LEN: Record<TermKind, number> = {
-  none: 0, plain: 0, "thimble-eye": 40, "soft-eye": 56, "solid-thimble": 40, "closed-socket": 38, "open-socket": 38,
-  "fused-tapered": 22, seizing: 12, stopper: 14,
-};
-const FIT_LEN: Record<FittingKind, number> = { none: 0, hammerlock: 22, link: 18, "eye-hook": 46, "clevis-hook": 46, "grab-hook": 40, shackle: 34 };
 
 // The part drawings. One look throughout: shapes like the real hardware (the catalogue pictures in
 // docs/source/spreadsheet-images), kept as plain as the workshop's own shorthand (a triangle for a thimble eye,
@@ -156,8 +149,8 @@ export function legGeometry(g: Graph, l: Leg) {
   const B = anchorPoint(g, l.b);
   const len = Math.hypot(B.x - A.x, B.y - A.y) || 1;
   const ux = (B.x - A.x) / len, uy = (B.y - A.y) / len;
-  const insetA = TERM_LEN[l.endA.term] + FIT_LEN[l.endA.fitting];
-  const insetB = TERM_LEN[l.endB.term] + FIT_LEN[l.endB.fitting];
+  const insetA = endReach(l.endA);
+  const insetB = endReach(l.endB);
   return {
     A, B, ux, uy,
     bodyA: { x: A.x + ux * insetA, y: A.y + uy * insetA },
@@ -207,12 +200,50 @@ function measure(g: Graph, l: Leg): Omit<LengthDimension, "legs" | "kind"> {
   return { text: l.length ? `${l.length} m` : "? m", from, to };
 }
 
+/** A length arrow that can be taken hold of in Custom (#45): which end of the dimension, what it stretches, its name. */
+type ArrowHandle = { at: "from" | "to"; h: LengthHandle; label: string };
+/** Taking hold of a length arrow, with the pointer or the keyboard. */
+export type LengthEvents = {
+  /** `along`: the way the arrow's end of the leg points, away from its fixed end, as a unit vector. */
+  down: (e: RPointerEvent, h: LengthHandle, along: Pt) => void;
+  key: (e: React.KeyboardEvent, h: LengthHandle) => void;
+};
+
+/**
+ * The arrows of a dimension that change its length. On a masterlink only the free end's arrow: the top stays on the
+ * masterlink. On a free leg, either one.
+ */
+function arrowHandles(g: Graph, d: LengthDimension): ArrowHandle[] {
+  const legs = d.legs.map((id) => g.legs.find((l) => l.id === id)).filter((l): l is Leg => !!l);
+  const drawnOn = legs.length > 1 ? outerLeft(g, legs) : legs[0];
+  if (!drawnOn) return [];
+  const legNo = (l: Leg) => g.legs.indexOf(l) + 1;
+  const arrowAt = (which: "a" | "b") => (which === "a" ? "from" : "to");
+  if ("node" in drawnOn.a || "node" in drawnOn.b) {
+    const which = stretchEnd(drawnOn, "b");
+    if (!which) return []; // hung between two masterlinks: its length is typed
+    const label = legs.length === 1 ? `Leg ${legNo(drawnOn)} length` : legs.length === g.legs.length ? "Every leg's length" : `Length of legs ${legs.map(legNo).join(", ")}`;
+    return [{ at: arrowAt(which), h: { legs: d.legs, which }, label }];
+  }
+  return (["a", "b"] as const).map((w) => ({ at: arrowAt(w), h: { legs: d.legs, which: w }, label: `Leg ${legNo(drawnOn)} length, ${w === "a" ? "top" : "bottom"} end` }));
+}
+
+/** A length arrow's handle as one string: which legs it stretches and from which end. */
+export const lengthKey = (h: LengthHandle) => `${h.legs.join(" ")}|${h.which}`;
+
+/** The pointer for dragging along a line at this angle. */
+function resizeCursor(ux: number, uy: number) {
+  if (Math.abs(ux) > 0.92) return "ew-resize";
+  if (Math.abs(uy) > 0.92) return "ns-resize";
+  return ux * uy > 0 ? "nwse-resize" : "nesw-resize";
+}
+
 /**
  * A length dimension as a technical drawing has it: extension lines from the measured points, a dimension line
  * parallel to them with an arrowhead at each end, and the length kept level in a break in the line. It sits on the
  * side away from the middle of the drawing (above a horizontal leg), clear of the parts.
  */
-function Dimension({ d, cx }: { d: LengthDimension; cx: number }) {
+function Dimension({ d, cx, handles = [], value, events }: { d: LengthDimension; cx: number; handles?: ArrowHandle[]; value?: number; events?: LengthEvents }) {
   const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) || 1;
   const ux = (d.to.x - d.from.x) / len, uy = (d.to.y - d.from.y) / len;
   let nx = -uy, ny = ux;
@@ -250,8 +281,22 @@ function Dimension({ d, cx }: { d: LengthDimension; cx: number }) {
       {ext(d.from)}{ext(d.to)}
       <line className="pd-dim__line" x1={a.x} y1={a.y} x2={l1.x} y2={l1.y} />
       <line className="pd-dim__line" x1={l2.x} y1={l2.y} x2={b.x} y2={b.y} />
-      <path className="pd-dim__arrow" d={arrow(a, 1)} />
-      <path className="pd-dim__arrow" d={arrow(b, -1)} />
+      {([["from", a, 1], ["to", b, -1]] as const).map(([end, tip, dir]) => {
+        const path = <path className="pd-dim__arrow" d={arrow(tip, dir)} />;
+        const handle = events && handles.find((x) => x.at === end);
+        if (!handle) return <g key={end}>{path}</g>;
+        // the same hit area as a leg end, a little in from the tip so it covers the arrowhead
+        const c = { x: tip.x + ux * (AH / 2) * dir, y: tip.y + uy * (AH / 2) * dir };
+        return (
+          <g key={end} className="pd-dim__handle" role="slider" tabIndex={0} aria-label={handle.label}
+            aria-valuemin={0.5} aria-valuenow={value || undefined} aria-valuetext={d.text}
+            data-len={lengthKey(handle.h)} style={{ cursor: resizeCursor(ux, uy) }}
+            onPointerDown={(e) => events.down(e, handle.h, { x: -ux * dir, y: -uy * dir })} onKeyDown={(e) => events.key(e, handle.h)}>
+            <circle cx={c.x} cy={c.y} r={13} className="pd-hit" />
+            {path}
+          </g>
+        );
+      })}
       <text x={mid.x} y={mid.y + 5.5} textAnchor="middle" className="pd-len">{d.text}</text>
     </g>
   );
@@ -285,9 +330,11 @@ type Props = {
   viewBox?: string;
   /** Drawn under the sling and left out of its size, e.g. the edge of the drawing area. */
   backdrop?: ReactNode;
+  /** In Custom, the length arrows can be taken hold of to change a length. */
+  onLength?: LengthEvents;
 };
 
-export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, svgProps, children, empty, viewBox, backdrop }: Props) {
+export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, svgProps, children, empty, viewBox, backdrop, onLength }: Props) {
   // Read-only drawings crop to what is drawn so the sling fills its space; the editable canvas keeps fixed coordinates.
   const fit = !onItemDown;
   const content = useRef<SVGGElement>(null);
@@ -363,7 +410,11 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
           </g>
         );
       })}
-      {lengthDimensions(graph).map((d) => <Dimension key={d.legs.join()} d={d} cx={graph.nodes[0]?.x ?? 300} />)}
+      {lengthDimensions(graph).map((d) => (
+        <Dimension key={d.legs.join()} d={d} cx={graph.nodes[0]?.x ?? 300} events={onLength}
+          handles={onLength && d.kind === "dimension" ? arrowHandles(graph, d) : undefined}
+          value={graph.legs.find((l) => l.id === d.legs[0])?.length} />
+      ))}
       {children}
       </g>
     </svg>

@@ -18,6 +18,16 @@ export type RopeSpec = { material: Material; size: number; construction: string;
 export type RopeField = "size" | "construction" | "finish" | "grade";
 /** One end of a leg: the termination on the rope, and any fitting through it. `notStock`: the fitting size was typed in. */
 export type End = { term: TermKind; fitting: FittingKind; fittingSize: string; fittingCode: string; notStock?: boolean };
+
+/** How far each termination reaches in from a leg's outer end, in drawing units; the rope stops where it starts. */
+export const TERM_LEN: Record<TermKind, number> = {
+  none: 0, plain: 0, "thimble-eye": 40, "soft-eye": 56, "solid-thimble": 40, "closed-socket": 38, "open-socket": 38,
+  "fused-tapered": 22, seizing: 12, stopper: 14,
+};
+/** How far each fitting reaches beyond the termination, in drawing units. */
+export const FIT_LEN: Record<FittingKind, number> = { none: 0, hammerlock: 22, link: 18, "eye-hook": 46, "clevis-hook": 46, "grab-hook": 40, shackle: 34 };
+/** How much of a leg's drawn length an end's parts take up. */
+export const endReach = (e: End) => TERM_LEN[e.term] + FIT_LEN[e.fitting];
 /** A leg end is either attached to a node (masterlink) or free at a point. */
 export type Anchor = { node: string; slot: number } | { x: number; y: number };
 export type Leg = { id: string; a: Anchor; b: Anchor; endA: End; endB: End; rope: RopeSpec; length: number };
