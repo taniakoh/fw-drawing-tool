@@ -21,9 +21,23 @@ const THIMBLE = "M-28 0 L-10 -10 C-3 -10.5 0 -5.5 0 0 C0 5.5 -3 10.5 -10 10 Z";
 /** A spelter socket's basket, narrow where the rope goes in. */
 const basket = (to: number) => `M-38 -4 L${to} -8 L${to} 8 L-38 4 Z`;
 
-export function TermGlyph({ kind }: { kind: TermKind }) {
+/**
+ * A clipped eye's clips across the rope and its doubled-back tail, evenly along x = -60 to -32. As many as it takes,
+ * up to 5 drawn (more would run together); the materials list has the count.
+ */
+function ClipMarks({ count }: { count: number }) {
+  const n = Math.min(5, Math.max(1, count));
+  const xs = Array.from({ length: n }, (_, i) => (n === 1 ? -46 : -58 + (i * 24) / (n - 1)));
+  // each a U-bolt over the rope and tail, on its saddle (docs/source/spreadsheet-images/wire-rope-clip.png)
+  return <g>{xs.map((x) => <g key={x}><path d={`M${x - 2} 7 L${x - 2} -3 C${x - 2} -6 ${x + 2} -6 ${x + 2} -3 L${x + 2} 7`} /><rect x={x - 3} y={7} width={6} height={3} /></g>)}</g>;
+}
+
+export function TermGlyph({ kind, clips = 3 }: { kind: TermKind; clips?: number }) {
   // Drawn from x = -len (leg side) to x = 0 (outer end).
   switch (kind) {
+    case "clipped-eye":
+      // a thimble eye with no ferrule: the tail runs back along the rope, held by clips
+      return <g><line x1={-62} y1={0} x2={-28} y2={0} className="pd-rope" /><path d="M-62 4 L-20 4" className="pd-rope" /><path d={THIMBLE} /><path d="M-21 0 L-10 -5.5 C-6 -5.5 -4 -3 -4 0 C-4 3 -6 5.5 -10 5.5 Z" /><ClipMarks count={clips} /></g>;
     case "thimble-eye":
       // the rope wraps a grooved thimble: an outline with the groove inside
       return <g><Ferrule x={-40} /><path d={THIMBLE} /><path d="M-21 0 L-10 -5.5 C-6 -5.5 -4 -3 -4 0 C-4 3 -6 5.5 -10 5.5 Z" /></g>;
@@ -396,7 +410,7 @@ function EndAt({ at, dirDeg, e }: { at: { x: number; y: number }; dirDeg: number
   const f = FIT_LEN[e.fitting];
   return (
     <g transform={`translate(${at.x} ${at.y}) rotate(${dirDeg})`}>
-      <g transform={`translate(${-f} 0)`}><TermGlyph kind={e.term} /><FittingGlyph kind={e.fitting} shape={fittingShape(e)} /></g>
+      <g transform={`translate(${-f} 0)`}><TermGlyph kind={e.term} clips={e.clips?.count} /><FittingGlyph kind={e.fitting} shape={fittingShape(e)} /></g>
     </g>
   );
 }

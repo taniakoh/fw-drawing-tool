@@ -227,7 +227,7 @@ describe("Wire ends", () => {
     const ends = () => within(screen.getByRole("group", { name: "Top end" })).getAllByRole("button").map((b) => b.querySelector(".ui-choice__title")?.textContent);
     expect(ends()).toEqual(["Thimble eye", "Soft eye", "Solid thimble", "Plain"]);
     await user.click(screen.getByRole("button", { name: "More ends…" }));
-    expect(ends()).toHaveLength(9);
+    expect(ends()).toHaveLength(10);
     await user.click(screen.getByRole("button", { name: "Closed spelter socket" }));
     expect(screen.queryByRole("button", { name: "More ends…" })).toBeNull();
     // the bottom end is its own question
@@ -620,5 +620,74 @@ describe("eye sizes on soft eyes in Guided (#51)", () => {
     await user.click(screen.getByRole("button", { name: /^Soft eye/ }));
     await user.type(screen.getByLabelText("Bottom eye size in mm"), "400");
     expect(screen.getAllByRole("group", { name: /^Eye 400mm, bottom end/ })).toHaveLength(2);
+  });
+});
+
+describe("clipped eyes in Guided (#55)", () => {
+  it("draws a 16mm galv rope with clipped eyes and lists their clips and thimbles, no ferrules", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "1 leg" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    await pick(user, "Size", "16");
+    await nextUntil(user, "What's on the top end?");
+    await user.click(screen.getByRole("button", { name: "More ends…" }));
+    await user.click(screen.getByRole("button", { name: /^Clipped eye/ }));
+    // 3 clips by default, their type and size from the rope
+    expect((screen.getByLabelText("Top clips") as HTMLInputElement).value).toBe("3");
+    expect((screen.getByRole("combobox", { name: "Top clip type" }) as HTMLInputElement).value).toBe("GALVD");
+    expect((screen.getByRole("combobox", { name: "Top clip size" }) as HTMLInputElement).value).toBe("16mm");
+    await user.click(nextButton());
+    await user.click(screen.getByRole("button", { name: "More ends…" }));
+    await user.click(screen.getByRole("button", { name: /^Clipped eye/ }));
+    await nextUntil(user, "Finished length");
+    await user.type(screen.getByLabelText("Finished length in metres"), "4");
+    await user.click(nextButton());
+    await user.type(screen.getByLabelText("Quantity"), "1");
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+
+    expect(screen.getByTestId("description").textContent).toBe("16mm (6x24 FC) galv, clipped eye both ends, 4 mtr");
+    const rows = materialRows();
+    expect(rows).toContain("Thimble 16mm (JIS)2");
+    expect(rows).toContain("Wire rope clip GALVD 16mm6");
+    expect(rows.some((r) => r?.includes("Ferrule"))).toBe(false);
+    expect(screen.getByText(/3 clips per eye \(the default\) until C&C give a rule by rope size\./)).toBeTruthy();
+  });
+
+  it("gives S/S 304 rope S/S 304 clips, and counts the clips as changed", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "1 leg" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    await pick(user, "Finish", "S/S 304");
+    await pick(user, "Size", "16");
+    await nextUntil(user, "What's on the top end?");
+    await user.click(screen.getByRole("button", { name: "More ends…" }));
+    await user.click(screen.getByRole("button", { name: /^Clipped eye/ }));
+    expect((screen.getByRole("combobox", { name: "Top clip type" }) as HTMLInputElement).value).toBe("S/S 304");
+    await user.clear(screen.getByLabelText("Top clips"));
+    await user.type(screen.getByLabelText("Top clips"), "4");
+    await nextUntil(user, "Finished length");
+    await user.type(screen.getByLabelText("Finished length in metres"), "4");
+    await user.click(nextButton());
+    await user.type(screen.getByLabelText("Quantity"), "2");
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+    // 4 clips on the top eye, none below (a thimble eye there), times 2 lengths
+    expect(materialRows()).toContain("Wire rope clip S/S 304 16mm8");
+  });
+
+  it("asks a clip count per leg when the bottom ends differ per leg", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "2 legs" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    await nextUntil(user, "What's on the bottom end?");
+    await user.click(screen.getByRole("button", { name: "Different per leg" }));
+    await user.selectOptions(screen.getByLabelText("Leg 2 bottom end"), "clipped-eye");
+    expect(screen.queryByLabelText("Leg 1 clips")).toBeNull();
+    expect((screen.getByLabelText("Leg 2 clips") as HTMLInputElement).value).toBe("3");
   });
 });

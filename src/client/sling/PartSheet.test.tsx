@@ -8,7 +8,7 @@ import { legGeometry } from "./SlingSvg";
 
 afterEach(cleanup);
 
-const TERMS: TermKind[] = ["thimble-eye", "soft-eye", "solid-thimble", "closed-socket", "open-socket", "fused-tapered", "seizing", "stopper"];
+const TERMS: TermKind[] = ["thimble-eye", "soft-eye", "clipped-eye", "solid-thimble", "closed-socket", "open-socket", "fused-tapered", "seizing", "stopper"];
 /** Every fitting kind, old FWs' eye, clevis and grab hooks included: their footprints never change. */
 const FITTINGS: FittingKind[] = ["hammerlock", "link", "eye-hook", "clevis-hook", "grab-hook", "shackle", "hook"];
 /** The fittings on the sheet: shackles and hooks by their types' shapes (#54). */
@@ -19,7 +19,7 @@ describe("Parts reference sheet", () => {
     render(<PartSheet />);
     const names = [...TERMS.map((k) => TERM_LABEL[k]), ...SHEET_FITTINGS, NODE_LABEL.masterlink, NODE_LABEL.assembly, "Wire rope", "Chain"];
     for (const n of names) expect(screen.getByRole("img", { name: `${n} at print size` })).toBeTruthy();
-    expect(screen.getAllByRole("img", { name: /^Source picture/ })).toHaveLength(13);
+    expect(screen.getAllByRole("img", { name: /^Source picture/ })).toHaveLength(14);
   });
 
   it("hides names and source pictures, so the workshop can be asked to name each part", async () => {
@@ -29,7 +29,7 @@ describe("Parts reference sheet", () => {
     expect(screen.queryByText("Thimble eye")).toBeNull();
     expect(screen.queryAllByRole("img", { name: /^Source picture/ })).toHaveLength(0);
     expect(screen.getByRole("img", { name: "Part 1 at print size" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Part 20 at print size" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Part 21 at print size" })).toBeTruthy();
   });
 });
 
@@ -37,7 +37,7 @@ describe("Part footprints", () => {
   // Redrawing a part must not move the legs or labels of FWs already drawn: these lengths and points are fixed.
   it("keep each termination's length and the masterlink attach points", () => {
     expect(TERM_LEN).toEqual({
-      none: 0, plain: 0, "thimble-eye": 40, "soft-eye": 56, "solid-thimble": 40, "closed-socket": 38, "open-socket": 38,
+      none: 0, plain: 0, "thimble-eye": 40, "soft-eye": 56, "clipped-eye": 62, "solid-thimble": 40, "closed-socket": 38, "open-socket": 38,
       "fused-tapered": 22, seizing: 12, stopper: 14,
     });
     const node = { id: "n", kind: "assembly" as const, size: "", code: "", x: 300, y: 70 };

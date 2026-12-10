@@ -39,7 +39,7 @@ const GROUPS: { title: string; parts: Part[] }[] = [
   {
     title: "Wire rope terminations",
     parts: [
-      term("thimble-eye", "thimble-eye"), term("soft-eye", "soft-eye"), term("solid-thimble", "solid-thimble"),
+      term("thimble-eye", "thimble-eye"), term("soft-eye", "soft-eye"), term("clipped-eye", "wire-rope-clip"), term("solid-thimble", "solid-thimble"),
       term("closed-socket", "closed-spelter-socket"), term("open-socket", "open-spelter-socket"),
       term("fused-tapered", "fused-and-tapered"), term("seizing"), term("stopper", "stopper"),
     ],

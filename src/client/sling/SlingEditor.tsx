@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
   advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, layout, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
-  WIRE_ADDONS, WIRE_TERMS, withEyeSize, withFinish, withLegs, withMaterial, withRopeSize, withTerm,
+  WIRE_ADDONS, WIRE_TERMS, withEyeSize, withFinish, withLegs, withMaterial, withRope, withRopeSize, withTerm,
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
 import { useConfirm } from "../ui/aria";
@@ -14,7 +14,7 @@ import { FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./S
 import { CustomEditor, EyeSizeInput } from "./CustomEditor";
 import { EMPTY_GRAPH } from "../../shared/custom";
 import { PartPicker, usePartLists } from "../parts";
-import { FittingSizePicker, TypePicker } from "./FittingPickers";
+import { ClipCount, ClipFields, FittingSizePicker, TypePicker } from "./FittingPickers";
 import { ropeSizeList } from "../../shared/parts";
 import "./sling.css";
 
@@ -123,25 +123,29 @@ function EyeSizeField({ e, label, onChange }: { e: End; label: string; onChange:
 
 /** One row per leg when the bottom ends differ: the termination (wire) or the fitting with its size and code. */
 function PerLegEnds({ spec, part, onChange }: { spec: Spec; part: "term" | "fitting"; onChange: (i: number, e: End) => void }) {
+  const { lists } = usePartLists();
   const chain = spec.rope.material === "chain";
   const fittings = chain ? CHAIN_BOTTOMS : WIRE_ADDONS;
   // an eye size column once any leg has a soft eye at the bottom
   const eyes = part === "term" && spec.bottoms.some((b) => b.term === "soft-eye");
+  // and a clip count column once any has a clipped eye (#55); its clips' type and size follow the rope
+  const clips = part === "term" && spec.bottoms.some((b) => b.term === "clipped-eye");
   return (
-    <div className={`perleg perleg--${part}${eyes ? " perleg--eyes" : ""}`}>
+    <div className={`perleg perleg--${part}${eyes ? " perleg--eyes" : ""}${clips ? " perleg--clips" : ""}`}>
       {/* Column heads said once, so the rows line up; each field still names its leg for screen readers. */}
       <div className="perleg__head" aria-hidden="true">
-        <span />{part === "term" ? <><span>Bottom end</span>{eyes && <span>Eye size (mm)</span>}</> : <><span>Fitting</span><span>Type</span><span>Size</span><span>Type code</span></>}
+        <span />{part === "term" ? <><span>Bottom end</span>{eyes && <span>Eye size (mm)</span>}{clips && <span>Clips</span>}</> : <><span>Fitting</span><span>Type</span><span>Size</span><span>Type code</span></>}
       </div>
       {spec.bottoms.map((b, i) => (
         <div key={i} className="perleg__row" role="group" aria-label={`Leg ${i + 1}`}>
           <span className="perleg__leg">Leg {i + 1}</span>
           {part === "term" ? (
             <>
-              <select aria-label={`Leg ${i + 1} bottom end`} value={b.term} onChange={(x) => onChange(i, withTerm(b, x.target.value as TermKind))}>
+              <select aria-label={`Leg ${i + 1} bottom end`} value={b.term} onChange={(x) => onChange(i, withTerm(b, x.target.value as TermKind, spec.rope, lists))}>
                 {WIRE_TERMS.map((t) => <option key={t} value={t}>{TERM_LABEL[t]}</option>)}
               </select>
               {eyes && (b.term === "soft-eye" ? <EyeSizeInput e={b} label={`Leg ${i + 1} eye size`} onChange={(e) => onChange(i, e)} /> : <span />)}
+              {clips && (b.term === "clipped-eye" ? <ClipCount hideLabel e={b} label={`Leg ${i + 1} clips`} onChange={(e) => onChange(i, e)} /> : <span />)}
             </>
           ) : (<>
             <select aria-label={`Leg ${i + 1} fitting`} value={b.fitting} onChange={(x) => onChange(i, { ...b, fitting: x.target.value as FittingKind })}>
@@ -509,7 +513,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                 {/* Chain is always alloy chain: no grade to pick (#46). */}
                 {!chain && (<>
                   <PartPicker list="constructions" label="Construction" value={spec.rope.construction} notStock={ns("construction")} onChange={(v, n) => setRope("construction", v, n)} />
-                  <PartPicker list="finishes" label="Finish" value={spec.rope.finish} notStock={ns("finish")} onChange={(v, n) => setSpec({ ...spec, rope: withFinish(spec.rope, v, n, lists) })} />
+                  <PartPicker list="finishes" label="Finish" value={spec.rope.finish} notStock={ns("finish")} onChange={(v, n) => setSpec(withRope(spec, withFinish(spec.rope, v, n, lists), lists))} />
                 </>)}
               </div>
             </>)}
@@ -539,16 +543,22 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
             </>)}
             {cur === "topEnd" && (<>
               <h2 className="guided__q">{multi ? "What's on the top end of each leg?" : "What's on the top end?"}</h2>
-              <TermChoices key="top" usual={usual} label="Top end" value={spec.top.term} onPick={(t) => setSpec({ ...spec, top: withTerm(spec.top, t) })} />
+              <TermChoices key="top" usual={usual} label="Top end" value={spec.top.term} onPick={(t) => setSpec({ ...spec, top: withTerm(spec.top, t, spec.rope, lists) })} />
               {spec.top.term === "soft-eye" && <EyeSizeField label="Top eye size" e={spec.top} onChange={(e) => setSpec({ ...spec, top: e })} />}
+              {spec.top.term === "clipped-eye" && <div className="guided__fields guided__fields--after"><ClipFields label="Top" e={spec.top} onChange={(e) => setSpec({ ...spec, top: e })} /></div>}
             </>)}
             {cur === "bottomEnd" && (<>
               <h2 className="guided__q">What's on the bottom end?</h2>
               {multi && <SameOrPerLeg perLeg={perLeg} onChange={setPerLeg} />}
               {perLeg
                 ? <PerLegEnds spec={spec} part="term" onChange={(i, e) => setBottoms((x, j) => (j === i ? e : x))} />
-                : <TermChoices key="bottom" usual={usual} label="Bottom end" value={b0.term} onPick={(t) => setBottoms((b) => withTerm(b, t))} />}
+                : <TermChoices key="bottom" usual={usual} label="Bottom end" value={b0.term} onPick={(t) => setBottoms((b) => withTerm(b, t, spec.rope, lists))} />}
               {!perLeg && b0.term === "soft-eye" && <EyeSizeField label="Bottom eye size" e={b0} onChange={(e) => setBottoms((b) => withEyeSize(b, e.eyeSize))} />}
+              {!perLeg && b0.term === "clipped-eye" && (
+                <div className="guided__fields guided__fields--after">
+                  <ClipFields label="Bottom" e={b0} onChange={(e) => setBottoms((b) => (b.term === "clipped-eye" ? { ...b, clips: e.clips } : b))} />
+                </div>
+              )}
             </>)}
             {cur === "ends" || cur === "addons" ? (<>
               <h2 className="guided__q">{chain ? `What's on the bottom of ${multi ? "each leg" : "the chain"}?` : "Anything fitted to the bottom end?"}</h2>
