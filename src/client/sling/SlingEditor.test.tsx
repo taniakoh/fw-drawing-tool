@@ -116,13 +116,19 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     await user.type(screen.getByLabelText("Hammerlock type code"), "+ 3 link");
     await user.click(nextButton());
 
-    // grab hooks on the left legs only
+    // hooks below, their type not picked: nothing is preselected (#54), and Next points it out
+    expect(screen.getByRole("button", { name: /^Hook/ }).textContent).toContain("Usual");
+    await user.click(nextButton());
+    expect(screen.getByText("Legs 1-4: the hook has no type.")).toBeTruthy();
+    // grab hooks on the left legs only, safety clevis hooks on the right; both are sized in mm, so they stay at 16mm
     await user.click(screen.getByRole("button", { name: "Different per leg" }));
     for (const i of [1, 2]) {
-      await user.selectOptions(screen.getByLabelText(`Leg ${i} fitting`), "grab-hook");
+      await pick(user, `Leg ${i} type`, "Clevis grab hook");
       await user.type(screen.getByLabelText(`Leg ${i} type code`), "(LHS)");
     }
-    for (const i of [3, 4]) await user.type(screen.getByLabelText(`Leg ${i} type code`), "Bk");
+    for (const i of [3, 4]) await pick(user, `Leg ${i} type`, "Safety clevis Bk hook");
+    expect(screen.queryByText(/has no type/)).toBeNull();
+    expect((screen.getByRole("combobox", { name: "Leg 3 size" }) as HTMLInputElement).value).toBe("16mm");
     await user.click(nextButton());
 
     await user.type(screen.getByLabelText("Finished length in metres"), "6");
@@ -140,10 +146,11 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
       "Masterlink assembly 38mmNot stock1",
       "Hammerlock 16mm + 3 link4",
       "Clevis grab hook 16mm (LHS)2",
-      "Clevis hook 16mm Bk2",
+      "Safety clevis Bk hook 16mm2",
     ]);
+    // part, type, size, Type code (#54)
     expect(screen.getByTestId("description").textContent).toBe(
-      "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 16mm clevis grab hook (LHS), legs 3-4 16mm clevis hook Bk, 6 mtr",
+      "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 clevis grab hook 16mm (LHS), legs 3-4 safety clevis Bk hook 16mm, 6 mtr",
     );
   });
 });

@@ -1,6 +1,7 @@
 // Draws a sling graph as a line drawing, like the paper FW. Read-only drawings crop to what is drawn.
 import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
-import { anchorPoint, endReach, FIT_LEN, FITTING_LABEL, gradeText, TERM_LEN, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
+import { anchorPoint, endReach, FIT_LEN, FITTING_LABEL, fittingName, fittingShape, gradeText, TERM_LEN, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
+import type { Shape } from "../../shared/parts";
 
 import { stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
 export type { Target };
@@ -65,24 +66,43 @@ const Bowl = ({ from }: { from: number }) => (
 /** A clevis: a U open towards the leg, with a pin across. */
 const Clevis = () => <path d="M0 -7.5 L9 -7.5 L9 7.5 L0 7.5 M2.5 -10.5 L2.5 10.5" />;
 
-export function FittingGlyph({ kind }: { kind: FittingKind }) {
-  // Drawn from x = 0 (joins the leg) outwards.
+/**
+ * A fitting, drawn from x = 0 (joins the leg) outwards. A shackle or hook takes its shape from its type (#54): `shape`,
+ * else the part's usual one (an old FW's eye, clevis or grab hook keeps its own).
+ */
+export function FittingGlyph({ kind, shape }: { kind: FittingKind; shape?: Shape }) {
   switch (kind) {
+    case "none":
+      return null;
     case "hammerlock":
       // two halves hinged on a centre pin: a figure 8 pinched at the pin, an eye at each end
       return <g><path d="M0 0 C0 -7 3 -9.5 6.5 -9.5 C9 -9.5 10 -7 11 -3 C12 -7 13 -9.5 15.5 -9.5 C19 -9.5 22 -7 22 0 C22 7 19 9.5 15.5 9.5 C13 9.5 12 7 11 3 C10 7 9 9.5 6.5 9.5 C3 9.5 0 7 0 0 Z" /><path d="M11 -6.5 L11 6.5" /><circle cx={5.5} cy={0} r={3} /><circle cx={16.5} cy={0} r={3} /></g>;
     case "link":
       return <rect x={0} y={-5.5} width={18} height={11} rx={5.5} />;
-    case "eye-hook":
+    default:
+      return <ShapeGlyph shape={shape ?? fittingShape({ fitting: kind })} />;
+  }
+}
+
+/** A shackle or hook by its shape. SP and B/N shackles look the same: the type's name says which. */
+function ShapeGlyph({ shape }: { shape?: Shape }) {
+  switch (shape) {
+    case "eye":
       return <g><circle cx={6} cy={0} r={6} /><Bowl from={12} /></g>;
-    case "clevis-hook":
+    case "clevis":
       return <g><Clevis /><Bowl from={9} /></g>;
-    case "grab-hook":
+    case "swivel":
+      // a small eye on a swivel barrel, then the bowl: the eye turns on the barrel
+      return <g><circle cx={4.5} cy={0} r={4.5} /><rect x={9} y={-5} width={9} height={10} rx={2} /><path d="M13.5 -5 L13.5 5" /><Bowl from={18} /></g>;
+    case "grab":
       // a narrow, straight-sided throat that grips one chain link
       return <g><Clevis /><path d="M9 -3 L22 -3 C33 -3 39 2 39 9 C39 15 35 18 29 18 L20 18 L20 13 L29 13 C32 13 33.5 11.5 33.5 9 C33.5 5 30 3 22 3 L9 3" /></g>;
-    case "shackle":
-      // the workshop's Ω: a round bow on a straight pin
+    case "bow":
+      // the workshop's Ω: a round bow, wider than its pin, on a straight pin
       return <g><path d="M3 -7 L11 -7 C13 -11.5 18 -14 24 -14 C31 -14 34 -7.5 34 0 C34 7.5 31 14 24 14 C18 14 13 11.5 11 7 L3 7" /><path d="M3 -12 L3 12" /><circle cx={3} cy={-13.5} r={2} /></g>;
+    case "dee":
+      // a D: straight sides as wide as the pin, round at the end
+      return <g><path d="M3 -9 L22 -9 C29.5 -9 34 -5 34 0 C34 5 29.5 9 22 9 L3 9" /><path d="M3 -12 L3 12" /><circle cx={3} cy={-13.5} r={2} /></g>;
     default:
       return null;
   }
@@ -111,19 +131,26 @@ export function NodeGlyph({ node }: { node: GNode }) {
   return <Ring cx={0} cy={0} w={40} h={72} />;
 }
 
-const short: Record<FittingKind, string> = { none: "", hammerlock: "hammerlock", link: "link", "eye-hook": "eye hook", "clevis-hook": "clevis hook", "grab-hook": "grab hook", shackle: "shackle" };
-function endLabel(e: End, size: number, chain: boolean) {
-  if (e.fitting === "none") return "";
-  const sz = e.fittingSize ? `${e.fittingSize}${/^\d+(\.\d+)?$/.test(e.fittingSize) ? "mm" : ""} ` : "";
-  return `${sz}${short[e.fitting]}${e.fittingCode ? ` ${e.fittingCode}` : ""}`.trim() || (chain ? `${size}mm` : FITTING_LABEL[e.fitting]);
+const short: Record<FittingKind, string> = { none: "", hammerlock: "hammerlock", link: "link", hook: "hook", "eye-hook": "eye hook", "clevis-hook": "clevis hook", "grab-hook": "grab hook", shackle: "shackle" };
+/**
+ * An end's fitting as labelled on the drawing, in two lines. A shackle or hook with a type (#54): the part and type,
+ * then size and Type code ("Shackle Bow SP" / "4.75T Gunnebo"). Others, and an old FW's: size and part, then the code
+ * ("16mm hammerlock" / "+ 3 link"), as before.
+ */
+function endLines(e: End, size: number, chain: boolean): [string, string] | null {
+  if (e.fitting === "none") return null;
+  const sz = e.fittingSize ? `${e.fittingSize}${/^\d+(\.\d+)?$/.test(e.fittingSize) ? "mm" : ""}` : "";
+  if (e.variant) return [fittingName(e), [sz, e.fittingCode].filter(Boolean).join(" ")];
+  const text = `${sz ? `${sz} ` : ""}${short[e.fitting]}${e.fittingCode ? ` ${e.fittingCode}` : ""}`.trim() || (chain ? `${size}mm` : FITTING_LABEL[e.fitting]);
+  const m = text.match(/^(.*?(?:hook|shackle|hammerlock|link))\s*(.*)$/);
+  return m ? [m[1]!, m[2]!] : [text, ""];
 }
+const oneLine = (lines: [string, string] | null) => (lines ? lines.filter(Boolean).join(" ") : "");
 
 const ropeText = (l: Leg) => l.rope.material === "chain" ? `${l.rope.size}mm ${gradeText(l.rope.grade)} chain` : `${l.rope.size}mm ${l.rope.construction} ${l.rope.finish}`;
 
-function EndText({ x, y, anchor, text }: { x: number; y: number; anchor: "start" | "middle" | "end"; text: string }) {
-  // Two lines: part, then its type code (anything after the part name).
-  const m = text.match(/^(.*?(?:hook|shackle|hammerlock|link))\s*(.*)$/);
-  const [a, b] = m ? [m[1]!, m[2]!] : [text, ""];
+function EndText({ x, y, anchor, lines: [a, b] }: { x: number; y: number; anchor: "start" | "middle" | "end"; lines: [string, string] }) {
+  // Two lines: the part, then the rest (its type code, or for a typed shackle or hook its size and code).
   return <text x={x} y={y} textAnchor={anchor} className="pd-label"><tspan x={x}>{a}</tspan>{b && <tspan x={x} dy={14} className="pd-label--quiet">{b}</tspan>}</text>;
 }
 
@@ -369,7 +396,7 @@ function EndAt({ at, dirDeg, e }: { at: { x: number; y: number }; dirDeg: number
   const f = FIT_LEN[e.fitting];
   return (
     <g transform={`translate(${at.x} ${at.y}) rotate(${dirDeg})`}>
-      <g transform={`translate(${-f} 0)`}><TermGlyph kind={e.term} /><FittingGlyph kind={e.fitting} /></g>
+      <g transform={`translate(${-f} 0)`}><TermGlyph kind={e.term} /><FittingGlyph kind={e.fitting} shape={fittingShape(e)} /></g>
     </g>
   );
 }
@@ -433,7 +460,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
             const lines = [
               `${n.size ? `${n.size}${/^\d+$/.test(n.size) ? "mm" : ""} ` : ""}${n.kind === "assembly" ? "masterlink assembly" : "masterlink"}`,
               n.code,
-              first ? endLabel(first.endA, first.rope.size, first.rope.material === "chain") : "",
+              first ? oneLine(endLines(first.endA, first.rope.size, first.rope.material === "chain")) : "",
               first ? `${hung.length} × ${ropeText(first)}` : "",
             ].filter(Boolean);
             return <text x={n.kind === "assembly" ? 40 : 36} y={-18} className="pd-label">{lines.map((t, k) => <tspan key={k} x={n.kind === "assembly" ? 40 : 36} dy={k ? 15 : 0} className={k ? "pd-label--quiet" : ""}>{t}</tspan>)}</text>;
@@ -455,8 +482,8 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
         const showRope = !fromNode && !legLabelSeen.has(rt);
         legLabelSeen.add(rt);
         const sel = isSel({ type: "leg", id: l.id });
-        const labA = endLabel(l.endA, l.rope.size, chain);
-        const labB = endLabel(l.endB, l.rope.size, chain);
+        const labA = endLines(l.endA, l.rope.size, chain);
+        const labB = endLines(l.endB, l.rope.size, chain);
         return (
           <g key={l.id} className={`pd-leg${sel ? " is-sel" : ""}`}>
             <g onPointerDown={onItemDown ? (e) => onItemDown(e, { type: "leg", id: l.id }) : undefined}>
@@ -470,8 +497,8 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
               return <circle key={w} cx={p.x} cy={p.y} r={13} className="pd-hit pd-endhit" onPointerDown={(e) => onItemDown(e, { type: "end", id: l.id, which: w })} />;
             })}
             {showRope && <text x={mid.x - nx * 18 * side} y={mid.y - ny * 18 * side + 5} textAnchor="middle" className="pd-label pd-label--quiet">{rt}</text>}
-            {labB && <EndText x={B.x + ux * 10} y={B.y + uy * 10 + (Math.abs(uy) > 0.5 ? 14 + (graph.legs.length > 2 && li % 2 ? 30 : 0) : 4)} anchor={Math.abs(uy) > 0.5 ? "middle" : "start"} text={labB} />}
-            {labA && !fromNode && <EndText x={A.x - ux * 10} y={A.y - uy * 10 + 4} anchor="end" text={labA} />}
+            {labB && <EndText x={B.x + ux * 10} y={B.y + uy * 10 + (Math.abs(uy) > 0.5 ? 14 + (graph.legs.length > 2 && li % 2 ? 30 : 0) : 4)} anchor={Math.abs(uy) > 0.5 ? "middle" : "start"} lines={labB} />}
+            {labA && !fromNode && <EndText x={A.x - ux * 10} y={A.y - uy * 10 + 4} anchor="end" lines={labA} />}
           </g>
         );
       })}

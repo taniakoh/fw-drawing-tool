@@ -79,9 +79,14 @@ describe("Custom drawing", () => {
     expect(g.legs.map((l) => l.a)).toEqual([{ node: g.nodes[0]!.id, slot: 0 }, { node: g.nodes[0]!.id, slot: 1 }]);
 
     // leg 2 is selected: a fitting goes on its bottom end, at the chain's size
-    await place(user, "Clevis grab hook");
-    expect(latest.drawing!.graph.legs[1]!.endB).toMatchObject({ fitting: "grab-hook", fittingSize: "16" });
+    // a hook goes on with no type picked (#54); its type brings its drawing, and its size is checked on its own list
+    await place(user, "Hook");
+    expect(latest.drawing!.graph.legs[1]!.endB).toMatchObject({ fitting: "hook", fittingSize: "16", variant: { name: "" } });
     expect(within(details()!).getByRole("heading", { name: "Leg 2, bottom end" })).toBeTruthy();
+    await pick(user, "Type", "Clevis grab hook");
+    expect(latest.drawing!.graph.legs[1]!.endB).toMatchObject({ fitting: "hook", fittingSize: "16", variant: { name: "Clevis grab hook", shape: "grab", unit: "mm" } });
+    expect(latest.drawing!.graph.legs[1]!.endB.notStock).toBeUndefined();
+    expect((within(details()!).getByRole("combobox", { name: "Fitting size" }) as HTMLInputElement).value).toBe("16mm");
     // chain takes no rope ends
     await place(user, "Thimble eye");
     expect(latest.drawing!.graph.legs[1]!.endB.term).toBe("none");
@@ -89,7 +94,7 @@ describe("Custom drawing", () => {
     await place(user, "Wire rope");
     await place(user, "Soft eye");
     expect(latest.drawing!.graph.legs[2]!.endB.term).toBe("soft-eye");
-    for (const part of ["Masterlink", "Solid thimble", "Closed spelter socket", "Open spelter socket", "Fused & tapered", "Seizing", "Stopper", "Hammerlock", "Link", "Shackle", "Eye hook", "Clevis hook"]) {
+    for (const part of ["Masterlink", "Solid thimble", "Closed spelter socket", "Open spelter socket", "Fused & tapered", "Seizing", "Stopper", "Hammerlock", "Link", "Shackle"]) {
       await place(user, part);
     }
     expect(latest.drawing!.graph.nodes).toHaveLength(2);

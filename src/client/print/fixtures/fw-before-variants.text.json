@@ -1,0 +1,106 @@
+[
+ {
+  "description": "4-leg 16mm (6x36 IWRC) galv, 25mm masterlink assembly, thimble eye both ends, 4.75T shackle Bow Sp on each leg, 2 mtr",
+  "materials": [
+   {
+    "item": "Wire rope, 16mm thick (6x36 IWRC galv)",
+    "qty": "16 m total",
+    "note": "4 legs × 2 m, × 2 sets, measured end to end"
+   },
+   {
+    "item": "Masterlink assembly 25mm",
+    "qty": "2"
+   },
+   {
+    "item": "Thimble 16mm (JIS)",
+    "qty": "16"
+   },
+   {
+    "item": "Ferrule 16mm aluminium",
+    "qty": "16"
+   },
+   {
+    "item": "Shackle 4.75T Bow Sp",
+    "qty": "8"
+   }
+  ],
+  "notes": [
+   {
+    "level": "info",
+    "about": "terminations",
+    "text": "16 ferrules added for the eyes (not drawn)."
+   }
+  ]
+ },
+ {
+  "description": "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 16mm clevis grab hook (LHS), legs 3-4 16mm clevis hook Bk, 6 mtr",
+  "materials": [
+   {
+    "item": "Chain, 16mm thick (alloy)",
+    "qty": "24 m total",
+    "note": "4 legs × 6 m, measured end to end"
+   },
+   {
+    "item": "Masterlink assembly 38mm",
+    "qty": "1"
+   },
+   {
+    "item": "Hammerlock 16mm + 3 link",
+    "qty": "4"
+   },
+   {
+    "item": "Clevis grab hook 16mm (LHS)",
+    "qty": "2"
+   },
+   {
+    "item": "Clevis hook 16mm Bk",
+    "qty": "2"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "description": null,
+  "materials": [
+   {
+    "item": "Chain, 16mm thick (alloy)",
+    "qty": "12 m total",
+    "note": "2 legs × 6 m, measured end to end"
+   },
+   {
+    "item": "Masterlink assembly 38mm",
+    "qty": "1"
+   },
+   {
+    "item": "Hammerlock 16mm + 3 link",
+    "qty": "2"
+   },
+   {
+    "item": "Eye hook 13mm Bk",
+    "qty": "1"
+   },
+   {
+    "item": "Shackle 2T Dee B/N",
+    "qty": "1",
+    "notStock": true
+   }
+  ],
+  "notes": [
+   {
+    "level": "warn",
+    "about": "bottom",
+    "text": "Leg 1: the eye hook is 13mm but the chain is 16mm.",
+    "fix": {
+     "label": "Make it 16mm",
+     "legs": [
+      "l1"
+     ],
+     "which": "b",
+     "set": {
+      "fittingSize": "16"
+     }
+    }
+   }
+  ]
+ }
+]

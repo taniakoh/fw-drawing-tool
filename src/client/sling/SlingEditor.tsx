@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, fittingList, layout, reflagFitting, withFittingSize, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
+  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, layout, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
   WIRE_ADDONS, WIRE_TERMS, withEyeSize, withFinish, withLegs, withMaterial, withRopeSize, withTerm,
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
@@ -14,6 +14,7 @@ import { FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./S
 import { CustomEditor, EyeSizeInput } from "./CustomEditor";
 import { EMPTY_GRAPH } from "../../shared/custom";
 import { PartPicker, usePartLists } from "../parts";
+import { FittingSizePicker, TypePicker } from "./FittingPickers";
 import { ropeSizeList } from "../../shared/parts";
 import "./sling.css";
 
@@ -57,6 +58,11 @@ const Choices = ({ count, label, children }: { count: number; label?: string; ch
 const glyphBox = (children: React.ReactNode, viewBox = "-38 -26 76 52", big = false) => (
   <svg viewBox={viewBox} width={big ? 132 : 84} height={big ? 72 : 46} className="sling-glyph">{children}</svg>
 );
+/** Copy one end's fitting (kind, type, size, code) onto another, keeping that end's termination. */
+const withFittingOf = (b: End, e: End): End => {
+  const { notStock: _, variant: __, ...rest } = b;
+  return { ...rest, fitting: e.fitting, fittingSize: e.fittingSize, fittingCode: e.fittingCode, ...(e.notStock ? { notStock: true } : {}), ...(e.variant ? { variant: e.variant } : {}) };
+};
 const fittingGlyph = (f: FittingKind) =>
   f === "none" ? undefined : glyphBox(<g transform="translate(-20 -4)"><FittingGlyph kind={f} /></g>, "-27 -20 54 42", true);
 
@@ -85,7 +91,8 @@ function TermChoices({ value, onPick, label, usual }: { value: TermKind; onPick:
   </>);
 }
 
-function FittingChoices({ options, value, onPick, label, usual }: { options: FittingKind[]; value: FittingKind; onPick: (f: FittingKind) => void; label: string; usual?: boolean }) {
+function FittingChoices({ options: given, value, onPick, label, usual }: { options: FittingKind[]; value: FittingKind; onPick: (f: FittingKind) => void; label: string; usual?: boolean }) {
+  const options = offered(given, value);
   return (
     <Choices count={options.length} label={label}>
       {options.map((f) => (
@@ -95,13 +102,13 @@ function FittingChoices({ options, value, onPick, label, usual }: { options: Fit
   );
 }
 
-/** Size and type code of a fitting, e.g. "4.75T" and "Bow Sp". */
-function FittingFields({ e, onChange, label, sizeHint }: { e: End; onChange: (e: End) => void; label: string; sizeHint?: string }) {
+/** A fitting's type (shackles and hooks, #54), size and Type code, e.g. "Bow SP", "4.75T" and "Gunnebo". */
+function FittingFields({ e, onChange, label, chainSize }: { e: End; onChange: (e: End) => void; label: string; chainSize?: number }) {
   return (
     <div className="guided__fields">
-      <PartPicker list={fittingList(e.fitting)} label={`${label} size`} value={e.fittingSize} notStock={e.notStock} placeholder={sizeHint}
-        onChange={(v, ns) => onChange(withFittingSize(e, v, ns))} />
-      <label>Type code<input aria-label={`${label} type code`} value={e.fittingCode} placeholder="e.g. Bk, Bow Sp" onChange={(x) => onChange({ ...e, fittingCode: x.target.value })} /></label>
+      <TypePicker e={e} label={`${label} type`} onChange={onChange} />
+      <FittingSizePicker e={e} label={`${label} size`} chainSize={chainSize} onChange={onChange} />
+      <label>Type code<input aria-label={`${label} type code`} value={e.fittingCode} placeholder={variantPartOf(e.fitting) ? "e.g. Gunnebo" : "e.g. + 3 link"} onChange={(x) => onChange({ ...e, fittingCode: x.target.value })} /></label>
     </div>
   );
 }
@@ -116,14 +123,15 @@ function EyeSizeField({ e, label, onChange }: { e: End; label: string; onChange:
 
 /** One row per leg when the bottom ends differ: the termination (wire) or the fitting with its size and code. */
 function PerLegEnds({ spec, part, onChange }: { spec: Spec; part: "term" | "fitting"; onChange: (i: number, e: End) => void }) {
-  const fittings = spec.rope.material === "chain" ? CHAIN_BOTTOMS : WIRE_ADDONS;
+  const chain = spec.rope.material === "chain";
+  const fittings = chain ? CHAIN_BOTTOMS : WIRE_ADDONS;
   // an eye size column once any leg has a soft eye at the bottom
   const eyes = part === "term" && spec.bottoms.some((b) => b.term === "soft-eye");
   return (
     <div className={`perleg perleg--${part}${eyes ? " perleg--eyes" : ""}`}>
       {/* Column heads said once, so the rows line up; each field still names its leg for screen readers. */}
       <div className="perleg__head" aria-hidden="true">
-        <span />{part === "term" ? <><span>Bottom end</span>{eyes && <span>Eye size (mm)</span>}</> : <><span>Fitting</span><span>Size</span><span>Type code</span></>}
+        <span />{part === "term" ? <><span>Bottom end</span>{eyes && <span>Eye size (mm)</span>}</> : <><span>Fitting</span><span>Type</span><span>Size</span><span>Type code</span></>}
       </div>
       {spec.bottoms.map((b, i) => (
         <div key={i} className="perleg__row" role="group" aria-label={`Leg ${i + 1}`}>
@@ -137,11 +145,11 @@ function PerLegEnds({ spec, part, onChange }: { spec: Spec; part: "term" | "fitt
             </>
           ) : (<>
             <select aria-label={`Leg ${i + 1} fitting`} value={b.fitting} onChange={(x) => onChange(i, { ...b, fitting: x.target.value as FittingKind })}>
-              {fittings.map((f) => <option key={f} value={f}>{FITTING_LABEL[f]}</option>)}
+              {offered(fittings, b.fitting).map((f) => <option key={f} value={f}>{FITTING_LABEL[f]}</option>)}
             </select>
             {b.fitting !== "none" && (<>
-              <PartPicker hideLabel list={fittingList(b.fitting)} label={`Leg ${i + 1} size`} value={b.fittingSize} notStock={b.notStock}
-                onChange={(v, ns) => onChange(i, withFittingSize(b, v, ns))} />
+              {variantPartOf(b.fitting) ? <TypePicker hideLabel e={b} label={`Leg ${i + 1} type`} onChange={(e) => onChange(i, e)} /> : <span />}
+              <FittingSizePicker hideLabel e={b} label={`Leg ${i + 1} size`} chainSize={chain ? spec.rope.size : undefined} onChange={(e) => onChange(i, e)} />
               <input aria-label={`Leg ${i + 1} type code`} placeholder="e.g. Bk" value={b.fittingCode} onChange={(x) => onChange(i, { ...b, fittingCode: x.target.value })} />
             </>)}
           </>)}
@@ -434,8 +442,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const setBottoms = (f: (e: End, i: number) => End) => setSpec({ ...spec, bottoms: spec.bottoms.map(f) });
     const setPerLeg = (on: boolean) => setSpec({ ...spec, bottomsPerLeg: on, bottoms: on ? spec.bottoms : spec.bottoms.map(() => spec.bottoms[0]!) });
     // Another kind of fitting takes its size from another list, so whether it is stock is worked out again.
-    const pickFitting = (e: End, f: FittingKind): End =>
-      f === e.fitting ? e : reflagFitting({ ...e, fitting: f, fittingSize: chain && !e.fittingSize ? String(spec.rope.size) : e.fittingSize }, lists);
+    const pickFitting = (e: End, f: FittingKind): End => withFitting(e, f, chain ? spec.rope.size : undefined, lists);
     const ns = (f: "size" | "construction" | "finish" | "grade") => !!spec.rope.notStock?.includes(f);
     // A masterlink and an assembly have their own size lists: the size kept across the switch is checked against the new one.
     const withHead = (sp: Spec, k: NodeKind): Spec => {
@@ -527,7 +534,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                 <h2 className="guided__q">{multi ? `What joins each chain leg to the ${spec.head === "none" ? "masterlink" : NODE_LABEL[spec.head].toLowerCase()}?` : "What's on the top of the chain?"}</h2>
                 <FittingChoices usual={usual} label="Top fitting" options={CHAIN_TOPS} value={spec.top.fitting} onPick={(f) => setSpec({ ...spec, top: pickFitting(spec.top, f) })} />
                 {spec.top.fitting !== "none" && (
-                  <FittingFields label={FITTING_LABEL[spec.top.fitting]} e={spec.top} sizeHint={String(spec.rope.size)} onChange={(e) => setSpec({ ...spec, top: e })} />
+                  <FittingFields label={FITTING_LABEL[spec.top.fitting]} e={spec.top} chainSize={spec.rope.size} onChange={(e) => setSpec({ ...spec, top: e })} />
                 )}
             </>)}
             {cur === "topEnd" && (<>
@@ -551,8 +558,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
               ) : (<>
                 <FittingChoices usual={usual} label="Bottom fitting" options={chain ? CHAIN_BOTTOMS : WIRE_ADDONS} value={b0.fitting} onPick={(f) => setBottoms((b) => pickFitting(b, f))} />
                 {b0.fitting !== "none" && (
-                  <FittingFields label={FITTING_LABEL[b0.fitting]} e={b0} sizeHint={chain ? String(spec.rope.size) : "e.g. 4.75T"}
-                    onChange={(e) => setBottoms((b) => ({ ...withFittingSize(b, e.fittingSize, !!e.notStock), fittingCode: e.fittingCode }))} />
+                  <FittingFields label={FITTING_LABEL[b0.fitting]} e={b0} chainSize={chain ? spec.rope.size : undefined}
+                    onChange={(e) => setBottoms((b) => withFittingOf(b, e))} />
                 )}
               </>)}
             </>) : null}

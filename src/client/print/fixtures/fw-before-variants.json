@@ -1,0 +1,501 @@
+{
+ "date": "2026-09-25",
+ "doNo": "09/1561",
+ "customer": "Altech",
+ "requiredBy": "2026-09-28",
+ "requiredTime": "11:00",
+ "ticks": {
+  "momTest": true,
+  "inHouseTest": false,
+  "supplierItems": true,
+  "tagOnly": false
+ },
+ "slings": [
+  {
+   "description": "4-leg 16mm (6x36 IWRC) galv, 25mm masterlink assembly, 4.75T bow shackles, 2 mtr",
+   "quantity": "2 sets",
+   "drawing": {
+    "source": "guided",
+    "spec": {
+     "legs": 4,
+     "rope": {
+      "material": "wire",
+      "size": 16,
+      "construction": "6x36 IWRC",
+      "finish": "galv",
+      "grade": ""
+     },
+     "head": "assembly",
+     "headSize": "25",
+     "headCode": "",
+     "top": {
+      "term": "thimble-eye",
+      "fitting": "none",
+      "fittingSize": "",
+      "fittingCode": ""
+     },
+     "bottoms": [
+      {
+       "term": "thimble-eye",
+       "fitting": "shackle",
+       "fittingSize": "4.75T",
+       "fittingCode": "Bow Sp"
+      },
+      {
+       "term": "thimble-eye",
+       "fitting": "shackle",
+       "fittingSize": "4.75T",
+       "fittingCode": "Bow Sp"
+      },
+      {
+       "term": "thimble-eye",
+       "fitting": "shackle",
+       "fittingSize": "4.75T",
+       "fittingCode": "Bow Sp"
+      },
+      {
+       "term": "thimble-eye",
+       "fitting": "shackle",
+       "fittingSize": "4.75T",
+       "fittingCode": "Bow Sp"
+      }
+     ],
+     "lengths": [
+      2,
+      2,
+      2,
+      2
+     ],
+     "qty": "2",
+     "unit": "sets"
+    },
+    "graph": {
+     "nodes": [
+      {
+       "id": "n1",
+       "kind": "assembly",
+       "size": "25",
+       "code": "",
+       "x": 300,
+       "y": 70
+      }
+     ],
+     "legs": [
+      {
+       "id": "l1",
+       "a": {
+        "node": "n1",
+        "slot": 0
+       },
+       "b": {
+        "x": 105,
+        "y": 360
+       },
+       "endA": {
+        "term": "thimble-eye",
+        "fitting": "none",
+        "fittingSize": "",
+        "fittingCode": ""
+       },
+       "endB": {
+        "term": "thimble-eye",
+        "fitting": "shackle",
+        "fittingSize": "4.75T",
+        "fittingCode": "Bow Sp"
+       },
+       "rope": {
+        "material": "wire",
+        "size": 16,
+        "construction": "6x36 IWRC",
+        "finish": "galv",
+        "grade": ""
+       },
+       "length": 2
+      },
+      {
+       "id": "l2",
+       "a": {
+        "node": "n1",
+        "slot": 1
+       },
+       "b": {
+        "x": 235,
+        "y": 360
+       },
+       "endA": {
+        "term": "thimble-eye",
+        "fitting": "none",
+        "fittingSize": "",
+        "fittingCode": ""
+       },
+       "endB": {
+        "term": "thimble-eye",
+        "fitting": "shackle",
+        "fittingSize": "4.75T",
+        "fittingCode": "Bow Sp"
+       },
+       "rope": {
+        "material": "wire",
+        "size": 16,
+        "construction": "6x36 IWRC",
+        "finish": "galv",
+        "grade": ""
+       },
+       "length": 2
+      },
+      {
+       "id": "l3",
+       "a": {
+        "node": "n1",
+        "slot": 2
+       },
+       "b": {
+        "x": 365,
+        "y": 360
+       },
+       "endA": {
+        "term": "thimble-eye",
+        "fitting": "none",
+        "fittingSize": "",
+        "fittingCode": ""
+       },
+       "endB": {
+        "term": "thimble-eye",
+        "fitting": "shackle",
+        "fittingSize": "4.75T",
+        "fittingCode": "Bow Sp"
+       },
+       "rope": {
+        "material": "wire",
+        "size": 16,
+        "construction": "6x36 IWRC",
+        "finish": "galv",
+        "grade": ""
+       },
+       "length": 2
+      },
+      {
+       "id": "l4",
+       "a": {
+        "node": "n1",
+        "slot": 3
+       },
+       "b": {
+        "x": 495,
+        "y": 360
+       },
+       "endA": {
+        "term": "thimble-eye",
+        "fitting": "none",
+        "fittingSize": "",
+        "fittingCode": ""
+       },
+       "endB": {
+        "term": "thimble-eye",
+        "fitting": "shackle",
+        "fittingSize": "4.75T",
+        "fittingCode": "Bow Sp"
+       },
+       "rope": {
+        "material": "wire",
+        "size": 16,
+        "construction": "6x36 IWRC",
+        "finish": "galv",
+        "grade": ""
+       },
+       "length": 2
+      }
+     ]
+    },
+    "finished": true
+   }
+  },
+  {
+   "description": "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, clevis grab hook, clevis hook, 6 mtr",
+   "quantity": "1 set",
+   "drawing": {
+    "source": "guided",
+    "spec": {
+     "legs": 4,
+     "rope": {
+      "material": "chain",
+      "size": 16,
+      "construction": "",
+      "finish": "",
+      "grade": "Alloy"
+     },
+     "head": "assembly",
+     "headSize": "38",
+     "headCode": "",
+     "top": {
+      "term": "none",
+      "fitting": "hammerlock",
+      "fittingSize": "16",
+      "fittingCode": "+ 3 link"
+     },
+     "bottoms": [
+      {
+       "term": "none",
+       "fitting": "grab-hook",
+       "fittingSize": "16",
+       "fittingCode": "(LHS)"
+      },
+      {
+       "term": "none",
+       "fitting": "grab-hook",
+       "fittingSize": "16",
+       "fittingCode": "(LHS)"
+      },
+      {
+       "term": "none",
+       "fitting": "clevis-hook",
+       "fittingSize": "16",
+       "fittingCode": "Bk"
+      },
+      {
+       "term": "none",
+       "fitting": "clevis-hook",
+       "fittingSize": "16",
+       "fittingCode": "Bk"
+      }
+     ],
+     "lengths": [
+      6,
+      6,
+      6,
+      6
+     ],
+     "qty": "1",
+     "unit": "sets",
+     "bottomsPerLeg": true
+    },
+    "graph": {
+     "nodes": [
+      {
+       "id": "n1",
+       "kind": "assembly",
+       "size": "38",
+       "code": "",
+       "x": 300,
+       "y": 70
+      }
+     ],
+     "legs": [
+      {
+       "id": "l1",
+       "a": {
+        "node": "n1",
+        "slot": 0
+       },
+       "b": {
+        "x": 105,
+        "y": 360
+       },
+       "endA": {
+        "term": "none",
+        "fitting": "hammerlock",
+        "fittingSize": "16",
+        "fittingCode": "+ 3 link"
+       },
+       "endB": {
+        "term": "none",
+        "fitting": "grab-hook",
+        "fittingSize": "16",
+        "fittingCode": "(LHS)"
+       },
+       "rope": {
+        "material": "chain",
+        "size": 16,
+        "construction": "",
+        "finish": "",
+        "grade": "Alloy"
+       },
+       "length": 6
+      },
+      {
+       "id": "l2",
+       "a": {
+        "node": "n1",
+        "slot": 1
+       },
+       "b": {
+        "x": 235,
+        "y": 360
+       },
+       "endA": {
+        "term": "none",
+        "fitting": "hammerlock",
+        "fittingSize": "16",
+        "fittingCode": "+ 3 link"
+       },
+       "endB": {
+        "term": "none",
+        "fitting": "grab-hook",
+        "fittingSize": "16",
+        "fittingCode": "(LHS)"
+       },
+       "rope": {
+        "material": "chain",
+        "size": 16,
+        "construction": "",
+        "finish": "",
+        "grade": "Alloy"
+       },
+       "length": 6
+      },
+      {
+       "id": "l3",
+       "a": {
+        "node": "n1",
+        "slot": 2
+       },
+       "b": {
+        "x": 365,
+        "y": 360
+       },
+       "endA": {
+        "term": "none",
+        "fitting": "hammerlock",
+        "fittingSize": "16",
+        "fittingCode": "+ 3 link"
+       },
+       "endB": {
+        "term": "none",
+        "fitting": "clevis-hook",
+        "fittingSize": "16",
+        "fittingCode": "Bk"
+       },
+       "rope": {
+        "material": "chain",
+        "size": 16,
+        "construction": "",
+        "finish": "",
+        "grade": "Alloy"
+       },
+       "length": 6
+      },
+      {
+       "id": "l4",
+       "a": {
+        "node": "n1",
+        "slot": 3
+       },
+       "b": {
+        "x": 495,
+        "y": 360
+       },
+       "endA": {
+        "term": "none",
+        "fitting": "hammerlock",
+        "fittingSize": "16",
+        "fittingCode": "+ 3 link"
+       },
+       "endB": {
+        "term": "none",
+        "fitting": "clevis-hook",
+        "fittingSize": "16",
+        "fittingCode": "Bk"
+       },
+       "rope": {
+        "material": "chain",
+        "size": 16,
+        "construction": "",
+        "finish": "",
+        "grade": "Alloy"
+       },
+       "length": 6
+      }
+     ]
+    },
+    "finished": true
+   }
+  },
+  {
+   "description": "2-leg 16mm alloy chain, eye hook and shackle (drawn in Custom)",
+   "quantity": "1 set",
+   "drawing": {
+    "source": "custom",
+    "spec": null,
+    "graph": {
+     "nodes": [
+      {
+       "id": "n1",
+       "kind": "assembly",
+       "size": "38",
+       "code": "",
+       "x": 300,
+       "y": 70
+      }
+     ],
+     "legs": [
+      {
+       "id": "l1",
+       "a": {
+        "node": "n1",
+        "slot": 0
+       },
+       "b": {
+        "x": 105,
+        "y": 360
+       },
+       "endA": {
+        "term": "none",
+        "fitting": "hammerlock",
+        "fittingSize": "16",
+        "fittingCode": "+ 3 link"
+       },
+       "endB": {
+        "term": "none",
+        "fitting": "eye-hook",
+        "fittingSize": "13",
+        "fittingCode": "Bk"
+       },
+       "rope": {
+        "material": "chain",
+        "size": 16,
+        "construction": "",
+        "finish": "",
+        "grade": "Alloy"
+       },
+       "length": 6
+      },
+      {
+       "id": "l2",
+       "a": {
+        "node": "n1",
+        "slot": 1
+       },
+       "b": {
+        "x": 235,
+        "y": 360
+       },
+       "endA": {
+        "term": "none",
+        "fitting": "hammerlock",
+        "fittingSize": "16",
+        "fittingCode": "+ 3 link"
+       },
+       "endB": {
+        "term": "none",
+        "fitting": "shackle",
+        "fittingSize": "2T",
+        "fittingCode": "Dee B/N",
+        "notStock": true
+       },
+       "rope": {
+        "material": "chain",
+        "size": 16,
+        "construction": "",
+        "finish": "",
+        "grade": "Alloy"
+       },
+       "length": 6
+      }
+     ]
+    },
+    "finished": true
+   }
+  }
+ ],
+ "requestor": "Terrence"
+}

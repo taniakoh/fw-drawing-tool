@@ -2,7 +2,7 @@
  * Custom drawing: the edits a requestor makes to a sling's Graph by hand. Pure functions, no UI.
  * A Guided drawing opened in Custom is edited here as it is: nothing is redrawn.
  */
-import { anchorPoint, CHAIN_START, end, endReach, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, withTerm } from "./sling.js";
+import { anchorPoint, CHAIN_START, end, endReach, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, withFitting, withTerm } from "./sling.js";
 
 /** What can be selected in a drawing. An end is a leg's top ("a") or bottom ("b"). */
 export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
@@ -143,11 +143,10 @@ export const setEnd = (g: Graph, id: string, which: "a" | "b", f: (e: End) => En
 /** A rope end dropped on a leg end. Chain takes no rope ends. */
 export const putTerm = (g: Graph, id: string, which: "a" | "b", term: TermKind): Graph =>
   g.legs.find((l) => l.id === id)?.rope.material === "chain" ? g : setEnd(g, id, which, (e) => withTerm(e, term));
-/** A fitting dropped on a leg end. A chain fitting starts at the chain's size, as in Guided. */
+/** A fitting dropped on a leg end. A chain fitting starts at the chain's size, as in Guided; a shackle or hook with no type. */
 export const putFitting = (g: Graph, id: string, which: "a" | "b", fitting: FittingKind): Graph => {
   const leg = g.legs.find((l) => l.id === id);
-  const chainSize = leg?.rope.material === "chain" ? String(leg.rope.size) : "";
-  return setEnd(g, id, which, (e) => ({ ...e, fitting, fittingSize: e.fittingSize || (fitting === "none" ? "" : chainSize) }));
+  return setEnd(g, id, which, (e) => withFitting(e, fitting, leg?.rope.material === "chain" ? leg.rope.size : undefined));
 };
 
 export function moveNode(g: Graph, id: string, p: Point): Graph {

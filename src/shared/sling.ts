@@ -3,7 +3,7 @@
  * Pure functions, no UI. Terms follow CONTEXT.md. Shapes carried over from the prototype (branch prototype/drawing).
  */
 
-import { ropeSizeList } from "./parts.js";
+import { PART_LISTS, ropeSizeList, variantTitle, type Shape, type Unit, type VisibleLists, type VisibleVariant } from "./parts.js";
 
 type RopeSizeList = ReturnType<typeof ropeSizeList>;
 
@@ -11,7 +11,11 @@ export type Material = "wire" | "chain";
 export type TermKind =
   | "none" | "thimble-eye" | "soft-eye" | "solid-thimble" | "closed-socket" | "open-socket"
   | "fused-tapered" | "seizing" | "plain" | "stopper";
-export type FittingKind = "none" | "hammerlock" | "link" | "eye-hook" | "clevis-hook" | "grab-hook" | "shackle";
+/**
+ * What can be fitted to a leg end. A shackle or hook has a Variant (its type). "eye-hook", "clevis-hook" and "grab-hook"
+ * are only on FWs saved before hooks had types (#54): they are drawn and described as they were, and no longer offered.
+ */
+export type FittingKind = "none" | "hammerlock" | "link" | "shackle" | "hook" | "eye-hook" | "clevis-hook" | "grab-hook";
 export type NodeKind = "masterlink" | "assembly";
 
 /**
@@ -21,10 +25,17 @@ export type NodeKind = "masterlink" | "assembly";
 export type RopeSpec = { material: Material; size: number; construction: string; finish: string; grade: string; notStock?: RopeField[] };
 export type RopeField = "size" | "construction" | "finish" | "grade";
 /**
+ * A shackle or hook's Variant (shown as its type), saved with the end as it was picked, with its drawing and unit, so
+ * later changes to the part lists never change a saved FW. `name` "": no type picked yet. `notStock`: typed in, not on
+ * the list; it is drawn with the part's usual shape and its size is free text.
+ */
+export type FittingVariant = { name: string; shape?: Shape; unit?: Unit; notStock?: boolean };
+/**
  * One end of a leg: the termination on the rope, and any fitting through it. `notStock`: the fitting size was typed in.
  * `eyeSize`: a soft eye's size in whole millimetres, when one was keyed in; without it the eye is the workshop's standard.
+ * `variant`: a shackle or hook's type. A shackle saved before types (#54) has none, and is drawn and described as it was.
  */
-export type End = { term: TermKind; fitting: FittingKind; fittingSize: string; fittingCode: string; notStock?: boolean; eyeSize?: number };
+export type End = { term: TermKind; fitting: FittingKind; fittingSize: string; fittingCode: string; notStock?: boolean; eyeSize?: number; variant?: FittingVariant };
 
 /** An eye size as typed: whole millimetres, or none for an empty box or anything that isn't a size. */
 export function parseEyeSize(text: string): number | undefined {
@@ -46,7 +57,7 @@ export const TERM_LEN: Record<TermKind, number> = {
   "fused-tapered": 22, seizing: 12, stopper: 14,
 };
 /** How far each fitting reaches beyond the termination, in drawing units. */
-export const FIT_LEN: Record<FittingKind, number> = { none: 0, hammerlock: 22, link: 18, "eye-hook": 46, "clevis-hook": 46, "grab-hook": 40, shackle: 34 };
+export const FIT_LEN: Record<FittingKind, number> = { none: 0, hammerlock: 22, link: 18, hook: 46, "eye-hook": 46, "clevis-hook": 46, "grab-hook": 40, shackle: 34 };
 /** How much of a leg's drawn length an end's parts take up. */
 export const endReach = (e: End) => TERM_LEN[e.term] + FIT_LEN[e.fitting];
 /** A leg end is either attached to a node (masterlink) or free at a point. */
@@ -101,13 +112,15 @@ export const TERM_LABEL: Record<TermKind, string> = {
   seizing: "Seizing", plain: "Plain", stopper: "Stopper",
 };
 export const FITTING_LABEL: Record<FittingKind, string> = {
-  none: "Nothing", hammerlock: "Hammerlock", link: "Link", "eye-hook": "Eye hook", "clevis-hook": "Clevis hook",
+  none: "Nothing", hammerlock: "Hammerlock", link: "Link", hook: "Hook", "eye-hook": "Eye hook", "clevis-hook": "Clevis hook",
   "grab-hook": "Clevis grab hook", shackle: "Shackle",
 };
 export const NODE_LABEL: Record<NodeKind, string> = { masterlink: "Masterlink", assembly: "Masterlink assembly" };
 /** Fittings offered at the bottom of a leg, by what the leg is made of. */
-export const WIRE_ADDONS: FittingKind[] = ["none", "shackle", "eye-hook", "clevis-hook"];
-export const CHAIN_BOTTOMS: FittingKind[] = ["clevis-hook", "grab-hook", "eye-hook", "shackle", "none"];
+export const WIRE_ADDONS: FittingKind[] = ["none", "shackle", "hook"];
+export const CHAIN_BOTTOMS: FittingKind[] = ["hook", "shackle", "none"];
+/** The fittings to offer for an end: an old FW's eye, clevis or grab hook stays offered on the end that has it. */
+export const offered = (options: FittingKind[], current: FittingKind) => (options.includes(current) ? options : [...options, current]);
 /** What joins a chain leg to the masterlink. */
 export const CHAIN_TOPS: FittingKind[] = ["hammerlock", "link", "none"];
 /** Wire rope terminations offered in Guided, in the order the paper form lists them. */
@@ -231,7 +244,7 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
       else if (e.term === "closed-socket" || e.term === "open-socket") add(`${TERM_LABEL[e.term]} for ${d}mm rope`);
       else if (e.term === "stopper") add(`Stopper ${d}mm`);
       if (l.rope.material === "wire" && EYES.includes(e.term)) add(`Ferrule ${d}mm aluminium`);
-      if (e.fitting !== "none") add(listItem(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode), !!e.notStock);
+      if (e.fitting !== "none") add(listItem(fittingName(e), e.fittingSize, e.fittingCode), !!e.notStock || !!e.variant?.notStock);
     }
   }
   for (const [k, c] of count) lines.push({ item: k, qty: String(c * qty), ...(notStock.has(k) ? { notStock: true } : {}) });
@@ -286,10 +299,14 @@ export function advice(g: Graph, qtyText: string): Advice[] {
       const where = which === "a" ? "top" : "bottom";
       const size = e.fittingSize.trim();
       const d = l.rope.size;
+      // a shackle or hook with no type yet: picked beside the question; nothing to fix in one click
+      if (e.variant && !e.variant.name.trim()) {
+        onLeg(`notype:${which}:${e.fitting}`, i, (who) => ({ level: "warn", about: where, text: forLegs(who, `the ${part} has no type.`) }));
+      }
       if (!size) {
         onLeg(`nosize:${which}:${e.fitting}`, i, (who) => ({ level: "warn", about: where, text: forLegs(who, `the ${part} has no size.`) }));
-      } else if (l.rope.material === "chain" && e.fitting !== "shackle" && /^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
-        // Shackles are rated in tonnes, so only chain fittings sized in mm are compared with the chain.
+      } else if (l.rope.material === "chain" && sizedInMm(e) && /^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
+        // Only chain fittings sized in mm are compared with the chain: shackles and hoist hooks are rated in tonnes.
         onLeg(`size:${which}:${e.fitting}:${size}:${d}`, i, (who, legIds) => ({
           level: "warn", about: where, text: forLegs(who, `the ${part} is ${sized(size)} but the chain is ${d}mm.`),
           fix: { label: `Make it ${d}mm`, legs: legIds, which, set: { fittingSize: String(d) } },
@@ -406,7 +423,8 @@ export function withMaterial(s: Spec, m: Material): Spec {
   if (m === s.rope.material) return s;
   if (m === "wire") return { ...s, rope: newSpec().rope, top: end("thimble-eye"), bottoms: s.bottoms.map(() => end("thimble-eye")) };
   const d = String(CHAIN_START.size);
-  return { ...s, rope: CHAIN_START, top: end("none", "hammerlock", d), bottoms: s.bottoms.map(() => end("none", "clevis-hook", d)) };
+  // a hook below, its type not picked: nothing is preselected (#54)
+  return { ...s, rope: CHAIN_START, top: end("none", "hammerlock", d), bottoms: s.bottoms.map(() => ({ ...end("none", "hook", d), variant: { name: "" } })) };
 }
 
 /**
@@ -416,7 +434,8 @@ export function withMaterial(s: Spec, m: Material): Spec {
 export function withRopeSize(s: Spec, size: number, lists?: FittingLists): Spec {
   if (s.rope.material !== "chain") return { ...s, rope: { ...s.rope, size } };
   const follow = (e: End): End => {
-    if (e.fitting === "none" || (e.fittingSize !== "" && e.fittingSize !== String(s.rope.size))) return e;
+    // a fitting rated in tonnes doesn't go by the chain's size
+    if (e.fitting === "none" || e.fitting === "shackle" || e.variant?.unit === "T" || (e.fittingSize !== "" && e.fittingSize !== String(s.rope.size))) return e;
     const moved = { ...e, fittingSize: String(size) };
     return lists ? reflagFitting(moved, lists) : moved;
   };
@@ -424,29 +443,112 @@ export function withRopeSize(s: Spec, size: number, lists?: FittingLists): Spec 
 }
 
 const ropeShort = (r: RopeSpec) => (r.material === "chain" ? `${r.size}mm ${gradeText(r.grade)} chain`.replace(/\s+/g, " ") : `${r.size}mm (${r.construction}) ${r.finish}`.trim());
-const fittingText = (e: End) => partText(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode);
+/**
+ * A fitting in the description line. One with a type reads part, type, size, Type code: "shackle Bow SP 4.75T Gunnebo",
+ * "safety eye Bk hook 13mm". Others (and an old FW's) read as before: "16mm hammerlock + 3 link", "4.75T shackle Bow Sp".
+ */
+const fittingText = (e: End) => {
+  if (!e.variant) return partText(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode);
+  const t = [fittingName(e), e.fittingSize ? sized(e.fittingSize) : "", e.fittingCode].filter(Boolean).join(" ");
+  return t.charAt(0).toLowerCase() + t.slice(1);
+};
 /** "thimble eye", "500mm soft eye". */
 const termText = (e: End) => `${e.eyeSize ? `${e.eyeSize}mm ` : ""}${TERM_LABEL[e.term].toLowerCase()}`;
 const sameTerm = (a: End, b: End) => a.term === b.term && a.eyeSize === b.eyeSize;
-const sameEnd = (a: End, b: End) => sameTerm(a, b) && a.fitting === b.fitting && a.fittingSize === b.fittingSize && a.fittingCode === b.fittingCode;
+const sameEnd = (a: End, b: End) => sameTerm(a, b) && a.fitting === b.fitting && a.fittingSize === b.fittingSize && a.fittingCode === b.fittingCode
+  && !!a.variant === !!b.variant && a.variant?.name === b.variant?.name;
 /** A fitting size picked from its part list, or typed in (not stock). */
 export function withFittingSize(e: End, size: string, notStock: boolean): End {
   const { notStock: _, ...rest } = e;
   return notStock ? { ...rest, fittingSize: size, notStock } : { ...rest, fittingSize: size };
 }
-/** Which part list a fitting's size comes from. Shackles are rated in tonnes; hooks and links go by the chain they fit. */
+/**
+ * Which part list a fitting's size comes from when it has no type: a hammerlock's own list, and for an old FW's
+ * shackle or hook every size their types come in. Shackles are rated in tonnes; hooks and links go by the chain they fit.
+ */
 export const fittingList = (f: FittingKind): "hammerlockSizes" | "shackleRatings" | "hookSizes" =>
   f === "hammerlock" ? "hammerlockSizes" : f === "shackle" ? "shackleRatings" : "hookSizes";
-/** The fitting part lists as pickers offer them (hidden entries left out). */
-export type FittingLists = Record<ReturnType<typeof fittingList>, string[]>;
+/** The fitting part lists as pickers offer them (hidden entries left out), with the shackle and hook types. */
+export type FittingLists = Pick<VisibleLists, ReturnType<typeof fittingList> | "variants">;
+
+/** The part type whose Variants a fitting is picked from: shackles and hooks. An old FW's eye hook has none. */
+export const variantPartOf = (f: FittingKind): "shackle" | "hook" | null => (f === "shackle" || f === "hook" ? f : null);
+/** The drawing a part takes when its type doesn't say: an old FW's eye, clevis or grab hook keeps its own. */
+const USUAL_SHAPE: Partial<Record<FittingKind, Shape>> = { shackle: "bow", hook: "eye", "eye-hook": "eye", "clevis-hook": "clevis", "grab-hook": "grab" };
+/** How a shackle or hook is drawn: its type's shape, else its part's usual one. Undefined for a hammerlock or link. */
+export const fittingShape = (e: Pick<End, "fitting" | "variant">): Shape | undefined => e.variant?.shape ?? USUAL_SHAPE[e.fitting];
+/** A fitting's name: "Shackle Bow SP", "Safety eye Bk hook", "Shackle ?" before a type is picked; "Hammerlock", or an old FW's "Eye hook". */
+export function fittingName(e: Pick<End, "fitting" | "variant">): string {
+  const part = variantPartOf(e.fitting);
+  return part && e.variant ? variantTitle(part, e.variant.name.trim() || "?") : FITTING_LABEL[e.fitting];
+}
 /**
- * A fitting whose size or kind changed without being picked (it followed the chain size, or another kind was chosen):
- * not stock again by whether its size is on the list for its kind.
+ * Whether a fitting's size is in mm, so it can be compared with the chain: a type sized in mm, or (on an old FW, or a
+ * hammerlock or link) anything but a shackle. A typed-in or missing type says nothing, so it isn't compared.
+ */
+const sizedInMm = (e: End) => (e.variant ? e.variant.unit === "mm" : e.fitting !== "shackle");
+const findVariant = (lists: FittingLists, part: "shackle" | "hook", name: string): VisibleVariant | undefined =>
+  lists.variants.find((v) => v.part === part && v.name.toLowerCase() === name.trim().toLowerCase());
+
+/**
+ * The sizes a fitting's size picker offers, and their unit: its type's own sizes; before a type is picked, every size
+ * that part's types come in; a hammerlock's or an old FW's fitting, its list. Null when the size is free text (a
+ * typed-in type). A type no longer on the lists offers nothing, so any size is not stock.
+ */
+export function fittingSizes(e: Pick<End, "fitting" | "variant">, lists: FittingLists): { sizes: string[]; unit?: Unit } | null {
+  const part = variantPartOf(e.fitting);
+  if (!part || !e.variant) return { sizes: lists[fittingList(e.fitting)], unit: PART_LISTS[fittingList(e.fitting)].unit };
+  if (e.variant.notStock) return null;
+  if (!e.variant.name.trim()) {
+    const all = lists.variants.filter((v) => v.part === part);
+    // hooks come in mm and tonnes: a plain number reads as mm ("16mm"), and "2T" stays as it is
+    const unit = all.every((v) => v.unit === all[0]?.unit) ? all[0]?.unit : "mm";
+    return { sizes: [...new Set(all.flatMap((v) => v.sizes))], unit };
+  }
+  const v = findVariant(lists, part, e.variant.name);
+  return { sizes: v?.sizes ?? [], unit: v?.unit ?? e.variant.unit };
+}
+/**
+ * A fitting whose size, kind or type changed without the size being picked (it followed the chain size, or another
+ * kind or type was chosen): not stock again by whether its size is on the list it now picks from. A typed-in type's
+ * size is free text, so never flagged on its own: the type is.
  */
 export function reflagFitting(e: End, lists: FittingLists): End {
   const size = e.fittingSize.trim().toLowerCase().replace(/mm$/, "");
-  const onList = e.fitting === "none" || !size || lists[fittingList(e.fitting)].some((v) => v.toLowerCase() === size);
+  const opts = e.fitting === "none" ? null : fittingSizes(e, lists);
+  const onList = !opts || !size || opts.sizes.some((v) => v.toLowerCase() === size);
   return withFittingSize(e, e.fittingSize, !onList);
+}
+/** Whether a size can be one in this unit: "16" or "16mm" in mm, "4.75T" in tonnes. An empty size fits any. */
+const fitsUnit = (size: string, unit: Unit) => !size.trim() || (unit === "T" ? /t$/i.test(size.trim()) : /^\d+(\.\d+)?(mm)?$/i.test(size.trim()));
+
+/**
+ * Another kind of fitting on an end. A shackle or hook starts with no type (nothing is preselected) and no size, but
+ * a hook on chain starts at the chain's size; other kinds keep the size, or take the chain's when they had none.
+ * Without the part lists nothing is flagged again (Custom's drop, where the size is picked after).
+ */
+export function withFitting(e: End, f: FittingKind, chainSize?: number, lists?: FittingLists): End {
+  if (f === e.fitting) return e;
+  const { variant: _, ...rest } = e;
+  const typed = variantPartOf(f) !== null;
+  const chain = chainSize ? String(chainSize) : "";
+  const size = f === "none" ? e.fittingSize : typed ? (f === "hook" ? chain : "") : e.fittingSize || chain;
+  const next: End = { ...rest, fitting: f, fittingSize: size, ...(typed ? { variant: { name: "" } } : {}) };
+  return lists ? reflagFitting(next, lists) : next;
+}
+
+/**
+ * Pick a shackle or hook's type: one on the list (it brings its drawing and unit), one typed in (not stock), or none
+ * (""). The size is checked against the new type's sizes, and cleared if it is in the other unit ("16" on a tonnes type).
+ */
+export function withVariant(e: End, name: string, notStock: boolean, lists: FittingLists): End {
+  const part = variantPartOf(e.fitting);
+  if (!part) return e;
+  const v = notStock ? undefined : findVariant(lists, part, name);
+  const variant: FittingVariant = v ? { name: v.name, shape: v.shape, unit: v.unit }
+    : name.trim() ? { name: name.trim(), shape: USUAL_SHAPE[part], notStock: true } : { name: "" };
+  const size = v && !fitsUnit(e.fittingSize, v.unit) ? "" : e.fittingSize;
+  return reflagFitting({ ...e, variant, fittingSize: size }, lists);
 }
 const mtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
 

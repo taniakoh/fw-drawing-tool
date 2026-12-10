@@ -8,12 +8,13 @@ import {
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
-  CHAIN_START, parseEyeSize, fittingList, FITTING_LABEL, flagRope, withFinish, NODE_LABEL, reflagFitting, TERM_LABEL, withEyeSize, withFittingSize, withTerm, WIRE_TERMS,
+  CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, withFinish, NODE_LABEL, offered, TERM_LABEL, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
   type End, type FittingKind, type Graph, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
 import { PartPicker, usePartLists } from "../parts";
 import { ropeSizeList } from "../../shared/parts";
+import { FittingSizePicker, TypePicker } from "./FittingPickers";
 import { FittingGlyph, lengthKey, NodeGlyph, SlingSvg, TermGlyph, type LengthEvents } from "./SlingSvg";
 
 /** What a pick-and-click places. */
@@ -24,7 +25,7 @@ type Tool =
   | { t: "fit"; kind: FittingKind };
 
 const sameTool = (a: Tool | null, b: Tool) => !!a && JSON.stringify(a) === JSON.stringify(b);
-const FITTINGS: FittingKind[] = ["hammerlock", "link", "shackle", "eye-hook", "clevis-hook", "grab-hook"];
+const FITTINGS: FittingKind[] = ["hammerlock", "link", "shackle", "hook"];
 /** "Plain" is what clearing an end gives, so it isn't a part to place. */
 const PLACE_TERMS = WIRE_TERMS.filter((t) => t !== "plain");
 const MASTERLINK = (kind: NodeKind) => ({ id: "", kind, size: "", code: "", x: 0, y: 0 });
@@ -487,12 +488,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
               ...(r.material === "chain" ? { endA: withTerm(l.endA, "none"), endB: withTerm(l.endB, "none") } : {}),
             })))} />
             {g.legs.length > 1 && <Button onClick={() => done(ropeForAll(g, leg.id), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
-            <EndFields title="Top end" e={leg.endA} chain={leg.rope.material === "chain"} onChange={(x) => panelEdit("endA")(setEnd(g, leg.id, "a", () => x))} />
-            <EndFields title="Bottom end" e={leg.endB} chain={leg.rope.material === "chain"} onChange={(x) => panelEdit("endB")(setEnd(g, leg.id, "b", () => x))} />
+            <EndFields title="Top end" e={leg.endA} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined} onChange={(x) => panelEdit("endA")(setEnd(g, leg.id, "a", () => x))} />
+            <EndFields title="Bottom end" e={leg.endB} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined} onChange={(x) => panelEdit("endB")(setEnd(g, leg.id, "b", () => x))} />
           </>)}
           {leg && details.type === "end" && (<>
             <h3 className="cust__title">Leg {legNo}, {details.which === "a" ? "top" : "bottom"} end</h3>
-            <EndFields e={details.which === "a" ? leg.endA : leg.endB} chain={leg.rope.material === "chain"}
+            <EndFields e={details.which === "a" ? leg.endA : leg.endB} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined}
               onChange={(x) => panelEdit("end")(setEnd(g, leg.id, details.which, () => x))} />
           </>)}
           <Button variant="danger" onClick={removeSel}>
@@ -542,9 +543,10 @@ export function EyeSizeInput({ e, label, onChange }: { e: End; label?: string; o
       value={e.eyeSize ?? ""} onChange={(x) => onChange(withEyeSize(e, parseEyeSize(x.target.value)))} />
   );
 }
-/** A leg end: the rope end (wire only) and any fitting on it, with the fitting's size and type code. */
-function EndFields({ title, e, chain, onChange }: { title?: string; e: End; chain: boolean; onChange: (e: End) => void }) {
+/** A leg end: the rope end (wire only) and any fitting on it, with a shackle or hook's type, the size and the Type code. */
+function EndFields({ title, e, chainSize, onChange }: { title?: string; e: End; chainSize?: number; onChange: (e: End) => void }) {
   const { lists } = usePartLists();
+  const chain = chainSize !== undefined;
   const terms: TermKind[] = [...new Set<TermKind>([...WIRE_TERMS, e.term])].filter((t) => t !== "none");
   const body = (<>
     {!chain && (
@@ -559,14 +561,14 @@ function EndFields({ title, e, chain, onChange }: { title?: string; e: End; chai
       <label>Eye size (mm)<EyeSizeInput e={e} onChange={onChange} /></label>
     )}
     <label>Fitting
-      <select value={e.fitting} onChange={(x) => onChange(reflagFitting({ ...e, fitting: x.target.value as FittingKind }, lists))}>
-        {(["none", ...FITTINGS] as FittingKind[]).map((f) => <option key={f} value={f}>{FITTING_LABEL[f]}</option>)}
+      <select value={e.fitting} onChange={(x) => onChange(withFitting(e, x.target.value as FittingKind, chainSize, lists))}>
+        {offered(["none", ...FITTINGS], e.fitting).map((f) => <option key={f} value={f}>{FITTING_LABEL[f]}</option>)}
       </select>
     </label>
     {e.fitting !== "none" && (<>
-      <PartPicker list={fittingList(e.fitting)} label="Fitting size" value={e.fittingSize} notStock={e.notStock} placeholder={chain ? "e.g. 16" : "e.g. 4.75T"}
-        onChange={(v, notStock) => onChange(withFittingSize(e, v, notStock))} />
-      <label>Type code<input value={e.fittingCode} placeholder="e.g. Bk, Bow Sp" onChange={(x) => onChange({ ...e, fittingCode: x.target.value })} /></label>
+      <TypePicker e={e} label="Type" onChange={onChange} />
+      <FittingSizePicker e={e} label="Fitting size" chainSize={chainSize} onChange={onChange} />
+      <label>Type code<input value={e.fittingCode} placeholder={variantPartOf(e.fitting) ? "e.g. Gunnebo" : "e.g. + 3 link"} onChange={(x) => onChange({ ...e, fittingCode: x.target.value })} /></label>
     </>)}
   </>);
   return title ? <fieldset className="cust__end"><legend>{title}</legend>{body}</fieldset> : body;

@@ -155,7 +155,7 @@ export function visibleLists(entries: PartEntry[]): VisibleLists {
     const sizes = entries.filter((s) => s.list === "variantSizes" && s.parent === e.id && !s.hidden).map((s) => s.value);
     variants.push({ id: e.id, part, name: e.value, shape: e.shape ?? VARIANT_PARTS[part].shapes[0]!, unit: unitOfVariant(e), sizes });
   }
-  // Until the fitting pickers ask for a Variant (#54), a shackle or hook picks from every size its Variants come in.
+  // A shackle or hook with no type (saved before types, #54, or not picked yet) picks from every size its Variants come in.
   // Hook and link sizes are the hooks sized in mm; links go by the chain they fit.
   const of = (part: VariantPart, unit?: Unit) => variants.filter((v) => v.part === part && (!unit || v.unit === unit)).map((v) => v.sizes);
   if (variants.some((v) => v.part === "shackle")) out.shackleRatings = union(of("shackle"));
