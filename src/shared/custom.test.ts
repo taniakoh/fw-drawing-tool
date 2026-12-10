@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, nudgeLength, putFitting, putTerm, remove, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView } from "./custom.js";
-import { anchorPoint, layout, materials, SAMPLE_SPECS, type Graph } from "./sling.js";
+import { addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, nudgeLength, putFitting, putTerm, remove, setEnd, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView } from "./custom.js";
+import { anchorPoint, end, layout, materials, SAMPLE_SPECS, withEyeSize, type Graph } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
 function handDrawnSingmar(): Graph {
@@ -49,6 +49,13 @@ describe("Custom drawing", () => {
     const c = addLeg(EMPTY_GRAPH, "chain", { x: 300, y: 100 }, { x: 300, y: 400 });
     expect(putTerm(c.graph, c.id, "b", "soft-eye")).toBe(c.graph);
     expect(putFitting(c.graph, c.id, "b", "grab-hook").legs[0]!.endB).toMatchObject({ fitting: "grab-hook", fittingSize: "16" });
+  });
+
+  it("drops a soft eye's size when another rope end is dropped on it (#51)", () => {
+    const w = addLeg(EMPTY_GRAPH, "wire", { x: 70, y: 150 }, { x: 530, y: 150 });
+    const soft = setEnd(putTerm(w.graph, w.id, "b", "soft-eye"), w.id, "b", (e) => withEyeSize(e, 500));
+    expect(soft.legs[0]!.endB.eyeSize).toBe(500);
+    expect(putTerm(soft, w.id, "b", "thimble-eye").legs[0]!.endB).toEqual(end("thimble-eye"));
   });
 
   it("moves masterlinks with their legs, moves loose ends, and attaches a loose end let go on a masterlink", () => {

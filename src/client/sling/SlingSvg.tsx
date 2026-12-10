@@ -1,6 +1,6 @@
 // Draws a sling graph as a line drawing, like the paper FW. Read-only drawings crop to what is drawn.
 import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
-import { anchorPoint, endReach, FIT_LEN, FITTING_LABEL, gradeText, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
+import { anchorPoint, endReach, FIT_LEN, FITTING_LABEL, gradeText, TERM_LEN, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
 
 import { stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
 export type { Target };
@@ -12,8 +12,9 @@ export type { Target };
 // FIT_LEN and the masterlink attach points) so legs and labels never move when a drawing changes.
 // See them all at /?parts (PartSheet.tsx).
 
-/** The pressed sleeve that closes an eye, from x to x + 12. */
-const Ferrule = ({ x }: { x: number }) => <rect x={x} y={-5} width={12} height={10} rx={2} />;
+/** The pressed sleeve that closes an eye, from x to x + FERRULE_LEN. */
+const FERRULE_LEN = 12;
+const Ferrule = ({ x }: { x: number }) => <rect x={x} y={-5} width={FERRULE_LEN} height={10} rx={2} />;
 /** A thimble: straight sides from the rope to a round end at x = 0 (the workshop draws it as a triangle). */
 const THIMBLE = "M-28 0 L-10 -10 C-3 -10.5 0 -5.5 0 0 C0 5.5 -3 10.5 -10 10 Z";
 /** A spelter socket's basket, narrow where the rope goes in. */
@@ -200,6 +201,28 @@ function measure(g: Graph, l: Leg): Omit<LengthDimension, "legs" | "kind"> {
   return { text: l.length ? `${l.length} m` : "? m", from, to };
 }
 
+/** A soft eye's size on the drawing (#51): from the eye's tip to where its ferrule starts. `which`: the leg's top ("a") or bottom ("b") end. */
+export type EyeDimension = { leg: string; which: "a" | "b"; text: string; from: Pt; to: Pt };
+/** The drawn soft eye, tip to ferrule. It is symbolic: it stays this long whatever size is keyed in. */
+const SOFT_EYE_LEN = TERM_LEN["soft-eye"] - FERRULE_LEN;
+
+/** The eye dimensions a sling gets: one for every soft eye with a size keyed in; none for the workshop's standard eye. */
+export function eyeDimensions(g: Graph): EyeDimension[] {
+  const out: EyeDimension[] = [];
+  for (const l of g.legs) {
+    const { A, B, ux, uy } = legGeometry(g, l);
+    for (const which of ["a", "b"] as const) {
+      const e = which === "a" ? l.endA : l.endB;
+      if (e.term !== "soft-eye" || !e.eyeSize) continue;
+      // in from the leg's end along the leg: past any fitting through the eye to its tip, then the eye's length
+      const [p, dir] = which === "a" ? [A, 1] : [B, -1];
+      const at = (k: number) => ({ x: p.x + ux * k * dir, y: p.y + uy * k * dir });
+      out.push({ leg: l.id, which, text: `${e.eyeSize}mm`, from: at(FIT_LEN[e.fitting]), to: at(FIT_LEN[e.fitting] + SOFT_EYE_LEN) });
+    }
+  }
+  return out;
+}
+
 /** A length arrow that can be taken hold of in Custom (#45): which end of the dimension, what it stretches, its name. */
 type ArrowHandle = { at: "from" | "to"; h: LengthHandle; label: string };
 /** Taking hold of a length arrow, with the pointer or the keyboard. */
@@ -238,31 +261,71 @@ function resizeCursor(ux: number, uy: number) {
   return ux * uy > 0 ? "nwse-resize" : "nesw-resize";
 }
 
+/** The side of a leg away from the middle of the drawing (above a level leg), as a unit normal: where its dimensions go. */
+function outward(from: Pt, to: Pt, cx: number): Pt {
+  const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
+  const midX = (from.x + to.x) / 2;
+  const away = Math.abs(uy) > 0.3 ? Math.sign(-uy) !== Math.sign(midX - cx || -1) : ux > 0;
+  return away ? { x: uy, y: -ux } : { x: -uy, y: ux };
+}
+/** One look for every dimension: the gap before an extension line starts, how far it runs past the dimension line, the arrowheads. */
+const DIM = { GAP: 6, PAST: 5, AH: 9, AW: 3.5 };
+/** An arrowhead with its tip at `tip`, pointing back along `u` (dir 1) or along it (dir -1). */
+const arrowPath = (tip: Pt, u: Pt, n: Pt, dir: 1 | -1) => {
+  const bx = tip.x + u.x * DIM.AH * dir, by = tip.y + u.y * DIM.AH * dir;
+  return `M${tip.x} ${tip.y} L${bx + n.x * DIM.AW} ${by + n.y * DIM.AW} L${bx - n.x * DIM.AW} ${by - n.y * DIM.AW} Z`;
+};
+/** Half the level text's box (about 9 per character, 18 high, on screen), measured along the unit direction v. */
+const textHalf = (text: string, v: Pt, perChar = 9, high = 18) => Math.abs(v.x) * (text.length * perChar + 10) / 2 + Math.abs(v.y) * high / 2;
+/** The text's box as printed, where the lettering is larger: what an eye's size has to clear in its tight spot. */
+const printedHalf = (text: string, v: Pt) => textHalf(text, v, 14, 30);
+/** How far out a leg's length dimension sits; further when an eye dimension sits under it. */
+const LENGTH_OFF = 34, LENGTH_OFF_OVER_EYE = 56;
+
+/**
+ * A soft eye's size, as a short dimension on the leg's outer side, closer in than the length (#51). Too short to
+ * break for its text, so the size sits just outside the line, in from the tip so it clears the length's extension line.
+ */
+function EyeDim({ d, n }: { d: EyeDimension; n: Pt }) {
+  const OFF = 14;
+  const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) || 1;
+  const u = { x: (d.to.x - d.from.x) / len, y: (d.to.y - d.from.y) / len };
+  const at = (p: Pt, k: number) => ({ x: p.x + n.x * k, y: p.y + n.y * k });
+  const a = at(d.from, OFF), b = at(d.to, OFF);
+  const ext = (q: Pt) => { const s = at(q, DIM.GAP), e = at(q, OFF + DIM.PAST); return <line className="pd-dim__ext" x1={s.x} y1={s.y} x2={e.x} y2={e.y} />; };
+  const across = OFF + 4 + printedHalf(d.text, n), along = 6 + printedHalf(d.text, u);
+  const c = { x: d.from.x + u.x * along + n.x * across, y: d.from.y + u.y * along + n.y * across };
+  return (
+    <g className="pd-dim" role="group" aria-label={`Eye ${d.text}, ${d.which === "a" ? "top" : "bottom"} end`}>
+      {ext(d.from)}{ext(d.to)}
+      <line className="pd-dim__line" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+      <path className="pd-dim__arrow" d={arrowPath(a, u, n, 1)} />
+      <path className="pd-dim__arrow" d={arrowPath(b, u, n, -1)} />
+      <text x={c.x} y={c.y + 5.5} textAnchor="middle" className="pd-len">{d.text}</text>
+    </g>
+  );
+}
+
 /**
  * A length dimension as a technical drawing has it: extension lines from the measured points, a dimension line
  * parallel to them with an arrowhead at each end, and the length kept level in a break in the line. It sits on the
  * side away from the middle of the drawing (above a horizontal leg), clear of the parts.
  */
-function Dimension({ d, cx, handles = [], value, events }: { d: LengthDimension; cx: number; handles?: ArrowHandle[]; value?: number; events?: LengthEvents }) {
+function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events }: { d: LengthDimension; cx: number; off?: number; handles?: ArrowHandle[]; value?: number; events?: LengthEvents }) {
   const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) || 1;
   const ux = (d.to.x - d.from.x) / len, uy = (d.to.y - d.from.y) / len;
-  let nx = -uy, ny = ux;
-  const midX = (d.from.x + d.to.x) / 2;
-  const away = Math.abs(nx) > 0.3 ? Math.sign(nx) !== Math.sign(midX - cx || -1) : ny > 0;
-  if (away) { nx = -nx; ny = -ny; }
-  const OFF = 34, GAP = 6, PAST = 5, AH = 9, AW = 3.5;
+  const { x: nx, y: ny } = outward(d.from, d.to, cx);
+  const { GAP, PAST, AH } = DIM;
   const at = (p: Pt, k: number) => ({ x: p.x + nx * k, y: p.y + ny * k });
-  const a = at(d.from, OFF), b = at(d.to, OFF);
+  const a = at(d.from, off), b = at(d.to, off);
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   // half the break: enough that the level text's box clears the slanted line
   const tw = d.text.length * 9 + 10, th = 18;
   const half = Math.min(len / 2 - AH, Math.abs(ux) * tw / 2 + Math.abs(uy) * th / 2);
   const p = (k: number) => ({ x: mid.x + ux * k, y: mid.y + uy * k });
-  const arrow = (tip: Pt, dir: 1 | -1) => {
-    const bx = tip.x + ux * AH * dir, by = tip.y + uy * AH * dir;
-    return `M${tip.x} ${tip.y} L${bx + nx * AW} ${by + ny * AW} L${bx - nx * AW} ${by - ny * AW} Z`;
-  };
-  const ext = (q: Pt) => { const s = at(q, GAP), e = at(q, OFF + PAST); return <line className="pd-dim__ext" x1={s.x} y1={s.y} x2={e.x} y2={e.y} />; };
+  const arrow = (tip: Pt, dir: 1 | -1) => arrowPath(tip, { x: ux, y: uy }, { x: nx, y: ny }, dir);
+  const ext = (q: Pt) => { const s = at(q, GAP), e = at(q, off + PAST); return <line className="pd-dim__ext" x1={s.x} y1={s.y} x2={e.x} y2={e.y} />; };
   const [l1, l2] = [p(-half), p(half)];
   if (d.kind === "label") {
     // beside the leg on its outer side, like the hand-drawn FWs, two-thirds of the way down: at the middle
@@ -314,9 +377,10 @@ function EndAt({ at, dirDeg, e }: { at: { x: number; y: number }; dirDeg: number
 /**
  * A fixed frame for the Guided preview, by leg count, so the drawing keeps a steady size between steps
  * instead of re-cropping as parts and labels are added. Wide enough for the longest end labels, and no wider,
- * so the labels stay as large as the pane allows. Screen only.
+ * so the labels stay as large as the pane allows. Tall enough for a length pushed out over eye dimensions (#51), so
+ * keying in an eye size doesn't move the frame. Screen only.
  */
-export const steadyViewBox = (legs: number) => (legs === 1 ? "40 90 640 115" : "25 15 550 510");
+export const steadyViewBox = (legs: number) => (legs === 1 ? "40 70 640 135" : "25 15 550 510");
 
 type Props = {
   graph: Graph;
@@ -352,6 +416,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
   });
   const isSel = (t: Target) => !!selected && selected.type === t.type && selected.id === t.id && (t.type !== "end" || (selected.type === "end" && selected.which === t.which));
   const legLabelSeen = new Set<string>();
+  const eyes = eyeDimensions(graph);
   return (
     <svg ref={svgRef} className="pd-svg" viewBox={viewBox ?? ((fit && box) || `0 0 600 ${height + 30}`)} role="img" aria-label="Sling drawing" {...svgProps}>
       {backdrop}
@@ -410,8 +475,14 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
           </g>
         );
       })}
+      {eyes.map((d) => {
+        const leg = graph.legs.find((l) => l.id === d.leg)!;
+        const { A, B } = legGeometry(graph, leg);
+        return <EyeDim key={`${d.leg}${d.which}`} d={d} n={outward(A, B, graph.nodes[0]?.x ?? 300)} />;
+      })}
       {lengthDimensions(graph).map((d) => (
         <Dimension key={d.legs.join()} d={d} cx={graph.nodes[0]?.x ?? 300} events={onLength}
+          off={d.legs.some((id) => eyes.some((e) => e.leg === id)) ? LENGTH_OFF_OVER_EYE : LENGTH_OFF}
           handles={onLength && d.kind === "dimension" ? arrowHandles(graph, d) : undefined}
           value={graph.legs.find((l) => l.id === d.legs[0])?.length} />
       ))}

@@ -545,3 +545,73 @@ describe("Full screen", () => {
     expect(screen.getByRole("navigation", { name: "Sling A parts" })).toBeTruthy();
   });
 });
+
+describe("eye sizes on soft eyes in Guided (#51)", () => {
+  /** Up to the top end of a 1-leg wire sling, or of a 2-leg one. */
+  async function toTopEnd(user: User, legs: "1 leg" | "2 legs") {
+    render(<Harness />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: legs }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    await pick(user, "Size", "26");
+    await nextUntil(user, legs === "1 leg" ? "What's on the top end?" : "What's on the top end of each leg?");
+  }
+
+  it("draws Ho Lee B with 500mm soft eyes at both ends, and says so in its text and materials", async () => {
+    const user = userEvent.setup();
+    await toTopEnd(user, "1 leg");
+    // asked only once soft eye is picked
+    expect(screen.queryByLabelText("Top eye size in mm")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Soft eye/ }));
+    await user.type(screen.getByLabelText("Top eye size in mm"), "500");
+    await user.click(nextButton());
+    expect(screen.queryByLabelText("Bottom eye size in mm")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Soft eye/ }));
+    await user.type(screen.getByLabelText("Bottom eye size in mm"), "500");
+    // the preview draws the eyes' dimensions as they are keyed in
+    expect(screen.getAllByRole("group", { name: /^Eye 500mm/ })).toHaveLength(2);
+    await nextUntil(user, "Finished length");
+    await user.type(screen.getByLabelText("Finished length in metres"), "6");
+    await user.click(nextButton());
+    await user.type(screen.getByLabelText("Quantity"), "4");
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+
+    expect(screen.getByTestId("description").textContent).toBe("26mm (6x24 FC) galv, 500mm soft eye both ends, 6 mtr");
+    expect(materialRows()[0]).toContain("measured end to end, 500mm soft eye both ends");
+    expect(screen.getAllByRole("group", { name: /^Eye 500mm/ })).toHaveLength(2);
+  });
+
+  it("drops the size when the soft eye is changed to another end, and gives it back empty if soft eye is picked again", async () => {
+    const user = userEvent.setup();
+    await toTopEnd(user, "1 leg");
+    await user.click(screen.getByRole("button", { name: /^Soft eye/ }));
+    await user.type(screen.getByLabelText("Top eye size in mm"), "500");
+    await user.click(screen.getByRole("button", { name: /^Thimble eye/ }));
+    expect(screen.queryByLabelText("Top eye size in mm")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Soft eye/ }));
+    expect((screen.getByLabelText("Top eye size in mm") as HTMLInputElement).value).toBe("");
+  });
+
+  it("asks a bottom eye size per leg when the bottom ends differ per leg, only on legs with a soft eye", async () => {
+    const user = userEvent.setup();
+    await toTopEnd(user, "2 legs");
+    await user.click(nextButton());
+    await user.click(screen.getByRole("button", { name: "Different per leg" }));
+    await user.selectOptions(screen.getByLabelText("Leg 1 bottom end"), "soft-eye");
+    expect(screen.queryByLabelText("Leg 2 eye size in mm")).toBeNull();
+    await user.type(screen.getByLabelText("Leg 1 eye size in mm"), "300");
+    expect(screen.getAllByRole("group", { name: /^Eye 300mm, bottom end/ })).toHaveLength(1);
+    // another end on leg 1 takes its size away
+    await user.selectOptions(screen.getByLabelText("Leg 1 bottom end"), "plain");
+    expect(screen.queryByRole("group", { name: /^Eye/ })).toBeNull();
+  });
+
+  it("copies one bottom eye size to every leg when the bottom ends are the same for every leg", async () => {
+    const user = userEvent.setup();
+    await toTopEnd(user, "2 legs");
+    await user.click(nextButton());
+    await user.click(screen.getByRole("button", { name: /^Soft eye/ }));
+    await user.type(screen.getByLabelText("Bottom eye size in mm"), "400");
+    expect(screen.getAllByRole("group", { name: /^Eye 400mm, bottom end/ })).toHaveLength(2);
+  });
+});

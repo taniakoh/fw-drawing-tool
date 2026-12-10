@@ -332,3 +332,43 @@ describe("Custom drawing", () => {
   });
 });
 
+
+describe("eye sizes on soft eyes in Custom (#51)", () => {
+  it("draws Ho Lee B with 500mm soft eyes at both ends, keyed in the ends' details", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={{ description: "", quantity: "4 lengths" }} />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await place(user, "Wire rope");
+    await user.type(within(details()!).getByLabelText("Finished length (m)"), "6");
+    await pick(user, "Size", "26");
+    for (const title of ["Top end", "Bottom end"]) {
+      const end = within(details()!).getByRole("group", { name: title });
+      // asked only on a soft eye
+      expect(within(end).queryByLabelText("Eye size (mm)")).toBeNull();
+      await user.selectOptions(within(end).getByLabelText("Rope end"), "soft-eye");
+      await user.type(within(end).getByLabelText("Eye size (mm)"), "500");
+    }
+    expect(latest.drawing!.graph.legs[0]).toMatchObject({ endA: { term: "soft-eye", eyeSize: 500 }, endB: { term: "soft-eye", eyeSize: 500 } });
+    expect(screen.getAllByRole("group", { name: /^Eye 500mm/ })).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(materialRows()[0]).toContain("measured end to end, 500mm soft eye both ends");
+  });
+
+  it("drops a soft eye's size when its rope end is changed, or the leg becomes chain", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await place(user, "Wire rope");
+    const top = () => within(details()!).getByRole("group", { name: "Top end" });
+    await user.selectOptions(within(top()).getByLabelText("Rope end"), "soft-eye");
+    await user.type(within(top()).getByLabelText("Eye size (mm)"), "500");
+    await user.selectOptions(within(top()).getByLabelText("Rope end"), "thimble-eye");
+    expect(latest.drawing!.graph.legs[0]!.endA).not.toHaveProperty("eyeSize");
+    await user.selectOptions(within(top()).getByLabelText("Rope end"), "soft-eye");
+    expect((within(top()).getByLabelText("Eye size (mm)") as HTMLInputElement).value).toBe("");
+
+    await user.type(within(top()).getByLabelText("Eye size (mm)"), "500");
+    await user.selectOptions(within(details()!).getByLabelText("Made of"), "chain");
+    expect(latest.drawing!.graph.legs[0]!.endA).not.toHaveProperty("eyeSize");
+  });
+});

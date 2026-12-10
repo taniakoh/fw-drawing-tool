@@ -16,8 +16,25 @@ export type NodeKind = "masterlink" | "assembly";
  */
 export type RopeSpec = { material: Material; size: number; construction: string; finish: string; grade: string; notStock?: RopeField[] };
 export type RopeField = "size" | "construction" | "finish" | "grade";
-/** One end of a leg: the termination on the rope, and any fitting through it. `notStock`: the fitting size was typed in. */
-export type End = { term: TermKind; fitting: FittingKind; fittingSize: string; fittingCode: string; notStock?: boolean };
+/**
+ * One end of a leg: the termination on the rope, and any fitting through it. `notStock`: the fitting size was typed in.
+ * `eyeSize`: a soft eye's size in whole millimetres, when one was keyed in; without it the eye is the workshop's standard.
+ */
+export type End = { term: TermKind; fitting: FittingKind; fittingSize: string; fittingCode: string; notStock?: boolean; eyeSize?: number };
+
+/** An eye size as typed: whole millimetres, or none for an empty box or anything that isn't a size. */
+export function parseEyeSize(text: string): number | undefined {
+  const mm = Math.round(Number(text.trim()));
+  return text.trim() && mm > 0 ? mm : undefined;
+}
+/** Give an end an eye size, or take it away. Only a soft eye has one: a thimble eye's size comes from the thimble. */
+export function withEyeSize(e: End, mm: number | undefined): End {
+  const { eyeSize: _, ...rest } = e;
+  const size = mm && mm > 0 ? Math.round(mm) : 0;
+  return e.term === "soft-eye" && size ? { ...rest, eyeSize: size } : rest;
+}
+/** Change an end's termination. A soft eye's size goes with it when it becomes something else. */
+export const withTerm = (e: End, term: TermKind): End => withEyeSize({ ...e, term }, e.eyeSize);
 
 /** How far each termination reaches in from a leg's outer end, in drawing units; the rope stops where it starts. */
 export const TERM_LEN: Record<TermKind, number> = {
@@ -86,6 +103,13 @@ export const WIRE_TERMS: TermKind[] = ["thimble-eye", "soft-eye", "solid-thimble
 const EYES: TermKind[] = ["thimble-eye", "soft-eye", "solid-thimble"];
 /** How many ferrules one leg takes: one per eye on a wire rope leg (as materials() lists them). */
 const ferrulesOn = (l: Leg) => (l.rope.material === "wire" ? [l.endA, l.endB].filter((e) => EYES.includes(e.term)).length : 0);
+
+/** A leg's keyed-in eye sizes in words: "500mm soft eye both ends", "500mm soft eye top"; "" when it has none. */
+function legEyes(l: Leg): string {
+  const { endA: a, endB: b } = l;
+  if (a.eyeSize && a.eyeSize === b.eyeSize) return `${termText(a)} both ends`;
+  return [a.eyeSize ? `${termText(a)} top` : "", b.eyeSize ? `${termText(b)} bottom` : ""].filter(Boolean).join(", ");
+}
 
 /** Where a leg hangs from a node: an assembly splits its legs between its two intermediate links. */
 export function attachPoint(node: GNode, slot: number, legCount: number) {
@@ -165,10 +189,12 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
   };
 
   const byRope = new Map<string, number[]>();
-  for (const l of g.legs) {
+  const eyesByRope = new Map<string, { leg: number; text: string }[]>();
+  g.legs.forEach((l, i) => {
     byRope.set(ropeName(l.rope), [...(byRope.get(ropeName(l.rope)) ?? []), l.length]);
+    eyesByRope.set(ropeName(l.rope), [...(eyesByRope.get(ropeName(l.rope)) ?? []), { leg: i, text: legEyes(l) }]);
     if (l.rope.notStock?.length) notStock.add(ropeName(l.rope));
-  }
+  });
   for (const [name, lens] of byRope) {
     const groups = new Map<number, number>();
     lens.forEach((m) => groups.set(m, (groups.get(m) ?? 0) + 1));
@@ -177,7 +203,11 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
     // "× 2 sets" / "× 4 lengths", in the unit the quantity was written in
     const unit = qtyText.match(/\b(sets?|lengths?)\b/i)?.[1]?.toLowerCase().replace(/s$/, "");
     const times = qty > 1 ? `, × ${qty}${unit ? ` ${unit}s` : ""}` : "";
-    lines.push({ item: name, qty: `${metres(total)} total`, note: `${desc}${times}, measured end to end`, ...(notStock.has(name) ? { notStock: true } : {}) });
+    // keyed-in eye sizes go with the rope, for whoever works out the cut length: once if every leg's match, else leg by leg
+    const eyes = eyesByRope.get(name) ?? [];
+    const same = eyes.every((e) => e.text === eyes[0]?.text);
+    const eyeNote = (same ? [eyes[0]?.text ?? ""] : eyes.filter((e) => e.text).map((e) => `leg ${e.leg + 1} ${e.text}`)).filter(Boolean);
+    lines.push({ item: name, qty: `${metres(total)} total`, note: [`${desc}${times}`, "measured end to end", ...eyeNote].join(", "), ...(notStock.has(name) ? { notStock: true } : {}) });
   }
   for (const n of g.nodes) add(listItem(NODE_LABEL[n.kind], n.size, n.code), !!n.notStock);
   for (const l of g.legs) {
@@ -309,6 +339,7 @@ export type SlingDrawing =
 
 export const end = (term: TermKind, fitting: FittingKind = "none", fittingSize = "", fittingCode = ""): End =>
   ({ term, fitting, fittingSize, fittingCode });
+const softEye = (mm: number): End => ({ ...end("soft-eye"), eyeSize: mm });
 const wire = (size: number, construction: string, finish = "galv"): RopeSpec => ({ material: "wire", size, construction, finish, grade: "" });
 const chain = (size: number, grade = ALLOY): RopeSpec => ({ material: "chain", size, construction: "", finish: "", grade });
 /** The chain a sling starts with when "Chain" is picked, before a size is chosen. */
@@ -320,7 +351,7 @@ export const SAMPLE_SPECS = {
   singmar: { legs: 1, rope: wire(20, "6x24 FC"), head: "none", headSize: "", headCode: "", top: end("thimble-eye"), bottoms: [end("thimble-eye")], lengths: [4], qty: "2", unit: "lengths" },
   sms: { legs: 1, rope: wire(10, "6x37 FC"), head: "none", headSize: "", headCode: "", top: end("thimble-eye"), bottoms: [end("plain")], lengths: [6], qty: "1", unit: "lengths" },
   holeeA: { legs: 4, rope: wire(24, "6x36 IWRC"), head: "masterlink", headSize: "45", headCode: "Gunnebo PO", top: end("thimble-eye"), bottoms: each(4, end("thimble-eye")), lengths: [6, 6, 8.5, 8.5], qty: "1", unit: "sets", lengthsPerLeg: true },
-  holeeB: { legs: 1, rope: wire(26, "6x36 IWRC"), head: "none", headSize: "", headCode: "", top: end("soft-eye"), bottoms: [end("soft-eye")], lengths: [6], qty: "4", unit: "lengths" },
+  holeeB: { legs: 1, rope: wire(26, "6x36 IWRC"), head: "none", headSize: "", headCode: "", top: softEye(500), bottoms: [softEye(500)], lengths: [6], qty: "4", unit: "lengths" },
   altechA: { legs: 4, rope: wire(16, "6x36 IWRC"), head: "assembly", headSize: "25", headCode: "", top: end("thimble-eye"), bottoms: each(4, end("thimble-eye", "shackle", "4.75T", "Bow Sp")), lengths: [2, 2, 2, 2], qty: "2", unit: "sets" },
   altechB: {
     legs: 4, rope: chain(16), head: "assembly", headSize: "38", headCode: "", top: end("none", "hammerlock", "16", "+ 3 link"),
@@ -381,8 +412,10 @@ export function withRopeSize(s: Spec, size: number, lists?: FittingLists): Spec 
 
 const ropeShort = (r: RopeSpec) => (r.material === "chain" ? `${r.size}mm ${gradeText(r.grade)} chain`.replace(/\s+/g, " ") : `${r.size}mm (${r.construction}) ${r.finish}`.trim());
 const fittingText = (e: End) => partText(FITTING_LABEL[e.fitting], e.fittingSize, e.fittingCode);
-const termText = (t: TermKind) => TERM_LABEL[t].toLowerCase();
-const sameEnd = (a: End, b: End) => a.term === b.term && a.fitting === b.fitting && a.fittingSize === b.fittingSize && a.fittingCode === b.fittingCode;
+/** "thimble eye", "500mm soft eye". */
+const termText = (e: End) => `${e.eyeSize ? `${e.eyeSize}mm ` : ""}${TERM_LABEL[e.term].toLowerCase()}`;
+const sameTerm = (a: End, b: End) => a.term === b.term && a.eyeSize === b.eyeSize;
+const sameEnd = (a: End, b: End) => sameTerm(a, b) && a.fitting === b.fitting && a.fittingSize === b.fittingSize && a.fittingCode === b.fittingCode;
 /** A fitting size picked from its part list, or typed in (not stock). */
 export function withFittingSize(e: End, size: string, notStock: boolean): End {
   const { notStock: _, ...rest } = e;
@@ -410,12 +443,12 @@ export function description(s: Spec): string {
   const bottoms = s.bottoms.slice(0, s.legs);
   const out = [`${s.legs > 1 ? `${s.legs}-leg ` : ""}${ropeShort(s.rope)}`];
   if (s.head !== "none") out.push(partText(NODE_LABEL[s.head], s.headSize, s.headCode));
-  const bothEnds = isWire && s.top.term !== "none" && bottoms.every((b) => b.term === s.top.term);
-  if (isWire && s.top.term !== "none") out.push(`${termText(s.top.term)} ${bothEnds ? "both ends" : "top"}`);
+  const bothEnds = isWire && s.top.term !== "none" && bottoms.every((b) => sameTerm(b, s.top));
+  if (isWire && s.top.term !== "none") out.push(`${termText(s.top)} ${bothEnds ? "both ends" : "top"}`);
   if (s.top.fitting !== "none") out.push(fittingText(s.top));
   // Bottom ends, grouped where neighbouring legs match: "legs 1-2 …, legs 3-4 …".
   const bottomText = (e: End) =>
-    [isWire && !bothEnds && e.term !== "none" ? `${termText(e.term)} bottom` : "", e.fitting !== "none" ? fittingText(e) : ""].filter(Boolean).join(", ");
+    [isWire && !bothEnds && e.term !== "none" ? `${termText(e)} bottom` : "", e.fitting !== "none" ? fittingText(e) : ""].filter(Boolean).join(", ");
   const groups: { from: number; to: number; e: End }[] = [];
   bottoms.forEach((e, i) => {
     const last = groups[groups.length - 1];

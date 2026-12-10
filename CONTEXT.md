@@ -46,6 +46,9 @@ The strength class of an alloy chain (e.g. G80, G100). Not chosen on an FW while
 What finishes one end of a wire rope leg: soft eye, thimble eye, solid thimble, closed or open spelter socket, fused and tapered (plain, with nut, with padeye, with loop), seizing, stopper or plain.
 Each leg has a **top end** and a **bottom end**.
 
+**Eye size**:
+How big a soft eye is, in whole millimetres (e.g. "500mm soft eye"), from the eye's tip to the ferrule. Optional: with none keyed in, the eye is the workshop's standard. Only soft eyes have one; a thimble eye's size comes from the thimble and the rope size. It doesn't change the cut length.
+
 **Add-on**:
 A fitting attached to a sling beyond its terminations: masterlink, masterlink assembly, hammerlock, hook, shackle.
 

@@ -8,7 +8,7 @@ import {
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
-  CHAIN_START, fittingList, FITTING_LABEL, flagRope, NODE_LABEL, reflagFitting, TERM_LABEL, withFittingSize, WIRE_TERMS,
+  CHAIN_START, parseEyeSize, fittingList, FITTING_LABEL, flagRope, NODE_LABEL, reflagFitting, TERM_LABEL, withEyeSize, withFittingSize, withTerm, WIRE_TERMS,
   type End, type FittingKind, type Graph, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
@@ -477,7 +477,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
             <RopeFields rope={leg.rope} onChange={(r) => panelEdit("rope")(updateLeg(g, leg.id, (l) => ({
               ...l, rope: r,
               // chain takes no rope ends
-              ...(r.material === "chain" ? { endA: { ...l.endA, term: "none" as const }, endB: { ...l.endB, term: "none" as const } } : {}),
+              ...(r.material === "chain" ? { endA: withTerm(l.endA, "none"), endB: withTerm(l.endB, "none") } : {}),
             })))} />
             {g.legs.length > 1 && <Button onClick={() => done(ropeForAll(g, leg.id), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
             <EndFields title="Top end" e={leg.endA} chain={leg.rope.material === "chain"} onChange={(x) => panelEdit("endA")(setEnd(g, leg.id, "a", () => x))} />
@@ -524,6 +524,16 @@ function RopeFields({ rope, onChange }: { rope: RopeSpec; onChange: (r: RopeSpec
   </>);
 }
 
+/**
+ * A soft eye's size in whole millimetres (#51). Optional: left empty, the eye is the workshop's standard size.
+ * Only a soft eye is asked: a thimble eye's size comes from the thimble.
+ */
+export function EyeSizeInput({ e, label, onChange }: { e: End; label?: string; onChange: (e: End) => void }) {
+  return (
+    <input aria-label={label && `${label} in mm`} type="number" inputMode="numeric" min={1} step={1} placeholder="Standard"
+      value={e.eyeSize ?? ""} onChange={(x) => onChange(withEyeSize(e, parseEyeSize(x.target.value)))} />
+  );
+}
 /** A leg end: the rope end (wire only) and any fitting on it, with the fitting's size and type code. */
 function EndFields({ title, e, chain, onChange }: { title?: string; e: End; chain: boolean; onChange: (e: End) => void }) {
   const { lists } = usePartLists();
@@ -531,10 +541,14 @@ function EndFields({ title, e, chain, onChange }: { title?: string; e: End; chai
   const body = (<>
     {!chain && (
       <label>Rope end
-        <select value={e.term === "none" ? "plain" : e.term} onChange={(x) => onChange({ ...e, term: x.target.value as TermKind })}>
+        <select value={e.term === "none" ? "plain" : e.term} onChange={(x) => onChange(withTerm(e, x.target.value as TermKind))}>
           {terms.map((t) => <option key={t} value={t}>{TERM_LABEL[t]}</option>)}
         </select>
       </label>
+    )}
+    {/* a soft eye's size, optional: left empty, the eye is the workshop's standard (#51) */}
+    {!chain && e.term === "soft-eye" && (
+      <label>Eye size (mm)<EyeSizeInput e={e} onChange={onChange} /></label>
     )}
     <label>Fitting
       <select value={e.fitting} onChange={(x) => onChange(reflagFitting({ ...e, fitting: x.target.value as FittingKind }, lists))}>

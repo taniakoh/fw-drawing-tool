@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { description, layout, materials, newSpec, SAMPLE_SPECS, withLegs, withMaterial, withRopeSize, type Spec } from "./sling.js";
+import { description, end, parseEyeSize, layout, materials, newSpec, SAMPLE_SPECS, withEyeSize, withLegs, withMaterial, withRopeSize, withTerm, type Spec } from "./sling.js";
 
 const singmar: Spec = {
   legs: 1,
@@ -109,7 +109,7 @@ describe("multi-leg and chain slings (sample FWs)", () => {
 
   it("gives Ho Lee B four lengths' worth of soft-eye ferrules", () => {
     expect(materials(layout(SAMPLE_SPECS.holeeB), "4 lengths")).toEqual([
-      { item: "Wire rope, 26mm thick (6x36 IWRC galv)", qty: "24 m total", note: "1 leg × 6 m, × 4 lengths, measured end to end" },
+      { item: "Wire rope, 26mm thick (6x36 IWRC galv)", qty: "24 m total", note: "1 leg × 6 m, × 4 lengths, measured end to end, 500mm soft eye both ends" },
       { item: "Ferrule 26mm aluminium", qty: "8" },
     ]);
   });
@@ -129,7 +129,7 @@ describe("description line", () => {
     ["singmar", "20mm (6x24 FC) galv, thimble eye both ends, 4 mtr"],
     ["sms", "10mm (6x37 FC) galv, thimble eye top, plain bottom, 6 mtr"],
     ["holeeA", "4-leg 24mm (6x36 IWRC) galv, 45mm masterlink Gunnebo PO, thimble eye both ends, 2 × 6 mtr + 2 × 8.5 mtr"],
-    ["holeeB", "26mm (6x36 IWRC) galv, soft eye both ends, 6 mtr"],
+    ["holeeB", "26mm (6x36 IWRC) galv, 500mm soft eye both ends, 6 mtr"],
     ["altechA", "4-leg 16mm (6x36 IWRC) galv, 25mm masterlink assembly, thimble eye both ends, 4.75T shackle Bow Sp on each leg, 2 mtr"],
     ["altechB", "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 16mm clevis grab hook (LHS), legs 3-4 16mm clevis hook Bk, 6 mtr"],
   ] as const)("describes %s from its answers", (k, text) => {
@@ -185,5 +185,52 @@ describe("answer helpers", () => {
     expect(odd.top.fittingSize).toBe("13");
     const wire = withMaterial(chain, "wire");
     expect(wire.top).toMatchObject({ term: "thimble-eye", fitting: "none" });
+  });
+});
+
+describe("eye sizes on soft eyes (#51)", () => {
+  const soft = (mm?: number) => withEyeSize(end("soft-eye"), mm);
+  const holeeB = SAMPLE_SPECS.holeeB;
+
+  it("keeps a soft eye's size in whole millimetres, and none when it is left empty", () => {
+    expect(withEyeSize(end("soft-eye"), 500)).toEqual({ ...end("soft-eye"), eyeSize: 500 });
+    expect(withEyeSize(end("soft-eye"), 499.6)).toEqual({ ...end("soft-eye"), eyeSize: 500 });
+    expect(withEyeSize(soft(500), undefined)).toEqual(end("soft-eye"));
+    expect(withEyeSize(soft(500), 0)).toEqual(end("soft-eye"));
+  });
+
+  it("gives only a soft eye a size: a thimble eye's comes from the thimble", () => {
+    expect(withEyeSize(end("thimble-eye"), 500)).toEqual(end("thimble-eye"));
+  });
+
+  it("drops the size when a soft eye is changed to another termination", () => {
+    expect(withTerm(soft(500), "thimble-eye")).toEqual(end("thimble-eye"));
+    expect(withTerm(soft(500), "soft-eye")).toEqual(soft(500));
+  });
+
+  it("reads an eye size typed in: whole millimetres, nothing for empty or nonsense", () => {
+    expect(parseEyeSize("500")).toBe(500);
+    expect(parseEyeSize(" 450.4 ")).toBe(450);
+    expect(parseEyeSize("")).toBeUndefined();
+    expect(parseEyeSize("abc")).toBeUndefined();
+    expect(parseEyeSize("-5")).toBeUndefined();
+  });
+
+  it("says the size in the description line: both ends when they match, otherwise top or bottom", () => {
+    expect(description({ ...holeeB, top: soft(500), bottoms: [soft(500)] })).toBe("26mm (6x36 IWRC) galv, 500mm soft eye both ends, 6 mtr");
+    expect(description({ ...holeeB, top: soft(500), bottoms: [soft(300)] })).toBe("26mm (6x36 IWRC) galv, 500mm soft eye top, 300mm soft eye bottom, 6 mtr");
+    expect(description({ ...holeeB, top: soft(500), bottoms: [soft()] })).toBe("26mm (6x36 IWRC) galv, 500mm soft eye top, soft eye bottom, 6 mtr");
+    expect(description({ ...holeeB, top: soft(), bottoms: [soft()] })).toBe("26mm (6x36 IWRC) galv, soft eye both ends, 6 mtr");
+  });
+
+  it("groups legs by their bottom eye size too", () => {
+    const s: Spec = { ...holeeB, legs: 2, head: "masterlink", headSize: "32", top: soft(500), bottoms: [soft(300), soft(400)], lengths: [6, 6], bottomsPerLeg: true };
+    expect(description(s)).toBe("2-leg 26mm (6x36 IWRC) galv, 32mm masterlink, 500mm soft eye top, leg 1 300mm soft eye bottom, leg 2 400mm soft eye bottom, 6 mtr");
+  });
+
+  it("says the sizes on the rope's materials line, leg by leg where legs differ", () => {
+    const s: Spec = { ...holeeB, legs: 2, head: "masterlink", headSize: "32", top: soft(500), bottoms: [soft(500), soft()], lengths: [6, 6], bottomsPerLeg: true };
+    expect(materials(layout(s), "1 set")[0]!.note).toBe("2 legs × 6 m, measured end to end, leg 1 500mm soft eye both ends, leg 2 500mm soft eye top");
+    expect(materials(layout({ ...holeeB, top: soft(), bottoms: [soft()] }), "4")[0]!.note).toBe("1 leg × 6 m, × 4, measured end to end");
   });
 });
