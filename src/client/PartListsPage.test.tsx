@@ -44,13 +44,13 @@ describe("Part lists page", () => {
     expect(screen.queryByRole("region", { name: "Chain grades" })).toBeNull();
     expect(card("Chain sizes")).toBeTruthy();
 
-    const sizes = card("Wire rope sizes");
-    await user.type(within(sizes).getByLabelText("Add to Wire rope sizes"), "30mm");
+    const sizes = card("Wire rope sizes (galv)");
+    await user.type(within(sizes).getByLabelText("Add to Wire rope sizes (galv)"), "30mm");
     await user.click(within(sizes).getByRole("button", { name: "Add" }));
     expect(within(sizes).getByText("30mm")).toBeTruthy();
 
     // a size already there is refused, with the reason
-    await user.type(within(sizes).getByLabelText("Add to Wire rope sizes"), "16");
+    await user.type(within(sizes).getByLabelText("Add to Wire rope sizes (galv)"), "16");
     await user.click(within(sizes).getByRole("button", { name: "Add" }));
     expect(within(sizes).getByRole("alert").textContent).toBe('"16mm" is already on this list.');
 
@@ -70,11 +70,42 @@ describe("Part lists page", () => {
     expect(log).toHaveLength(3);
     expect(log[0]).toMatch(/^5 Dec 2026.*Hid "6x19 FC" on Wire rope constructions$/);
     expect(log[1]).toMatch(/Renamed "16B7" to "16B7 Gunnebo" on Masterlink sizes$/);
-    expect(log[2]).toMatch(/Added "30mm" to Wire rope sizes$/);
+    expect(log[2]).toMatch(/Added "30mm" to Wire rope sizes \(galv\)$/);
 
     // the hidden construction is no longer offered when drawing
     await user.click(screen.getByRole("combobox", { name: "Construction" }));
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["6x24 FC", "6x36 IWRC", "6x37 FC"]);
+  });
+
+  it("groups lists by part type, finds a list by name, and adds a type with its drawing and sizes", async () => {
+    const user = userEvent.setup();
+    render(<PartListsProvider><PartListsPage /></PartListsProvider>);
+    await screen.findByText(/No changes yet/);
+    const groups = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(groups).toEqual(["Wire rope", "Chain", "Masterlink", "Hammerlock", "Shackle", "Hook", "Wire rope clip", "Shortening clutch", "Change log"]);
+    expect(within(card("Shackle")).getAllByRole("heading", { level: 3 }).map((h) => h.textContent))
+      .toEqual(["Shackle types", "Shackle Bow SP sizes", "Shackle Bow B/N sizes", "Shackle Dee SP sizes", "Shackle Dee B/N sizes"]);
+    expect(within(card("Shackle Dee SP sizes")).getByText("4.75T")).toBeTruthy();
+
+    // a new hook type needs its drawing and its unit
+    const hooks = card("Hook types");
+    await user.type(within(hooks).getByLabelText("Add to Hook types"), "Crosby S-320");
+    await user.click(within(hooks).getByRole("button", { name: "Add" }));
+    expect(within(hooks).getByRole("alert").textContent).toBe("Pick the drawing it uses.");
+    await user.selectOptions(within(hooks).getByLabelText("Drawn as"), "Swivel");
+    await user.selectOptions(within(hooks).getByLabelText("Sized in"), "tonnes");
+    await user.click(within(hooks).getByRole("button", { name: "Add" }));
+    expect(within(hooks).getByText("Crosby S-320")).toBeTruthy();
+    const sizes = card("Hook Crosby S-320 sizes");
+    await user.type(within(sizes).getByLabelText("Add to Hook Crosby S-320 sizes"), "3 ton");
+    await user.click(within(sizes).getByRole("button", { name: "Add" }));
+    expect(within(sizes).getByText("3T")).toBeTruthy();
+
+    await user.type(screen.getByLabelText("Find a list"), "s/s 304");
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Wire rope sizes (S/S 304)", "Wire rope clip S/S 304 sizes"]);
+    await user.clear(screen.getByLabelText("Find a list"));
+    await user.type(screen.getByLabelText("Find a list"), "hook");
+    expect(screen.getAllByRole("heading", { level: 3 })[0]!.textContent).toBe("Hook types");
   });
 
   it("says when the lists can't be loaded or a change can't be saved, and tries again", async () => {
@@ -87,8 +118,8 @@ describe("Part lists page", () => {
     expect(await screen.findByText(/No changes yet/)).toBeTruthy();
 
     down = true;
-    const sizes = card("Wire rope sizes");
-    await user.type(within(sizes).getByLabelText("Add to Wire rope sizes"), "30");
+    const sizes = card("Wire rope sizes (galv)");
+    await user.type(within(sizes).getByLabelText("Add to Wire rope sizes (galv)"), "30");
     await user.click(within(sizes).getByRole("button", { name: "Add" }));
     expect(within(sizes).getByRole("alert").textContent).toMatch(/couldn't be saved/);
   });

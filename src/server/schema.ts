@@ -40,12 +40,24 @@ export const fwPrints = sqliteTable(
   (t) => [index("fw_prints_fw").on(t.fwId)],
 );
 
-/** Part list entries (wire rope sizes, masterlink sizes…). Never deleted: hiding takes one out of the pickers. */
+/**
+ * Part list entries (wire rope sizes, masterlink sizes, shackle types…). Never deleted: hiding takes one out of the
+ * pickers. A Variant (e.g. a shackle type) has a `shape` and `unit`; its sizes point at it with `parent`.
+ */
 export const partEntries = sqliteTable("part_entries", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   list: text("list").notNull(),
   value: text("value").notNull(),
   hidden: integer("hidden", { mode: "boolean" }).notNull(),
+  parent: integer("parent"),
+  shape: text("shape"),
+  unit: text("unit"),
+});
+
+/** One-off markers, e.g. that the part lists top-up has run. */
+export const meta = sqliteTable("meta", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
 });
 
 /** Every change to the part lists, dated. */
@@ -87,7 +99,14 @@ CREATE TABLE IF NOT EXISTS part_entries (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   list TEXT NOT NULL,
   value TEXT NOT NULL,
-  hidden INTEGER NOT NULL
+  hidden INTEGER NOT NULL,
+  parent INTEGER,
+  shape TEXT,
+  unit TEXT
+);
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS part_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,3 +115,10 @@ CREATE TABLE IF NOT EXISTS part_log (
   text TEXT NOT NULL
 );
 `;
+
+/** Columns added after the first release: a database made before them gets them added (CREATE TABLE IF NOT EXISTS won't). */
+export const ADDED_COLUMNS: { table: string; column: string; sql: string }[] = [
+  { table: "part_entries", column: "parent", sql: "ALTER TABLE part_entries ADD COLUMN parent INTEGER" },
+  { table: "part_entries", column: "shape", sql: "ALTER TABLE part_entries ADD COLUMN shape TEXT" },
+  { table: "part_entries", column: "unit", sql: "ALTER TABLE part_entries ADD COLUMN unit TEXT" },
+];

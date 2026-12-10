@@ -4,7 +4,15 @@
   .parts__intro { max-width: 70ch; margin: 6px 0 22px; }
   .parts__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
   .parts__card { background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: var(--r-card); padding: 16px 18px; }
-  .parts__card h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  .parts__card h2, .parts__card h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  .parts__find { display: flex; flex-direction: column; gap: 6px; max-width: 360px; margin: 0 0 8px; }
+  .parts__group { margin-top: 26px; }
+  .parts__group > h2 { margin: 0 0 12px; font-size: var(--t-caps); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-ink-2); }
+  .parts__card--hidden h3 { color: var(--cc-ink-disabled); }
+  .parts__note { margin: -4px 0 8px; font-size: var(--t-small); }
+  .parts__meta { display: block; font-size: var(--t-small); color: var(--cc-ink-2); }
+  .parts__value { padding: 4px 0; }
+
   .parts__entries { list-style: none; margin: 0 0 12px; padding: 0; }
   .parts__entries li { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--cc-line); }
   .parts__value { flex: 1; font-variant-numeric: tabular-nums; }
@@ -13,7 +21,10 @@
   .parts__actions { display: flex; gap: 16px; }
   .parts__rename { display: flex; flex: 1; gap: 8px; align-items: center; padding: 4px 0; }
   .parts__rename input, .parts__add input { flex: 1; min-width: 0; }
-  .parts__add { display: flex; gap: 8px; }
+  .parts__add { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* A new type also needs its drawing (and maybe its unit): the name takes the first row, the choices the next. */
+  .parts__add.parts__add--types input { flex: 1 0 100%; }
+  .parts__add.parts__add--types select { flex: 1 1 110px; min-width: 0; }
   .parts__error { margin: 8px 0 0; color: var(--cc-warn-ink); font-size: var(--t-small); }
   .parts__log { margin-top: 22px; }
   .parts__failed { display: flex; align-items: center; gap: 16px; }

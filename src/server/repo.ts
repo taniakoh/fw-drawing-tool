@@ -1,9 +1,9 @@
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { and, desc, eq, like, or } from "drizzle-orm";
-import { CREATE_SQL, fwPrints, fws, fwVersions, partEntries, partLog } from "./schema.js";
+import { ADDED_COLUMNS, CREATE_SQL, fwPrints, fws, fwVersions, meta, partEntries, partLog } from "./schema.js";
 import type { FwData, FwDetail, FwSummary } from "../shared/fw.js";
-import { checkChange, seedEntries, type PartChange, type PartEntry, type PartListKey, type PartListsData } from "../shared/parts.js";
+import { checkChange, seedEntries, topUp, TOP_UP_KEY, type PartChange, type PartEntry, type PartListKey, type PartListsData, type Shape, type Unit } from "../shared/parts.js";
 
 export type Db = BetterSQLite3Database;
 
@@ -12,15 +12,42 @@ export function openDb(file: string): Db {
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.exec(CREATE_SQL);
+  for (const c of ADDED_COLUMNS) {
+    const cols = sqlite.prepare(`PRAGMA table_info(${c.table})`).all() as { name: string }[];
+    if (!cols.some((x) => x.name === c.column)) sqlite.exec(c.sql);
+  }
   const db = drizzle(sqlite);
   seedPartLists(db);
+  topUpPartLists(db);
   return db;
 }
+
+const entryRow = (e: PartEntry) => ({ id: e.id, list: e.list, value: e.value, hidden: e.hidden, parent: e.parent ?? null, shape: e.shape ?? null, unit: e.unit ?? null });
 
 /** The first run fills the part lists from C&C's spreadsheet. After that they are only changed on the Part lists page. */
 function seedPartLists(db: Db) {
   if (db.select({ id: partEntries.id }).from(partEntries).limit(1).get()) return;
-  db.insert(partEntries).values(seedEntries().map(({ list, value }) => ({ list, value, hidden: false }))).run();
+  db.insert(partEntries).values(seedEntries().map(entryRow)).run();
+}
+
+/**
+ * Once per database: bring lists set up from the first spreadsheet up to C&C's December copy (see `topUp`). The marker
+ * keeps it from running again, so a Variant staff rename or hide later is never put back.
+ */
+function topUpPartLists(db: Db) {
+  if (db.select().from(meta).where(eq(meta.key, TOP_UP_KEY)).get()) return;
+  const before = listParts(db);
+  const after = topUp(before, now());
+  const known = new Map(before.entries.map((e) => [e.id, e]));
+  db.transaction((tx) => {
+    for (const e of after.entries) {
+      const was = known.get(e.id);
+      if (!was) tx.insert(partEntries).values(entryRow(e)).run();
+      else if (was.value !== e.value) tx.update(partEntries).set({ value: e.value }).where(eq(partEntries.id, e.id)).run();
+    }
+    for (const l of after.log.slice(before.log.length)) tx.insert(partLog).values({ at: l.at, list: l.list, text: l.text }).run();
+    tx.insert(meta).values({ key: TOP_UP_KEY, value: now() }).run();
+  });
 }
 
 const now = () => new Date().toISOString();
@@ -127,7 +154,10 @@ export function duplicateFw(db: Db, id: number): FwDetail | null {
 
 export function listParts(db: Db): PartListsData {
   return {
-    entries: db.select().from(partEntries).orderBy(partEntries.id).all() as PartEntry[],
+    entries: db.select().from(partEntries).orderBy(partEntries.id).all().map(({ parent, shape, unit, ...e }) => ({
+      ...e, list: e.list as PartListKey,
+      ...(parent !== null ? { parent } : {}), ...(shape ? { shape: shape as Shape } : {}), ...(unit ? { unit: unit as Unit } : {}),
+    })),
     log: db.select().from(partLog).orderBy(partLog.id).all().map((r) => ({ ...r, list: r.list as PartListKey })),
   };
 }
@@ -137,7 +167,7 @@ export function changeParts(db: Db, c: PartChange): PartListsData | { error: str
   const r = checkChange(listParts(db).entries, c);
   if (!r.ok) return { error: r.error };
   db.transaction((tx) => {
-    if (c.kind === "add") tx.insert(partEntries).values({ list: r.list, value: r.value, hidden: false }).run();
+    if (c.kind === "add") tx.insert(partEntries).values({ list: r.list, value: r.value, hidden: false, parent: r.parent ?? null, shape: r.shape ?? null, unit: r.unit ?? null }).run();
     else if (c.kind === "rename") tx.update(partEntries).set({ value: r.value }).where(eq(partEntries.id, c.id)).run();
     else tx.update(partEntries).set({ hidden: c.hidden }).where(eq(partEntries.id, c.id)).run();
     tx.insert(partLog).values({ at: now(), list: r.list, text: r.text }).run();

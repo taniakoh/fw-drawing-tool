@@ -3,6 +3,10 @@
  * Pure functions, no UI. Terms follow CONTEXT.md. Shapes carried over from the prototype (branch prototype/drawing).
  */
 
+import { ropeSizeList } from "./parts.js";
+
+type RopeSizeList = ReturnType<typeof ropeSizeList>;
+
 export type Material = "wire" | "chain";
 export type TermKind =
   | "none" | "thimble-eye" | "soft-eye" | "solid-thimble" | "closed-socket" | "open-socket"
@@ -73,6 +77,15 @@ export type Spec = {
 
 /** `notStock`: the item was typed in because it is not on the part lists, so the workshop may have to order it. */
 export type MaterialLine = { item: string; qty: string; note?: string; notStock?: boolean };
+
+/**
+ * A new finish can move the rope to another size list (S/S 304 rope has its own sizes): the size is worked out as
+ * stock or not stock again by the new list.
+ */
+export function withFinish(r: RopeSpec, finish: string, notStock: boolean, lists: Record<RopeSizeList, string[]>): RopeSpec {
+  const next = flagRope({ ...r, finish }, "finish", notStock);
+  return flagRope(next, "size", !lists[ropeSizeList(finish)].includes(String(r.size)));
+}
 
 /** Mark a rope field as typed in (not stock) or picked from the part list. */
 export function flagRope(r: RopeSpec, field: RopeField, notStock: boolean): RopeSpec {
