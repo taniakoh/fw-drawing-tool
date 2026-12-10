@@ -205,6 +205,8 @@ function stepOf(a: Advice, chain: boolean): StepId {
     case "head": return "top";
     case "top": return chain ? "join" : "top";
     case "bottom": return chain ? "ends" : "addons";
+    case "topEnd": return chain ? "ends" : "topEnd";
+    case "bottomEnd": return chain ? "ends" : "bottomEnd";
     case "clutch": return "clutch";
     case "terminations": return chain ? "ends" : "bottomEnd";
     case "length": return "length";
