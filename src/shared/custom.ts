@@ -2,7 +2,7 @@
  * Custom drawing: the edits a requestor makes to a sling's Graph by hand. Pure functions, no UI.
  * A Guided drawing opened in Custom is edited here as it is: nothing is redrawn.
  */
-import { anchorPoint, CHAIN_START, end, endReach, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, withFitting, withTerm } from "./sling.js";
+import { anchorPoint, CHAIN_START, end, endReach, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, withFitting, withTerm } from "./sling.js";
 
 /** What can be selected in a drawing. An end is a leg's top ("a") or bottom ("b"). */
 export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
@@ -140,9 +140,16 @@ export const updateLeg = (g: Graph, id: string, f: (l: Leg) => Leg): Graph => ({
 export const setEnd = (g: Graph, id: string, which: "a" | "b", f: (e: End) => End): Graph =>
   updateLeg(g, id, (l) => (which === "a" ? { ...l, endA: f(l.endA) } : { ...l, endB: f(l.endB) }));
 
-/** A rope end dropped on a leg end. Chain takes no rope ends. */
-export const putTerm = (g: Graph, id: string, which: "a" | "b", term: TermKind): Graph =>
-  g.legs.find((l) => l.id === id)?.rope.material === "chain" ? g : setEnd(g, id, which, (e) => withTerm(e, term));
+/** A rope end dropped on a leg end. Chain takes no rope ends. A clipped eye takes the leg's rope's clips. */
+export const putTerm = (g: Graph, id: string, which: "a" | "b", term: TermKind, lists?: FittingLists): Graph => {
+  const leg = g.legs.find((l) => l.id === id);
+  return !leg || leg.rope.material === "chain" ? g : setEnd(g, id, which, (e) => withTerm(e, term, leg.rope, lists));
+};
+/** A leg with another rope: chain takes no rope ends; a clipped eye's clips follow the rope. */
+export function ropeOnLeg(l: Leg, rope: RopeSpec, lists?: FittingLists): Leg {
+  if (rope.material === "chain") return { ...l, rope, endA: withTerm(l.endA, "none"), endB: withTerm(l.endB, "none") };
+  return { ...l, rope, endA: clipsFollow(l.endA, l.rope, rope, lists), endB: clipsFollow(l.endB, l.rope, rope, lists) };
+}
 /** A fitting dropped on a leg end. A chain fitting starts at the chain's size, as in Guided; a shackle or hook with no type. */
 export const putFitting = (g: Graph, id: string, which: "a" | "b", fitting: FittingKind): Graph => {
   const leg = g.legs.find((l) => l.id === id);
@@ -197,10 +204,10 @@ function reslot(g: Graph): Graph {
 }
 
 /** "Use this rope for all legs": every leg of the same material takes this leg's rope, and its length where one is missing. */
-export function ropeForAll(g: Graph, fromId: string): Graph {
+export function ropeForAll(g: Graph, fromId: string, lists?: FittingLists): Graph {
   const src = g.legs.find((l) => l.id === fromId);
   if (!src) return g;
-  return { ...g, legs: g.legs.map((l) => (l.rope.material !== src.rope.material ? l : { ...l, rope: src.rope, length: l.length || src.length })) };
+  return { ...g, legs: g.legs.map((l) => (l.rope.material !== src.rope.material ? l : { ...ropeOnLeg(l, src.rope, lists), length: l.length || src.length })) };
 }
 
 /**

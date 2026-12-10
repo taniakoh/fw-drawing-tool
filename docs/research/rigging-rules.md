@@ -159,6 +159,31 @@ Same leg factors in EN 818-4 (chain) and EN 13414-1 (wire rope, factor K_L) (Cer
 - What are the FW's test ticks exactly (e.g. "MOM Test", "Proof load test", "Cert only")? What load factor does C&C's in-house proof test use for wire rope and chain slings (EN practice is often 2 × WLL; not verified here)?
 - Does "MOM Test" change the materials list (e.g. extra tag, registration plate) or only the paperwork?
 
+## 8. Wire rope clips (clipped eyes)
+
+A clipped eye is a thimble eye held with wire rope clips instead of a ferrule (CONTEXT.md, Clipped eye). The tool puts 3 clips on each eye until C&C give a rule (#55).
+
+### Standard (maker tables)
+
+- Clip makers publish, per rope size, the minimum number of clips, the length of rope turned back and the nut torque. Those tables were not fetched for this note, so no figures are given here: C&C's own supplier table is the one to use.
+
+### Questions for the technical manager
+
+- How many clips does C&C put on each eye, by rope size? Please fill in:
+
+  | Rope size (mm) | Clips per eye | Rope turned back (mm) | Notes |
+  |---|---|---|---|
+  | up to 10 | | | |
+  | 12 | | | |
+  | 14 | | | |
+  | 16 | | | |
+  | 18 to 20 | | | |
+  | 22 to 24 | | | |
+  | 26 and up | | | |
+
+- Does a clipped eye's turned-back rope go into the cut length, and how much?
+- When are drop forged clips used rather than GALVD (rope size, load, customer ask)?
+
 ## Sources not reached
 
 - Paid standard texts: EN 13414-1, EN 13411-1/-3/-9, EN 818-4, EN 1677, DIN 6899, JIS B2802.

@@ -9,7 +9,7 @@ type RopeSizeList = ReturnType<typeof ropeSizeList>;
 
 export type Material = "wire" | "chain";
 export type TermKind =
-  | "none" | "thimble-eye" | "soft-eye" | "solid-thimble" | "closed-socket" | "open-socket"
+  | "none" | "thimble-eye" | "soft-eye" | "clipped-eye" | "solid-thimble" | "closed-socket" | "open-socket"
   | "fused-tapered" | "seizing" | "plain" | "stopper";
 /**
  * What can be fitted to a leg end. A shackle or hook has a Variant (its type). "eye-hook", "clevis-hook" and "grab-hook"
@@ -34,8 +34,20 @@ export type FittingVariant = { name: string; shape?: Shape; unit?: Unit; notStoc
  * One end of a leg: the termination on the rope, and any fitting through it. `notStock`: the fitting size was typed in.
  * `eyeSize`: a soft eye's size in whole millimetres, when one was keyed in; without it the eye is the workshop's standard.
  * `variant`: a shackle or hook's type. A shackle saved before types (#54) has none, and is drawn and described as it was.
+ * `clips`: a clipped eye's wire rope clips (#55).
  */
-export type End = { term: TermKind; fitting: FittingKind; fittingSize: string; fittingCode: string; notStock?: boolean; eyeSize?: number; variant?: FittingVariant };
+export type End = {
+  term: TermKind; fitting: FittingKind; fittingSize: string; fittingCode: string; notStock?: boolean; eyeSize?: number; variant?: FittingVariant;
+  clips?: Clips;
+};
+/**
+ * The wire rope clips holding a clipped eye: how many, their type (a wire rope clip Variant, "" for none) and size in
+ * mm. Set from the rope when the eye is picked and following it after, until changed by hand. `notStock`: the size is
+ * not on the type's list; `typeNotStock`: the type was typed in.
+ */
+export type Clips = { count: number; type: string; size: string; notStock?: boolean; typeNotStock?: boolean };
+/** Clips per eye until C&C give a rule by rope size (CONTEXT.md, Clipped eye). */
+export const CLIPS_PER_EYE = 3;
 
 /** An eye size as typed: whole millimetres, or none for an empty box or anything that isn't a size. */
 export function parseEyeSize(text: string): number | undefined {
@@ -48,12 +60,67 @@ export function withEyeSize(e: End, mm: number | undefined): End {
   const size = mm && mm > 0 ? Math.round(mm) : 0;
   return e.term === "soft-eye" && size ? { ...rest, eyeSize: size } : rest;
 }
-/** Change an end's termination. A soft eye's size goes with it when it becomes something else. */
-export const withTerm = (e: End, term: TermKind): End => withEyeSize({ ...e, term }, e.eyeSize);
+/**
+ * Change an end's termination. A soft eye's size goes with it when it becomes something else, and so do a clipped eye's
+ * clips. A new clipped eye takes the rope's clips (given the rope): its finish's type, its size, 3 of them.
+ */
+export function withTerm(e: End, term: TermKind, rope?: RopeSpec, lists?: FittingLists): End {
+  const { clips, ...rest } = withEyeSize({ ...e, term }, e.eyeSize);
+  if (term !== "clipped-eye") return rest;
+  return { ...rest, clips: clips ?? clipsFor(rope, lists) };
+}
+/** The clip type that goes with a rope finish: S/S 304 for stainless rope, GALVD for galv and ungalv. */
+export const clipTypeFor = (finish: string) => (ropeSizeList(finish) === "stainlessWireSizes" ? "S/S 304" : "GALVD");
+/** A new clipped eye's clips, from the rope: its finish's type and its size. */
+function clipsFor(rope?: RopeSpec, lists?: FittingLists): Clips {
+  const c: Clips = { count: CLIPS_PER_EYE, type: rope ? clipTypeFor(rope.finish) : "", size: rope ? String(rope.size) : "" };
+  return lists ? reflagClips(c, lists) : c;
+}
+const findClipType = (lists: FittingLists, name: string) =>
+  lists.variants.find((v) => v.part === "clip" && v.name.toLowerCase() === name.trim().toLowerCase());
+/** Clips not stock again by whether their size is on their type's list. A typed-in type's size is free text. */
+function reflagClips(c: Clips, lists: FittingLists): Clips {
+  const { notStock: _, ...rest } = c;
+  if (c.typeNotStock || !c.type.trim() || !c.size.trim()) return rest;
+  return findClipType(lists, c.type)?.sizes.includes(c.size.trim()) ? rest : { ...rest, notStock: true };
+}
+const onClips = (e: End, f: (c: Clips) => Clips): End => (e.clips ? { ...e, clips: f(e.clips) } : e);
+/** How many clips hold the eye: a whole number, at least 1. */
+export const withClipCount = (e: End, n: number): End => onClips(e, (c) => ({ ...c, count: Math.max(1, Math.round(n) || 1) }));
+/** The clips' type: one on the list (its size checked against its sizes), one typed in (not stock), or none (""). */
+export function withClipType(e: End, name: string, notStock: boolean, lists: FittingLists): End {
+  return onClips(e, (c) => {
+    const { typeNotStock: _, ...rest } = c;
+    const v = notStock ? undefined : findClipType(lists, name);
+    const type = v?.name ?? name.trim();
+    return reflagClips(notStock && type ? { ...rest, type, typeNotStock: true } : { ...rest, type }, lists);
+  });
+}
+/** The clips' size in mm, picked from their type's list or typed in (not stock). */
+export const withClipSize = (e: End, size: string, notStock: boolean): End =>
+  onClips(e, (c) => { const { notStock: _, ...rest } = c; return notStock ? { ...rest, size, notStock } : { ...rest, size }; });
+/**
+ * A clipped eye's clips after the rope changed: the size follows the rope's while it was the old rope's (or none), and
+ * a GALVD or S/S 304 type follows the finish while it was the old finish's. Drop forged and typed-in types stay.
+ */
+export function clipsFollow(e: End, from: RopeSpec, to: RopeSpec, lists?: FittingLists): End {
+  if (!e.clips) return e;
+  const c = e.clips;
+  const size = !c.size.trim() || c.size.trim() === String(from.size) ? String(to.size) : c.size;
+  const type = !c.typeNotStock && (!c.type.trim() || c.type === clipTypeFor(from.finish)) ? clipTypeFor(to.finish) : c.type;
+  if (size === c.size && type === c.type) return e;
+  const next = { ...c, size, type };
+  return { ...e, clips: lists ? reflagClips(next, lists) : next };
+}
+/** Guided: give the sling another rope; clipped eyes' clips follow it. */
+export function withRope(s: Spec, rope: RopeSpec, lists?: FittingLists): Spec {
+  const follow = (e: End) => clipsFollow(e, s.rope, rope, lists);
+  return { ...s, rope, top: follow(s.top), bottoms: s.bottoms.map(follow) };
+}
 
 /** How far each termination reaches in from a leg's outer end, in drawing units; the rope stops where it starts. */
 export const TERM_LEN: Record<TermKind, number> = {
-  none: 0, plain: 0, "thimble-eye": 40, "soft-eye": 56, "solid-thimble": 40, "closed-socket": 38, "open-socket": 38,
+  none: 0, plain: 0, "thimble-eye": 40, "soft-eye": 56, "clipped-eye": 62, "solid-thimble": 40, "closed-socket": 38, "open-socket": 38,
   "fused-tapered": 22, seizing: 12, stopper: 14,
 };
 /** How far each fitting reaches beyond the termination, in drawing units. */
@@ -107,7 +174,7 @@ export function flagRope(r: RopeSpec, field: RopeField, notStock: boolean): Rope
 }
 
 export const TERM_LABEL: Record<TermKind, string> = {
-  none: "No termination", "thimble-eye": "Thimble eye", "soft-eye": "Soft eye", "solid-thimble": "Solid thimble",
+  none: "No termination", "thimble-eye": "Thimble eye", "soft-eye": "Soft eye", "clipped-eye": "Clipped eye", "solid-thimble": "Solid thimble",
   "closed-socket": "Closed spelter socket", "open-socket": "Open spelter socket", "fused-tapered": "Fused & tapered",
   seizing: "Seizing", plain: "Plain", stopper: "Stopper",
 };
@@ -124,8 +191,8 @@ export const offered = (options: FittingKind[], current: FittingKind) => (option
 /** What joins a chain leg to the masterlink. */
 export const CHAIN_TOPS: FittingKind[] = ["hammerlock", "link", "none"];
 /** Wire rope terminations offered in Guided, in the order the paper form lists them. */
-export const WIRE_TERMS: TermKind[] = ["thimble-eye", "soft-eye", "solid-thimble", "closed-socket", "open-socket", "fused-tapered", "seizing", "plain", "stopper"];
-/** Every eye takes one ferrule, drawn or not. */
+export const WIRE_TERMS: TermKind[] = ["thimble-eye", "soft-eye", "clipped-eye", "solid-thimble", "closed-socket", "open-socket", "fused-tapered", "seizing", "plain", "stopper"];
+/** Every pressed eye takes one ferrule, drawn or not. A clipped eye is held with clips instead. */
 const EYES: TermKind[] = ["thimble-eye", "soft-eye", "solid-thimble"];
 /** How many ferrules one leg takes: one per eye on a wire rope leg (as materials() lists them). */
 const ferrulesOn = (l: Leg) => (l.rope.material === "wire" ? [l.endA, l.endB].filter((e) => EYES.includes(e.term)).length : 0);
@@ -209,8 +276,8 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
   const lines: MaterialLine[] = [];
   const count = new Map<string, number>();
   const notStock = new Set<string>();
-  const add = (k: string, flagged = false) => {
-    count.set(k, (count.get(k) ?? 0) + 1);
+  const add = (k: string, flagged = false, n = 1) => {
+    count.set(k, (count.get(k) ?? 0) + n);
     if (flagged) notStock.add(k);
   };
 
@@ -239,11 +306,15 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
   for (const l of g.legs) {
     const d = l.rope.size;
     for (const e of [l.endA, l.endB]) {
-      if (e.term === "thimble-eye") add(`Thimble ${d}mm (JIS)`);
+      if (e.term === "thimble-eye" || e.term === "clipped-eye") add(`Thimble ${d}mm (JIS)`);
       else if (e.term === "solid-thimble") add(`Solid thimble for ${d}mm rope`);
       else if (e.term === "closed-socket" || e.term === "open-socket") add(`${TERM_LABEL[e.term]} for ${d}mm rope`);
       else if (e.term === "stopper") add(`Stopper ${d}mm`);
       if (l.rope.material === "wire" && EYES.includes(e.term)) add(`Ferrule ${d}mm aluminium`);
+      if (e.term === "clipped-eye" && e.clips) {
+        const c = e.clips;
+        add(listItem(variantTitle("clip", c.type.trim() || "?"), c.size, ""), !!c.notStock || !!c.typeNotStock, c.count);
+      }
       if (e.fitting !== "none") add(listItem(fittingName(e), e.fittingSize, e.fittingCode), !!e.notStock || !!e.variant?.notStock);
     }
   }
@@ -294,6 +365,12 @@ export function advice(g: Graph, qtyText: string): Advice[] {
   for (const which of ["a", "b"] as const) {
     g.legs.forEach((l, i) => {
       const e = which === "a" ? l.endA : l.endB;
+      if (e.term === "clipped-eye" && e.clips) {
+        const at = which === "a" ? "top" : "bottom";
+        for (const [field, missing] of [["type", !e.clips.type.trim()], ["size", !e.clips.size.trim()]] as const) {
+          if (missing) onLeg(`noclip${field}:${which}`, i, (who) => ({ level: "warn", about: at, text: forLegs(who, `the clipped eye's clips have no ${field}.`) }));
+        }
+      }
       if (e.fitting === "none") return;
       const part = FITTING_LABEL[e.fitting].toLowerCase();
       const where = which === "a" ? "top" : "bottom";
@@ -339,6 +416,9 @@ export function advice(g: Graph, qtyText: string): Advice[] {
   const qty = Math.max(1, parseInt(qtyText, 10) || 1);
   const eyes = qty * g.legs.reduce((c, l) => c + ferrulesOn(l), 0);
   if (eyes) info.push({ level: "info", about: "terminations", text: `${eyes} ferrule${eyes > 1 ? "s" : ""} added for the eyes (not drawn).` });
+  if (g.legs.some((l) => l.rope.material === "wire" && (l.endA.term === "clipped-eye" || l.endB.term === "clipped-eye"))) {
+    info.push({ level: "info", about: "terminations", text: `${CLIPS_PER_EYE} clips per eye (the default) until C&C give a rule by rope size.` });
+  }
   return [...warn, ...suggest, ...info];
 }
 
@@ -428,11 +508,11 @@ export function withMaterial(s: Spec, m: Material): Spec {
 }
 
 /**
- * Change the rope or chain size. On chain, fittings that were at the old chain size (or had none) follow it; given the
+ * Change the rope or chain size. On wire rope, clipped eyes' clips follow it. On chain, fittings that were at the old chain size (or had none) follow it; given the
  * part lists, a fitting that follows is flagged not stock again by its new size.
  */
 export function withRopeSize(s: Spec, size: number, lists?: FittingLists): Spec {
-  if (s.rope.material !== "chain") return { ...s, rope: { ...s.rope, size } };
+  if (s.rope.material !== "chain") return withRope(s, { ...s.rope, size }, lists);
   const follow = (e: End): End => {
     // a fitting rated in tonnes doesn't go by the chain's size
     if (e.fitting === "none" || e.fitting === "shackle" || e.variant?.unit === "T" || (e.fittingSize !== "" && e.fittingSize !== String(s.rope.size))) return e;

@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
   addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
-  nudgeLength, putFitting, putTerm, remove, ropeForAll, setEnd, UNITS_PER_STEP, updateLeg, WHOLE, ZOOM, zoomView,
+  nudgeLength, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, UNITS_PER_STEP, updateLeg, WHOLE, ZOOM, zoomView,
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
@@ -14,7 +14,7 @@ import {
 import { Button, IconButton } from "../ui/controls";
 import { PartPicker, usePartLists } from "../parts";
 import { ropeSizeList } from "../../shared/parts";
-import { FittingSizePicker, TypePicker } from "./FittingPickers";
+import { ClipFields, FittingSizePicker, TypePicker } from "./FittingPickers";
 import { FittingGlyph, lengthKey, NodeGlyph, SlingSvg, TermGlyph, type LengthEvents } from "./SlingSvg";
 
 /** What a pick-and-click places. */
@@ -207,7 +207,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const putOnEnd = (t: Extract<Tool, { t: "term" | "fit" }>, at: { id: string; which: "a" | "b" }) => {
     const leg = g.legs.find((l) => l.id === at.id);
     if (t.t === "term" && leg?.rope.material === "chain") { setSay("Chain takes no rope ends. Put a fitting on it instead."); return; }
-    const next = t.t === "term" ? putTerm(g, at.id, at.which, t.kind) : putFitting(g, at.id, at.which, t.kind);
+    const next = t.t === "term" ? putTerm(g, at.id, at.which, t.kind, lists) : putFitting(g, at.id, at.which, t.kind);
     done(next, { type: "end", ...at }, `${toolName(t)} put on leg ${g.legs.findIndex((l) => l.id === at.id) + 1}, ${at.which === "a" ? "top" : "bottom"} end.`);
   };
   /** Place what a tool makes at a point (a leg needs two points). */
@@ -482,18 +482,15 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
             <label>Finished length (m)
               <input type="number" min={0} step={0.5} value={leg.length || ""} onChange={(e) => panelEdit("length")(updateLeg(g, leg.id, (l) => ({ ...l, length: Number(e.target.value) })))} />
             </label>
-            <RopeFields rope={leg.rope} onChange={(r) => panelEdit("rope")(updateLeg(g, leg.id, (l) => ({
-              ...l, rope: r,
-              // chain takes no rope ends
-              ...(r.material === "chain" ? { endA: withTerm(l.endA, "none"), endB: withTerm(l.endB, "none") } : {}),
-            })))} />
-            {g.legs.length > 1 && <Button onClick={() => done(ropeForAll(g, leg.id), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
-            <EndFields title="Top end" e={leg.endA} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined} onChange={(x) => panelEdit("endA")(setEnd(g, leg.id, "a", () => x))} />
-            <EndFields title="Bottom end" e={leg.endB} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined} onChange={(x) => panelEdit("endB")(setEnd(g, leg.id, "b", () => x))} />
+            {/* chain takes no rope ends; a clipped eye's clips follow the rope */}
+            <RopeFields rope={leg.rope} onChange={(r) => panelEdit("rope")(updateLeg(g, leg.id, (l) => ropeOnLeg(l, r, lists)))} />
+            {g.legs.length > 1 && <Button onClick={() => done(ropeForAll(g, leg.id, lists), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
+            <EndFields title="Top end" e={leg.endA} rope={leg.rope} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined} onChange={(x) => panelEdit("endA")(setEnd(g, leg.id, "a", () => x))} />
+            <EndFields title="Bottom end" e={leg.endB} rope={leg.rope} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined} onChange={(x) => panelEdit("endB")(setEnd(g, leg.id, "b", () => x))} />
           </>)}
           {leg && details.type === "end" && (<>
             <h3 className="cust__title">Leg {legNo}, {details.which === "a" ? "top" : "bottom"} end</h3>
-            <EndFields e={details.which === "a" ? leg.endA : leg.endB} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined}
+            <EndFields e={details.which === "a" ? leg.endA : leg.endB} rope={leg.rope} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined}
               onChange={(x) => panelEdit("end")(setEnd(g, leg.id, details.which, () => x))} />
           </>)}
           <Button variant="danger" onClick={removeSel}>
@@ -544,14 +541,14 @@ export function EyeSizeInput({ e, label, onChange }: { e: End; label?: string; o
   );
 }
 /** A leg end: the rope end (wire only) and any fitting on it, with a shackle or hook's type, the size and the Type code. */
-function EndFields({ title, e, chainSize, onChange }: { title?: string; e: End; chainSize?: number; onChange: (e: End) => void }) {
+function EndFields({ title, e, rope, chainSize, onChange }: { title?: string; e: End; rope: RopeSpec; chainSize?: number; onChange: (e: End) => void }) {
   const { lists } = usePartLists();
   const chain = chainSize !== undefined;
   const terms: TermKind[] = [...new Set<TermKind>([...WIRE_TERMS, e.term])].filter((t) => t !== "none");
   const body = (<>
     {!chain && (
       <label>Rope end
-        <select value={e.term === "none" ? "plain" : e.term} onChange={(x) => onChange(withTerm(e, x.target.value as TermKind))}>
+        <select value={e.term === "none" ? "plain" : e.term} onChange={(x) => onChange(withTerm(e, x.target.value as TermKind, rope, lists))}>
           {terms.map((t) => <option key={t} value={t}>{TERM_LABEL[t]}</option>)}
         </select>
       </label>
@@ -560,6 +557,8 @@ function EndFields({ title, e, chainSize, onChange }: { title?: string; e: End; 
     {!chain && e.term === "soft-eye" && (
       <label>Eye size (mm)<EyeSizeInput e={e} onChange={onChange} /></label>
     )}
+    {/* a clipped eye's clips (#55): 3 by default, their type and size from the rope */}
+    {!chain && e.term === "clipped-eye" && <ClipFields e={e} onChange={onChange} />}
     <label>Fitting
       <select value={e.fitting} onChange={(x) => onChange(withFitting(e, x.target.value as FittingKind, chainSize, lists))}>
         {offered(["none", ...FITTINGS], e.fitting).map((f) => <option key={f} value={f}>{FITTING_LABEL[f]}</option>)}

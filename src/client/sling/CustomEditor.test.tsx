@@ -377,3 +377,31 @@ describe("eye sizes on soft eyes in Custom (#51)", () => {
     expect(latest.drawing!.graph.legs[0]!.endA).not.toHaveProperty("eyeSize");
   });
 });
+
+describe("clipped eyes in Custom (#55)", () => {
+  it("takes clips from the rope, and follows the rope's finish", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={{ description: "", quantity: "1" }} />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await place(user, "Wire rope");
+    await pick(user, "Size", "16");
+    const top = () => within(details()!).getByRole("group", { name: "Top end" });
+    await user.selectOptions(within(top()).getByLabelText("Rope end"), "clipped-eye");
+    expect(latest.drawing!.graph.legs[0]!.endA.clips).toEqual({ count: 3, type: "GALVD", size: "16" });
+    await user.clear(within(top()).getByLabelText("Clips"));
+    await user.type(within(top()).getByLabelText("Clips"), "5");
+    await pick(user, "Finish", "S/S 304");
+    expect(latest.drawing!.graph.legs[0]!.endA.clips).toEqual({ count: 5, type: "S/S 304", size: "16" });
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(materialRows()).toContain("Wire rope clip S/S 304 16mm5");
+  });
+
+  it("can be put on a leg end from the parts", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await place(user, "Wire rope");
+    await place(user, "Clipped eye");
+    expect([latest.drawing!.graph.legs[0]!.endA, latest.drawing!.graph.legs[0]!.endB].some((e) => e.term === "clipped-eye" && e.clips?.count === 3)).toBe(true);
+  });
+});
