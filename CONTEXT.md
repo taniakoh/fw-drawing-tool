@@ -57,7 +57,7 @@ A wire rope eye made by folding the rope back round a thimble and holding it wit
 _Avoid_: bulldog grip eye
 
 **Shortening clutch**:
-A chain-only add-on fitted on a leg just below the top fitting, used to shorten the leg. Sized to the chain by default.
+A chain-only add-on fitted on a leg just below the top fitting, used to shorten the leg. Sized to the chain by default, from the Shortening clutch sizes list; one that isn't the chain size raises a Check. A sling can have one on every leg or only some (Guided asks it after the top fitting, following the bottom ends' same-or-per-leg switch). Listed once per leg that has one.
 
 **Variant**:
 A named kind within one part type, with its own size list and its own drawn shape: a shackle is Bow SP, Bow B/N, Dee SP or Dee B/N; a hook is eye hoist, safety eye Bk, safety clevis Bk, swivel hoist, eye sling, clevis sling or clevis grab; a wire rope clip is GALVD, drop forged or S/S 304. Picked from a dropdown before the size. Staff can add, rename or hide Variants (a new one picks its shape); a typed-in Variant is a not-stock item. Left blank, it raises a Check and prints as "?". Not the same as a **Type code**, which stays free text on top (e.g. "Shackle Bow SP 4.75T Gunnebo"). An FW keeps the Variant as picked, with its shape and unit, so later list changes never change it. A shackle or hook on an FW saved before Variants has none: it is drawn and described as it was, with no Check.

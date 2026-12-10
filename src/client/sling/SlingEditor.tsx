@@ -4,13 +4,13 @@ import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
   advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, layout, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
-  WIRE_ADDONS, WIRE_TERMS, withEyeSize, withFinish, withLegs, withMaterial, withRope, withRopeSize, withTerm,
+  WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withRope, withRopeSize, withTerm,
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
 import { useConfirm } from "../ui/aria";
 import { useScreenEscape } from "../ui/escape";
 import { Button, ChoiceCard, Note, SlingTag, StepRail, type Stamp } from "../ui/controls";
-import { FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./SlingSvg";
+import { ChainBody, CLUTCH_LEN, ClutchGlyph, FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./SlingSvg";
 import { CustomEditor, EyeSizeInput } from "./CustomEditor";
 import { EMPTY_GRAPH } from "../../shared/custom";
 import { PartPicker, usePartLists } from "../parts";
@@ -22,9 +22,9 @@ import "./sling.css";
 const headList = (k: NodeKind) => (k === "assembly" ? "assemblySizes" as const : "masterlinkSizes" as const);
 
 /** One question per step. top = what joins the legs (multi-leg); join = the chain's top fitting; ends = chain bottom fittings. */
-type StepId = "legs" | "item" | "size" | "top" | "join" | "topEnd" | "bottomEnd" | "ends" | "addons" | "length" | "qty";
+type StepId = "legs" | "item" | "size" | "top" | "join" | "clutch" | "topEnd" | "bottomEnd" | "ends" | "addons" | "length" | "qty";
 const STEP_NAME: Record<StepId, string> = {
-  legs: "Legs", item: "Wire or chain", size: "Size", top: "Top", join: "Joined with", topEnd: "Top end", bottomEnd: "Bottom end",
+  legs: "Legs", item: "Wire or chain", size: "Size", top: "Top", join: "Joined with", clutch: "Clutch", topEnd: "Top end", bottomEnd: "Bottom end",
   ends: "Ends", addons: "Add-ons", length: "Length", qty: "Quantity",
 };
 /** A 1-leg chain has no masterlink step, so its top fitting is simply "Top". */
@@ -37,14 +37,14 @@ function startSpec(quantity: string): Spec {
   return Number.isNaN(n) ? s : { ...s, qty: String(n), unit: /set/i.test(quantity) ? "sets" : "lengths" };
 }
 
-/** The questions for these answers: multi-leg slings ask what joins the legs; chain asks its top fitting and bottom fittings;
+/** The questions for these answers: multi-leg slings ask what joins the legs; chain asks its top fitting, a shortening clutch and bottom fittings;
  *  wire asks each end on its own step, then add-ons. */
 function stepsFor(s: Spec): StepId[] {
   const chain = s.rope.material === "chain";
   return [
     "legs", "item", "size",
     ...(s.legs > 1 ? (["top"] as const) : []),
-    ...(chain ? (["join", "ends"] as const) : (["topEnd", "bottomEnd", "addons"] as const)),
+    ...(chain ? (["join", "clutch", "ends"] as const) : (["topEnd", "bottomEnd", "addons"] as const)),
     "length", "qty",
   ];
 }
@@ -121,6 +121,32 @@ function EyeSizeField({ e, label, onChange }: { e: End; label: string; onChange:
   );
 }
 
+/** A shortening clutch on the chain under a top fitting, for the Yes card. */
+const clutchCardGlyph = glyphBox(<g transform="translate(-30 0)"><ClutchGlyph /><ChainBody x1={CLUTCH_LEN} y1={0} x2={60} y2={0} /></g>, undefined, true);
+
+/** One row per leg when the bottom ends differ: whether the leg has a shortening clutch, and its size. */
+function PerLegClutches({ spec, onChange }: { spec: Spec; onChange: (s: Spec) => void }) {
+  const { lists } = usePartLists();
+  return (
+    <div className="perleg perleg--term perleg--clutch">
+      <div className="perleg__head" aria-hidden="true"><span /><span>Shortening clutch</span><span>Size</span></div>
+      {spec.bottoms.map((_, i) => {
+        const c = spec.clutches?.[i];
+        return (
+          <div key={i} className="perleg__row" role="group" aria-label={`Leg ${i + 1}`}>
+            <span className="perleg__leg">Leg {i + 1}</span>
+            <select aria-label={`Leg ${i + 1} shortening clutch`} value={c ? "yes" : "no"} onChange={(x) => onChange(withClutch(spec, i, x.target.value === "yes", lists))}>
+              <option value="no">No</option><option value="yes">Yes</option>
+            </select>
+            {c ? <PartPicker hideLabel list="clutchSizes" label={`Leg ${i + 1} clutch size`} value={c.size} notStock={c.notStock} placeholder={String(spec.rope.size)}
+              onChange={(v, n) => onChange(withClutchSize(spec, i, v, n))} /> : <span />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** One row per leg when the bottom ends differ: the termination (wire) or the fitting with its size and code. */
 function PerLegEnds({ spec, part, onChange }: { spec: Spec; part: "term" | "fitting"; onChange: (i: number, e: End) => void }) {
   const { lists } = usePartLists();
@@ -179,6 +205,7 @@ function stepOf(a: Advice, chain: boolean): StepId {
     case "head": return "top";
     case "top": return chain ? "join" : "top";
     case "bottom": return chain ? "ends" : "addons";
+    case "clutch": return "clutch";
     case "terminations": return chain ? "ends" : "bottomEnd";
     case "length": return "length";
     case "quantity": return "qty";
@@ -444,7 +471,11 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const multi = spec.legs > 1;
     const perLeg = !!spec.bottomsPerLeg && multi;
     const setBottoms = (f: (e: End, i: number) => End) => setSpec({ ...spec, bottoms: spec.bottoms.map(f) });
-    const setPerLeg = (on: boolean) => setSpec({ ...spec, bottomsPerLeg: on, bottoms: on ? spec.bottoms : spec.bottoms.map(() => spec.bottoms[0]!) });
+    // Back to the same for every leg: leg 1's bottom end, and its shortening clutch, go to every leg.
+    const setPerLeg = (on: boolean) => setSpec({
+      ...spec, bottomsPerLeg: on, bottoms: on ? spec.bottoms : spec.bottoms.map(() => spec.bottoms[0]!),
+      ...(spec.clutches && !on ? { clutches: spec.clutches.map(() => spec.clutches![0] ?? null) } : {}),
+    });
     // Another kind of fitting takes its size from another list, so whether it is stock is worked out again.
     const pickFitting = (e: End, f: FittingKind): End => withFitting(e, f, chain ? spec.rope.size : undefined, lists);
     const ns = (f: "size" | "construction" | "finish" | "grade") => !!spec.rope.notStock?.includes(f);
@@ -540,6 +571,25 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                 {spec.top.fitting !== "none" && (
                   <FittingFields label={FITTING_LABEL[spec.top.fitting]} e={spec.top} chainSize={spec.rope.size} onChange={(e) => setSpec({ ...spec, top: e })} />
                 )}
+            </>)}
+            {cur === "clutch" && (<>
+              <h2 className="guided__q">Shortening clutch?</h2>
+              {multi && <SameOrPerLeg perLeg={perLeg} onChange={setPerLeg} />}
+              {perLeg ? <PerLegClutches spec={spec} onChange={setSpec} /> : (<>
+                <Choices count={2} label="Shortening clutch">
+                  {([false, true] as const).map((on) => (
+                    <ChoiceCard key={String(on)} title={on ? "Yes" : "No"} selected={!usual && !!spec.clutches?.[0] === on}
+                      hint={usual && !on && !spec.clutches?.[0] ? "Usual" : undefined}
+                      onSelect={() => setSpec(withClutch(spec, "all", on, lists))} glyph={on ? clutchCardGlyph : undefined} />
+                  ))}
+                </Choices>
+                {spec.clutches?.[0] && (
+                  <div className="guided__fields guided__fields--after">
+                    <PartPicker list="clutchSizes" label="Clutch size" value={spec.clutches[0].size} notStock={spec.clutches[0].notStock} placeholder={String(spec.rope.size)}
+                      onChange={(v, n) => setSpec(withClutchSize(spec, "all", v, n))} />
+                  </div>
+                )}
+              </>)}
             </>)}
             {cur === "topEnd" && (<>
               <h2 className="guided__q">{multi ? "What's on the top end of each leg?" : "What's on the top end?"}</h2>

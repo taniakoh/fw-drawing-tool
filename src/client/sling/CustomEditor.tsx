@@ -4,25 +4,26 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
   addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
-  nudgeLength, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, UNITS_PER_STEP, updateLeg, WHOLE, ZOOM, zoomView,
+  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, UNITS_PER_STEP, updateLeg, WHOLE, ZOOM, zoomView,
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
   CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, withFinish, NODE_LABEL, offered, TERM_LABEL, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
-  type End, type FittingKind, type Graph, type Material, type NodeKind, type RopeSpec, type TermKind,
+  type Clutch, type End, type FittingKind, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
 import { PartPicker, usePartLists } from "../parts";
 import { ropeSizeList } from "../../shared/parts";
 import { ClipFields, FittingSizePicker, TypePicker } from "./FittingPickers";
-import { FittingGlyph, lengthKey, NodeGlyph, SlingSvg, TermGlyph, type LengthEvents } from "./SlingSvg";
+import { ChainBody, CLUTCH_LEN, ClutchGlyph, FittingGlyph, lengthKey, NodeGlyph, SlingSvg, TermGlyph, type LengthEvents } from "./SlingSvg";
 
 /** What a pick-and-click places. */
 type Tool =
   | { t: "node"; kind: NodeKind }
   | { t: "leg"; material: Material }
   | { t: "term"; kind: TermKind }
-  | { t: "fit"; kind: FittingKind };
+  | { t: "fit"; kind: FittingKind }
+  | { t: "clutch" };
 
 const sameTool = (a: Tool | null, b: Tool) => !!a && JSON.stringify(a) === JSON.stringify(b);
 const FITTINGS: FittingKind[] = ["hammerlock", "link", "shackle", "hook"];
@@ -36,6 +37,7 @@ function toolName(t: Tool) {
     case "leg": return t.material === "wire" ? "wire rope leg" : "chain leg";
     case "term": return TERM_LABEL[t.kind].toLowerCase();
     case "fit": return FITTING_LABEL[t.kind].toLowerCase();
+    case "clutch": return "shortening clutch";
   }
 }
 
@@ -45,6 +47,7 @@ function hintFor(tool: Tool | null, legStart: boolean) {
   switch (tool.t) {
     case "node": return `Click the drawing to place the ${toolName(tool)}. Esc cancels.`;
     case "leg": return "Click where the leg starts (on a masterlink to hang it there), then where it ends. Esc cancels.";
+    case "clutch": return "Click a chain leg to put the shortening clutch on it. Esc cancels.";
     default: return `Click a leg end to put the ${toolName(tool)} on it. Esc cancels.`;
   }
 }
@@ -210,6 +213,15 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const next = t.t === "term" ? putTerm(g, at.id, at.which, t.kind, lists) : putFitting(g, at.id, at.which, t.kind);
     done(next, { type: "end", ...at }, `${toolName(t)} put on leg ${g.legs.findIndex((l) => l.id === at.id) + 1}, ${at.which === "a" ? "top" : "bottom"} end.`);
   };
+  /** A shortening clutch on a leg: chain only, just below its top fitting (#56). */
+  const putClutchOn = (id: string) => {
+    const leg = g.legs.find((l) => l.id === id);
+    const no = g.legs.findIndex((l) => l.id === id) + 1;
+    if (!leg) return;
+    if (leg.rope.material !== "chain") { setSay("A shortening clutch goes on chain legs only."); return; }
+    if (leg.clutch) { setSay(`Leg ${no} already has a shortening clutch.`); return; }
+    done(putClutch(g, id, lists), { type: "leg", id }, `Shortening clutch put on leg ${no}.`);
+  };
   /** Place what a tool makes at a point (a leg needs two points). */
   const place = (t: Tool, from: Point, to: Point = from) => {
     if (t.t === "node") {
@@ -218,6 +230,10 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     } else if (t.t === "leg") {
       const r = addLeg(g, t.material, from, to);
       done(r.graph, { type: "leg", id: r.id }, `Leg ${r.graph.legs.length} drawn.`);
+    } else if (t.t === "clutch") {
+      const id = legAt(g, from);
+      if (id) putClutchOn(id);
+      else setSay("Drop it on a chain leg.");
     } else {
       const at = endAt(g, from);
       if (at) putOnEnd(t, at);
@@ -232,6 +248,9 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     if (t.t === "node" || t.t === "leg") {
       const s = defaultSpot(g, t.t);
       place(t, s.from, s.to);
+    } else if (t.t === "clutch") {
+      if (selected?.type === "leg" || selected?.type === "end") putClutchOn(selected.id);
+      else setSay("Select a chain leg first, then press Shortening clutch again.");
     } else if (selected?.type === "end") putOnEnd(t, selected);
     else if (selected?.type === "leg") putOnEnd(t, { id: selected.id, which: "b" });
     else setSay(`Select a leg end first, then press ${toolName(t)} again.`);
@@ -428,6 +447,13 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
               glyph={<g transform="translate(-18 0) scale(0.75)"><FittingGlyph kind={k} /></g>} />;
           })}
         </PartGroup>
+        <PartGroup title="Add-ons">
+          {(() => {
+            const t: Tool = { t: "clutch" };
+            return <PartButton tool={t} armed={sameTool(tool, t)} onPick={(kb) => pick(t, kb)} label="Shortening clutch"
+              glyph={<g transform="translate(-24 0) scale(0.75)"><ClutchGlyph /><ChainBody x1={CLUTCH_LEN} y1={0} x2={64} y2={0} /></g>} />;
+          })()}
+        </PartGroup>
       </nav>
 
       <div className="cust__canvas">
@@ -485,6 +511,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
             {/* chain takes no rope ends; a clipped eye's clips follow the rope */}
             <RopeFields rope={leg.rope} onChange={(r) => panelEdit("rope")(updateLeg(g, leg.id, (l) => ropeOnLeg(l, r, lists)))} />
             {g.legs.length > 1 && <Button onClick={() => done(ropeForAll(g, leg.id, lists), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
+            {leg.rope.material === "chain" && (
+              <ClutchFields leg={leg} onChange={(c) => panelEdit("clutch")(updateLeg(g, leg.id, (l) => {
+                const { clutch: _, ...rest } = l;
+                return c ? { ...rest, clutch: c } : rest;
+              }))} />
+            )}
             <EndFields title="Top end" e={leg.endA} rope={leg.rope} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined} onChange={(x) => panelEdit("endA")(setEnd(g, leg.id, "a", () => x))} />
             <EndFields title="Bottom end" e={leg.endB} rope={leg.rope} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined} onChange={(x) => panelEdit("endB")(setEnd(g, leg.id, "b", () => x))} />
           </>)}
@@ -528,6 +560,22 @@ function RopeFields({ rope, onChange }: { rope: RopeSpec; onChange: (r: RopeSpec
       <PartPicker list="finishes" label="Finish" value={rope.finish} notStock={ns("finish")} onChange={(v, n) => onChange(withFinish(rope, v, n, lists))} />
     </>)}
   </>);
+}
+
+/** A chain leg's shortening clutch (#56): on or off, and its size from the Shortening clutch sizes list. */
+function ClutchFields({ leg, onChange }: { leg: Leg; onChange: (c: Clutch | undefined) => void }) {
+  const c = leg.clutch;
+  return (
+    <fieldset className="cust__end">
+      <legend>Shortening clutch</legend>
+      <label className="cust__check">
+        <input type="checkbox" checked={!!c} onChange={(x) => onChange(x.target.checked ? { size: String(leg.rope.size) } : undefined)} />
+        On this leg
+      </label>
+      {c && <PartPicker list="clutchSizes" label="Clutch size" value={c.size} notStock={c.notStock} placeholder={String(leg.rope.size)}
+        onChange={(v, n) => onChange(n ? { size: v, notStock: true } : { size: v })} />}
+    </fieldset>
+  );
 }
 
 /**

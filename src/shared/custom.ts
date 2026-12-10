@@ -2,7 +2,7 @@
  * Custom drawing: the edits a requestor makes to a sling's Graph by hand. Pure functions, no UI.
  * A Guided drawing opened in Custom is edited here as it is: nothing is redrawn.
  */
-import { anchorPoint, CHAIN_START, end, endReach, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, withFitting, withTerm } from "./sling.js";
+import { anchorPoint, CHAIN_START, end, endReach, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, clutchFollow, clutchOnLeg, withFitting, withTerm } from "./sling.js";
 
 /** What can be selected in a drawing. An end is a leg's top ("a") or bottom ("b"). */
 export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
@@ -145,10 +145,34 @@ export const putTerm = (g: Graph, id: string, which: "a" | "b", term: TermKind, 
   const leg = g.legs.find((l) => l.id === id);
   return !leg || leg.rope.material === "chain" ? g : setEnd(g, id, which, (e) => withTerm(e, term, leg.rope, lists));
 };
-/** A leg with another rope: chain takes no rope ends; a clipped eye's clips follow the rope. */
+/**
+ * A leg with another rope: chain takes no rope ends, and its shortening clutch follows a new chain size; wire rope
+ * takes no clutch, and a clipped eye's clips follow the rope.
+ */
 export function ropeOnLeg(l: Leg, rope: RopeSpec, lists?: FittingLists): Leg {
-  if (rope.material === "chain") return { ...l, rope, endA: withTerm(l.endA, "none"), endB: withTerm(l.endB, "none") };
-  return { ...l, rope, endA: clipsFollow(l.endA, l.rope, rope, lists), endB: clipsFollow(l.endB, l.rope, rope, lists) };
+  const { clutch, ...rest } = l;
+  if (rope.material === "chain") {
+    const kept = clutch && l.rope.material === "chain" ? { clutch: clutchFollow(clutch, l.rope.size, rope.size, lists) } : {};
+    return { ...rest, ...kept, rope, endA: withTerm(l.endA, "none"), endB: withTerm(l.endB, "none") };
+  }
+  return { ...rest, rope, endA: clipsFollow(l.endA, l.rope, rope, lists), endB: clipsFollow(l.endB, l.rope, rope, lists) };
+}
+/** A shortening clutch dropped on a leg: chain only, at the chain's size. A leg that has one keeps it. */
+export const putClutch = (g: Graph, id: string, lists?: FittingLists): Graph => {
+  const leg = g.legs.find((l) => l.id === id);
+  return !leg || leg.rope.material !== "chain" || leg.clutch ? g : updateLeg(g, id, (l) => clutchOnLeg(l, lists));
+};
+/** The leg whose line passes nearest a point, within `reach` drawing units; null when none is that close. */
+export function legAt(g: Graph, p: Point, reach = 18): string | null {
+  let best: { id: string; d: number } | null = null;
+  for (const l of g.legs) {
+    const a = anchorPoint(g, l.a), b = anchorPoint(g, l.b);
+    const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2));
+    const d = Math.hypot(a.x + t * (b.x - a.x) - p.x, a.y + t * (b.y - a.y) - p.y);
+    if (d < reach && (!best || d < best.d)) best = { id: l.id, d };
+  }
+  return best?.id ?? null;
 }
 /** A fitting dropped on a leg end. A chain fitting starts at the chain's size, as in Guided; a shackle or hook with no type. */
 export const putFitting = (g: Graph, id: string, which: "a" | "b", fitting: FittingKind): Graph => {
