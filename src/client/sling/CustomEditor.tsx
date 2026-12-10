@@ -8,11 +8,12 @@ import {
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
-  CHAIN_START, parseEyeSize, fittingList, FITTING_LABEL, flagRope, NODE_LABEL, reflagFitting, TERM_LABEL, withEyeSize, withFittingSize, withTerm, WIRE_TERMS,
+  CHAIN_START, parseEyeSize, fittingList, FITTING_LABEL, flagRope, withFinish, NODE_LABEL, reflagFitting, TERM_LABEL, withEyeSize, withFittingSize, withTerm, WIRE_TERMS,
   type End, type FittingKind, type Graph, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
 import { PartPicker, usePartLists } from "../parts";
+import { ropeSizeList } from "../../shared/parts";
 import { FittingGlyph, lengthKey, NodeGlyph, SlingSvg, TermGlyph, type LengthEvents } from "./SlingSvg";
 
 /** What a pick-and-click places. */
@@ -387,6 +388,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const start = legStart && tool?.t === "leg" ? legStart : null;
   /** An edit in the details panel: typing on in one field is one step to undo. */
   const panelEdit = (field: string) => (next: Graph) => edit(next, `panel:${JSON.stringify(details)}:${field}`);
+  const { lists } = usePartLists();
   const setNode = (field: "kind" | "size" | "code", patch: Partial<{ kind: NodeKind; size: string; code: string; notStock: boolean }>) =>
     node && panelEdit(field)({ ...g, nodes: g.nodes.map((n) => {
       if (n.id !== node.id) return n;
@@ -461,11 +463,16 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           {node && (<>
             <h3 className="cust__title">{NODE_LABEL[node.kind]}</h3>
             <label>Kind
-              <select value={node.kind} onChange={(e) => setNode("kind", { kind: e.target.value as NodeKind })}>
+              <select value={node.kind} onChange={(e) => {
+                const kind = e.target.value as NodeKind;
+                // each kind has its own size list: the size kept is checked against the new one
+                const list = kind === "assembly" ? lists.assemblySizes : lists.masterlinkSizes;
+                setNode("kind", { kind, notStock: !!node.size && !list.some((v) => v.toLowerCase() === node.size.trim().toLowerCase()) });
+              }}>
                 <option value="masterlink">Masterlink</option><option value="assembly">Masterlink assembly</option>
               </select>
             </label>
-            <PartPicker list="masterlinkSizes" label="Size" value={node.size} notStock={node.notStock} placeholder="e.g. 25B7"
+            <PartPicker list={node.kind === "assembly" ? "assemblySizes" : "masterlinkSizes"} label="Size" value={node.size} notStock={node.notStock} placeholder={node.kind === "assembly" ? "e.g. 25B" : "e.g. 25B7"}
               onChange={(v, notStock) => setNode("size", { size: v, notStock })} />
             <label>Type code<input value={node.code} placeholder="e.g. Gunnebo PO" onChange={(e) => setNode("code", { code: e.target.value })} /></label>
           </>)}
@@ -502,9 +509,10 @@ function PartGroup({ title, children }: { title: string; children: React.ReactNo
 }
 
 function RopeFields({ rope, onChange }: { rope: RopeSpec; onChange: (r: RopeSpec) => void }) {
+  const { lists } = usePartLists();
   const chain = rope.material === "chain";
   const ns = (f: "size" | "construction" | "finish" | "grade") => !!rope.notStock?.includes(f);
-  const set = (f: "construction" | "finish" | "grade") => (v: string, notStock: boolean) => onChange(flagRope({ ...rope, [f]: v }, f, notStock));
+  const set = (f: "construction" | "grade") => (v: string, notStock: boolean) => onChange(flagRope({ ...rope, [f]: v }, f, notStock));
   return (<>
     <label>Made of
       <select value={rope.material} onChange={(e) => {
@@ -514,12 +522,12 @@ function RopeFields({ rope, onChange }: { rope: RopeSpec; onChange: (r: RopeSpec
         <option value="wire">Wire rope</option><option value="chain">Chain</option>
       </select>
     </label>
-    <PartPicker numeric list={chain ? "chainSizes" : "wireSizes"} label="Size" value={String(rope.size)} notStock={ns("size")}
+    <PartPicker numeric list={chain ? "chainSizes" : ropeSizeList(rope.finish)} label="Size" value={String(rope.size)} notStock={ns("size")}
       onChange={(v, notStock) => { const d = Number(v); if (d) onChange(flagRope({ ...rope, size: d }, "size", notStock)); }} />
     {/* Chain is always alloy chain: no grade to pick (#46). */}
     {!chain && (<>
       <PartPicker list="constructions" label="Construction" value={rope.construction} notStock={ns("construction")} onChange={set("construction")} />
-      <PartPicker list="finishes" label="Finish" value={rope.finish} notStock={ns("finish")} onChange={set("finish")} />
+      <PartPicker list="finishes" label="Finish" value={rope.finish} notStock={ns("finish")} onChange={(v, n) => onChange(withFinish(rope, v, n, lists))} />
     </>)}
   </>);
 }

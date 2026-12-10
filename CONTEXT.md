@@ -43,14 +43,25 @@ The only chain C&C stocks and builds slings from: alloy steel lifting chain, G80
 The strength class of an alloy chain (e.g. G80, G100). Not chosen on an FW while C&C stocks only G80. Older FWs saved with a grade keep showing it.
 
 **Termination**:
-What finishes one end of a wire rope leg: soft eye, thimble eye, solid thimble, closed or open spelter socket, fused and tapered (plain, with nut, with padeye, with loop), seizing, stopper or plain.
+What finishes one end of a wire rope leg: soft eye, thimble eye, clipped eye, solid thimble, closed or open spelter socket, fused and tapered (plain, with nut, with padeye, with loop), seizing, stopper or plain.
 Each leg has a **top end** and a **bottom end**.
 
 **Eye size**:
 How big a soft eye is, in whole millimetres (e.g. "500mm soft eye"), from the eye's tip to the ferrule. Optional: with none keyed in, the eye is the workshop's standard. Only soft eyes have one; a thimble eye's size comes from the thimble and the rope size. It doesn't change the cut length.
 
 **Add-on**:
-A fitting attached to a sling beyond its terminations: masterlink, masterlink assembly, hammerlock, hook, shackle.
+A fitting attached to a sling beyond its terminations: masterlink, masterlink assembly, hammerlock, hook, shackle, shortening clutch.
+
+**Clipped eye**:
+A wire rope eye made by folding the rope back round a thimble and holding it with wire rope clips instead of a ferrule. Takes 3 clips by default (the requestor can change the count) until C&C give a rule by rope size. The clips follow the rope's finish and size (S/S 304 rope gets S/S 304 clips, galv or ungalv rope gets GALVD); drop forged clips are picked by hand.
+_Avoid_: bulldog grip eye
+
+**Shortening clutch**:
+A chain-only add-on fitted on a leg just below the top fitting, used to shorten the leg. Sized to the chain by default.
+
+**Variant**:
+A named kind within one part type, with its own size list and its own drawn shape: a shackle is Bow SP, Bow B/N, Dee SP or Dee B/N; a hook is eye hoist, safety eye Bk, safety clevis Bk, swivel hoist, eye sling, clevis sling or clevis grab; a wire rope clip is GALVD, drop forged or S/S 304. Picked from a dropdown before the size. Staff can add, rename or hide Variants (a new one picks its shape); a typed-in Variant is a not-stock item. Left blank, it raises a Check and prints as "?". Not the same as a **Type code**, which stays free text on top (e.g. "Shackle Bow SP 4.75T Gunnebo").
+_Avoid_: type (on its own), model
 
 **Type code**:
 C&C’s own shorthand written after a fitting’s size (e.g. "Bk", "Bow Sp", "Gunnebo PO", "(LHS)"). Kept as typed; the tool doesn’t interpret it.
@@ -71,7 +82,7 @@ What the workshop must draw from stock to build an FW: wire rope or chain by siz
 A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, but the materials list shows it as unspecified.
 
 **Part lists**:
-The sizes and codes staff pick from (wire rope sizes and constructions, chain sizes and grades, masterlink, hammerlock and shackle sizes). Anyone can add, rename or hide an entry; part types themselves are fixed.
+The sizes, codes and Variants staff pick from: wire rope sizes (one list per finish: galv and ungalv share the GALVD list, S/S 304 has its own), constructions and finishes, chain sizes, masterlink sizes, masterlink assembly sizes, hammerlock sizes, and one size list per Variant of shackle, hook and wire rope clip, plus shortening clutch sizes. Sizes in tonnes are written "0.5T". Anyone can add, rename or hide an entry; part types themselves are fixed.
 _Avoid_: catalogue (for these lists), stock list
 
 **Not-stock item**:

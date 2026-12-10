@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
   advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, fittingList, layout, reflagFitting, withFittingSize, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
-  WIRE_ADDONS, WIRE_TERMS, withEyeSize, withLegs, withMaterial, withRopeSize, withTerm,
+  WIRE_ADDONS, WIRE_TERMS, withEyeSize, withFinish, withLegs, withMaterial, withRopeSize, withTerm,
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
 import { useConfirm } from "../ui/aria";
@@ -14,7 +14,11 @@ import { FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./S
 import { CustomEditor, EyeSizeInput } from "./CustomEditor";
 import { EMPTY_GRAPH } from "../../shared/custom";
 import { PartPicker, usePartLists } from "../parts";
+import { ropeSizeList } from "../../shared/parts";
 import "./sling.css";
+
+/** Masterlinks and masterlink assemblies each have their own size list. */
+const headList = (k: NodeKind) => (k === "assembly" ? "assemblySizes" as const : "masterlinkSizes" as const);
 
 /** One question per step. top = what joins the legs (multi-leg); join = the chain's top fitting; ends = chain bottom fittings. */
 type StepId = "legs" | "item" | "size" | "top" | "join" | "topEnd" | "bottomEnd" | "ends" | "addons" | "length" | "qty";
@@ -433,6 +437,12 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const pickFitting = (e: End, f: FittingKind): End =>
       f === e.fitting ? e : reflagFitting({ ...e, fitting: f, fittingSize: chain && !e.fittingSize ? String(spec.rope.size) : e.fittingSize }, lists);
     const ns = (f: "size" | "construction" | "finish" | "grade") => !!spec.rope.notStock?.includes(f);
+    // A masterlink and an assembly have their own size lists: the size kept across the switch is checked against the new one.
+    const withHead = (sp: Spec, k: NodeKind): Spec => {
+      const { headNotStock: _, ...rest } = sp;
+      const off = !!sp.headSize && !lists[headList(k)].some((v) => v.toLowerCase() === sp.headSize.trim().toLowerCase());
+      return off ? { ...rest, head: k, headNotStock: true } : { ...rest, head: k };
+    };
     const setRope = (f: "construction" | "finish" | "grade", v: string, notStock: boolean) =>
       setSpec({ ...spec, rope: flagRope({ ...spec.rope, [f]: v }, f, notStock) });
     const qty = parseInt(sling.quantity, 10);
@@ -481,7 +491,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
             {cur === "size" && (<>
               <h2 className="guided__q">{chain ? "Chain size" : "Rope size and construction"}</h2>
               <div className="guided__fields">
-                <PartPicker numeric list={chain ? "chainSizes" : "wireSizes"} label="Size" value={String(spec.rope.size)} notStock={ns("size")}
+                <PartPicker numeric list={chain ? "chainSizes" : ropeSizeList(spec.rope.finish)} label="Size" value={String(spec.rope.size)} notStock={ns("size")}
                   onChange={(v, notStock) => {
                     // a size has to be a number of mm; anything else leaves the size as it was
                     const d = Number(v);
@@ -492,7 +502,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                 {/* Chain is always alloy chain: no grade to pick (#46). */}
                 {!chain && (<>
                   <PartPicker list="constructions" label="Construction" value={spec.rope.construction} notStock={ns("construction")} onChange={(v, n) => setRope("construction", v, n)} />
-                  <PartPicker list="finishes" label="Finish" value={spec.rope.finish} notStock={ns("finish")} onChange={(v, n) => setRope("finish", v, n)} />
+                  <PartPicker list="finishes" label="Finish" value={spec.rope.finish} notStock={ns("finish")} onChange={(v, n) => setSpec({ ...spec, rope: withFinish(spec.rope, v, n, lists) })} />
                 </>)}
               </div>
             </>)}
@@ -500,14 +510,14 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                 <h2 className="guided__q">What joins the legs at the top?</h2>
                 <Choices count={2}>
                   {(["masterlink", "assembly"] as const).map((k: NodeKind) => (
-                    <ChoiceCard key={k} selected={!usual && spec.head === k} onSelect={() => setSpec({ ...spec, head: k })} title={NODE_LABEL[k]}
+                    <ChoiceCard key={k} selected={!usual && spec.head === k} onSelect={() => setSpec(withHead(spec, k))} title={NODE_LABEL[k]}
                       hint={(spec.legs > 2) === (k === "assembly") ? `Usual for ${spec.legs} legs` : undefined}
                       glyph={glyphBox(<g transform={k === "assembly" ? "scale(0.3) translate(0 -24)" : "scale(0.55)"}><NodeGlyph node={{ id: "", kind: k, size: "", code: "", x: 0, y: 0 }} /></g>, "-34 -26 68 52")} />
                   ))}
                 </Choices>
                 {spec.head !== "none" && (
                   <div className="guided__fields guided__fields--after">
-                    <PartPicker list="masterlinkSizes" label={`${NODE_LABEL[spec.head]} size`} value={spec.headSize} notStock={spec.headNotStock} placeholder="e.g. 25B7"
+                    <PartPicker list={headList(spec.head)} label={`${NODE_LABEL[spec.head]} size`} value={spec.headSize} notStock={spec.headNotStock} placeholder={spec.head === "assembly" ? "e.g. 25B" : "e.g. 25B7"}
                       onChange={(v, n) => { const { headNotStock: _, ...rest } = spec; setSpec(n ? { ...rest, headSize: v, headNotStock: true } : { ...rest, headSize: v }); }} />
                     <label>Type code<input aria-label={`${NODE_LABEL[spec.head]} type code`} value={spec.headCode} placeholder="e.g. Gunnebo PO" onChange={(e) => setSpec({ ...spec, headCode: e.target.value })} /></label>
                   </div>

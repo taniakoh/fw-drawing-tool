@@ -1,4 +1,5 @@
 import { mkdtempSync } from "node:fs";
+import Database from "better-sqlite3";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -121,7 +122,9 @@ describe("Part lists", () => {
     const file = join(mkdtempSync(join(tmpdir(), "fw-parts-")), "fw.db");
     const db = openDb(file);
     const seeded = listParts(db).entries.length;
-    expect(visibleLists(listParts(db).entries).masterlinkSizes).toEqual(["16B7", "20B7", "22B7", "25B7", "28B7", "32B7", "38B7"]);
+    expect(visibleLists(listParts(db).entries).masterlinkSizes).toEqual(['7/16"', '1/2" (13mm)', "16B7", "20B7", "22B7", "25B7", "28B7", "32B7", "38B7"]);
+    // a fresh database has everything already: the top-up finds nothing to add
+    expect(listParts(db).log).toEqual([]);
     changeParts(db, { kind: "add", list: "wireSizes", value: "30" });
     // opening the same database again keeps the lists as staff left them
     expect(listParts(openDb(file)).entries).toHaveLength(seeded + 1);
@@ -150,6 +153,62 @@ describe("Part lists", () => {
     for (const bad of [{ kind: "add", list: "bogus", value: "x" }, { kind: "hide", id, hidden: "no" }, { kind: "drop", id }, null]) {
       expect((await post(bad)).status).toBe(400);
     }
+  });
+
+  it("tops up a database set up from the first spreadsheet, once, keeping what staff changed", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "fw-parts-")), "fw.db");
+    // the tables as they were before Variants: no parent, shape or unit, and no meta table
+    const old = new Database(file);
+    old.exec(`CREATE TABLE part_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, list TEXT NOT NULL, value TEXT NOT NULL, hidden INTEGER NOT NULL);
+      CREATE TABLE part_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, list TEXT NOT NULL, text TEXT NOT NULL);`);
+    const put = old.prepare("INSERT INTO part_entries (list, value, hidden) VALUES (?, ?, ?)");
+    for (const v of ["6", "8", "16", "40"]) put.run("wireSizes", v, 0);
+    for (const v of ["galv", "ungalv", "stainless"]) put.run("finishes", v, 0);
+    put.run("masterlinkSizes", "16B7 Gunnebo", 0); // renamed by staff from 16B7
+    put.run("masterlinkSizes", "20B7", 1); // hidden by staff
+    put.run("shackleRatings", "4.75T", 0);
+    old.prepare("INSERT INTO part_log (at, list, text) VALUES (?, ?, ?)").run("2026-12-01T00:00:00Z", "masterlinkSizes", 'Hid "20B7" on Masterlink sizes');
+    old.close();
+
+    const db = openDb(file);
+    const after = listParts(db);
+    const of = (list: string) => after.entries.filter((e) => e.list === list);
+    expect(of("finishes").map((e) => e.value)).toEqual(["galv", "ungalv", "S/S 304"]);
+    // 16B7 comes back alongside the renamed one (the top-up can't know they are the same); 20B7 stays hidden
+    expect(of("masterlinkSizes").map((e) => [e.value, e.hidden])).toEqual([
+      ["16B7 Gunnebo", false], ["20B7", true], ['7/16"', false], ['1/2" (13mm)', false], ["16B7", false],
+      ["22B7", false], ["25B7", false], ["28B7", false], ["32B7", false], ["38B7", false],
+    ]);
+    const lists = visibleLists(after.entries);
+    expect(lists.stainlessWireSizes).toHaveLength(14);
+    expect(lists.variants.find((v) => v.name === "Bow SP")).toMatchObject({ part: "shackle", shape: "bow", unit: "T" });
+    expect(lists.variants.find((v) => v.name === "Eye hoist hook")!.sizes).toEqual(["3/4T", "1T", "1-1/2T", "2T", "3T", "5T"]);
+    // the old shackle ratings stay stored, but pickers now use the shackle types' sizes
+    expect(of("shackleRatings").map((e) => e.value)).toEqual(["4.75T"]);
+    expect(lists.shackleRatings[0]).toBe("0.5T");
+    expect(after.log[0]!.text).toBe('Hid "20B7" on Masterlink sizes');
+    expect(after.log.slice(1).map((l) => l.text)).toContain('Renamed "stainless" to "S/S 304" on Wire rope finishes from C&C spreadsheet V01 (Dec 2026)');
+    expect(after.log.slice(1).every((l) => l.text.endsWith("from C&C spreadsheet V01 (Dec 2026)"))).toBe(true);
+
+    // staff rename a type the top-up added, then the server restarts: nothing is put back
+    const bow = after.entries.find((e) => e.value === "Bow SP")!;
+    changeParts(db, { kind: "rename", id: bow.id, value: "Bow screw pin" });
+    const again = listParts(openDb(file));
+    expect(again.entries).toHaveLength(after.entries.length);
+    expect(again.log).toHaveLength(after.log.length + 1);
+  });
+
+  it("adds a type with its shape, and sizes to it, through the API", async () => {
+    const app = api(openDb(":memory:"));
+    const post = async (body: unknown) => (await app.request("/parts", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } })).json();
+    expect(await post({ kind: "add", list: "hookTypes", value: "Crosby S-320", shape: "eye" })).toEqual({ error: "Pick whether it's sized in mm or tonnes." });
+    const d = (await post({ kind: "add", list: "hookTypes", value: "Crosby S-320", shape: "eye", unit: "T" })) as PartListsData;
+    const hook = d.entries.find((e) => e.value === "Crosby S-320")!;
+    expect(hook).toMatchObject({ list: "hookTypes", shape: "eye", unit: "T" });
+    const e = (await post({ kind: "add", list: "variantSizes", parent: hook.id, value: "2 ton" })) as PartListsData;
+    expect(e.entries.at(-1)).toMatchObject({ list: "variantSizes", parent: hook.id, value: "2T" });
+    expect(e.log.at(-1)!.text).toBe('Added "2T" to Hook Crosby S-320 sizes');
+    expect(visibleLists(e.entries).variants.find((v) => v.id === hook.id)!.sizes).toEqual(["2T"]);
   });
 
   it("hides a size from the pickers but leaves a saved FW using it unchanged", () => {

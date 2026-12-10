@@ -58,8 +58,18 @@ Each column is a termination with its picture and the sizes or standards offered
 | Rope sizes: 6, 8, 9, 12, 14, 16, 18, 19, 20, 22, 24, 28, 32, 36, 38, 40 mm | **A) JIS B2802:** No. 30 (35mm thk), No. 32 (38mm), No. 34 (40mm), No. 36 (42mm), No. 36 (43mm) | User keys in the eye size (drawing has a "( mm/mtr )" dimension) | **JIS F3432:** No. 16, 25, 32, 36, 38 | **JIS F3432:** No. 16, 25, 32, 36, 38 | Variants: with nut, with padeye ![](spreadsheet-images/fused-and-tapered-padeye.png), with loop ![](spreadsheet-images/fused-and-tapered-loop.png) |
 | | **B) DIN 3091:** No. 32 (47mm thk), No. 36 (53mm) | **Stopper** ![](spreadsheet-images/stopper.png): user keys in size | *Others: user keys in, not stock | *Others: user keys in, not stock | |
 
+Added in the December 2026 copy of the spreadsheet (same file name, V01):
+
+| Wire rope sizes by material | Wire rope clip | Shackle |
+|---|---|---|
+| | ![](spreadsheet-images/wire-rope-clip.png) | ![](spreadsheet-images/shackle-bow.png) ![](spreadsheet-images/shackle-dee.png) |
+| **GALVD:** 6, 8, 9, 12, 14, 16, 18, 19, 20, 22, 24, 28, 32, 36, 38, 40 mm | **GALVD:** 3, 5, 6, 8, 10, 12, 16, 20, 22, 24 mm | **BOW SP, BOW B/N, DEE SP, DEE B/N** (same list each): 0.5, 1, 1.5, 2, 3.25, 4.75, 6.5, 8.5, 9.5, 12, 13.5, 17, 25, 35 TON |
+| **S/S 304:** 3, 4, 5, 6, 7, 8, 9, 12, 14, 16, 18, 20, 22, 24 mm | **DROP FORGED:** 8, 10, 12, 15, 20, 22, 25, 28, 32, 40, 45, 50 mm | |
+| | **S/S 304:** 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 19, 22, 25 mm | |
+
 Notes:
 - The thimble-eye size list is the wire rope diameter list.
+- The spreadsheet gives no pictures for the material columns; "BOW" and "DEE" label the two shackle pictures.
 - "No. 36" appears twice under JIS B2802 with different thicknesses (42mm and 43mm), as in the original.
 - The rigging research notes DIN 3091 is withdrawn and replaced by EN 13411-9 ([rigging-rules.md](../research/rigging-rules.md)).
 
@@ -68,7 +78,15 @@ Notes:
 | Masterlink | Masterlink assembly | Hammerlock | Hook |
 |---|---|---|---|
 | ![](spreadsheet-images/masterlink.png) | ![](spreadsheet-images/masterlink-assembly.png) | ![](spreadsheet-images/hammerlock.png) | ![](spreadsheet-images/hook.png) |
-| 16B7, 20B7, 22B7, 25B7, 28B7, 32B7, 38B7 | (no sizes listed) | 8, 10, 13, 16, 20 mm | (no sizes listed) |
-| *Others: user keys in, not stock | | *Others: user keys in, not stock | |
+| 7/16", 1/2" (13mm), 16B7, 20B7, 22B7, 25B7, 28B7, 32B7, 38B7 | 16B, 19mm, 22mm, 25B, 28mm, 32B, 38mm | 8, 10, 13, 16, 20 mm | A list of hook types (below) |
+| *Others: user keys in, not stock | *Others: user keys in, not stock | *Others: user keys in, not stock | *Others: user keys in, not stock |
+
+Hook types and their sizes (December 2026 copy). Every list ends with "*Others: user keys in, not stock".
+
+| Eye hoist hook | Safety eye Bk hook | Safety clevis Bk hook | Swivel hoist hook | Eye sling hook | Clevis sling hook | Shortening clutch |
+|---|---|---|---|---|---|---|
+| 3/4, 1, 1-1/2, 2, 3, 5 TON | 8, 10, 13, 16, 19 mm | 8, 10, 13, 16, 19 mm | 1, 1-1/2, 2, 3, 5 TON | 6, 8, 10, 13, 16 mm | 6, 8, 10 mm | 8, 10, 13, 16, 19 mm |
+
+The shortening clutch sits in its own column beside the hooks; it is not a hook type. The earlier copy listed no masterlink assembly or hook sizes, and the 7/16" and 1/2" masterlinks are new. The decisions on how the tool models these lists are in CONTEXT.md (Variant, Clipped eye, Shortening clutch).
 
 "B7" codes look like a maker's masterlink code (size + grade); to confirm with C&C.
