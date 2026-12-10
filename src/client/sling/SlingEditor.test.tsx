@@ -359,7 +359,7 @@ describe("Rule notes", () => {
     await user.click(nextButton());
     expect(screen.getByText("The masterlink assembly has no size.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "What joins the legs at the top?" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Next anyway" }));
+    await user.click(screen.getByRole("button", { name: "Next: Joined with" }));
     await user.click(screen.getByRole("button", { name: "Nothing" }));
     expect(screen.queryByText(/Join the chain/)).toBeNull();
     await user.click(nextButton());
