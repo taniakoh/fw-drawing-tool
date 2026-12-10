@@ -391,7 +391,7 @@ describe("clipped eyes in Custom (#55)", () => {
     await user.clear(within(top()).getByLabelText("Clips"));
     await user.type(within(top()).getByLabelText("Clips"), "5");
     await pick(user, "Finish", "S/S 304");
-    expect(latest.drawing!.graph.legs[0]!.endA.clips).toEqual({ count: 5, type: "S/S 304", size: "16" });
+    expect(latest.drawing!.graph.legs[0]!.endA.clips).toEqual({ count: 5, type: "S/S 304", size: "16", countSet: true });
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(materialRows()).toContain("Wire rope clip S/S 304 16mm5");
   });

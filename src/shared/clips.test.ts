@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SEED_LISTS } from "./parts.js";
 import { putTerm, ropeOnLeg } from "./custom.js";
 import {
-  advice, description, end, layout, materials, SAMPLE_SPECS, withClipCount, withClipSize, withClipType, withFinish, withRope, withRopeSize, withTerm,
+  advice, clipsPerEye, description, end, fixSpec, layout, materials, SAMPLE_SPECS, withClipCount, withClipSize, withClipType, withFinish, withRope, withRopeSize, withTerm,
   type Spec,
 } from "./sling.js";
 
@@ -25,7 +25,7 @@ describe("Picking a clipped eye", () => {
 
   it("flags a clip size its type doesn't come in as not stock", () => {
     // GALVD clips stop at 24mm
-    expect(clipped("galv", 26).top.clips).toEqual({ count: 3, type: "GALVD", size: "26", notStock: true });
+    expect(clipped("galv", 26).top.clips).toEqual({ count: 5, type: "GALVD", size: "26", notStock: true });
   });
 
   it("drops the clips when the end becomes something else, and keeps a thimble eye's", () => {
@@ -46,7 +46,7 @@ describe("Changing the clips", () => {
   it("takes another type from the list, or one typed in (not stock)", () => {
     const e = clipped().top;
     expect(withClipType(e, "drop forged", false, lists).clips).toEqual({ count: 3, type: "Drop forged", size: "16", notStock: true });
-    expect(withClipType(clipped("galv", 20).top, "Drop forged", false, lists).clips).toEqual({ count: 3, type: "Drop forged", size: "20" });
+    expect(withClipType(clipped("galv", 20).top, "Drop forged", false, lists).clips).toEqual({ count: 4, type: "Drop forged", size: "20" });
     expect(withClipType(e, "Crosby", true, lists).clips).toEqual({ count: 3, type: "Crosby", size: "16", typeNotStock: true });
   });
 
@@ -73,10 +73,10 @@ describe("Clips follow the rope", () => {
 
   it("in Custom too", () => {
     const g = putTerm(layout(SAMPLE_SPECS.singmar), "l1", "a", "clipped-eye", lists);
-    expect(g.legs[0]!.endA.clips).toEqual({ count: 3, type: "GALVD", size: "20" });
+    expect(g.legs[0]!.endA.clips).toEqual({ count: 4, type: "GALVD", size: "20" });
     const leg = ropeOnLeg(g.legs[0]!, { ...g.legs[0]!.rope, finish: "S/S 304" }, lists);
     // S/S 304 clips skip 20mm (they come in 19 and 22)
-    expect(leg.endA.clips).toEqual({ count: 3, type: "S/S 304", size: "20", notStock: true });
+    expect(leg.endA.clips).toEqual({ count: 4, type: "S/S 304", size: "20", notStock: true });
   });
 });
 
@@ -107,9 +107,8 @@ describe("A clipped eye's materials", () => {
 });
 
 describe("A clipped eye's notes and words", () => {
-  it("notes the default count, and adds no ferrules", () => {
+  it("adds no ferrules", () => {
     const notes = advice(layout(clipped()), "1").map((a) => [a.level, a.text]);
-    expect(notes).toContainEqual(["info", "3 clips per eye (the default) until C&C give a rule by rope size."]);
     expect(notes.some(([, t]) => t?.includes("ferrule"))).toBe(false);
   });
 
@@ -127,5 +126,88 @@ describe("A clipped eye's notes and words", () => {
 
   it("leaves other ends alone", () => {
     expect(withTerm(end("thimble-eye"), "soft-eye", clipped().rope, lists).clips).toBeUndefined();
+  });
+});
+
+describe("Clips per eye by rope size (#61)", () => {
+  it("follows the table: the higher of Crosby G-450 and Green Pin", () => {
+    expect([6, 7, 8, 10, 12, 16, 18, 20, 22, 24, 26, 28, 32, 36, 38, 40].map(clipsPerEye)).toEqual(
+      [2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 6, 7, 7, 8, 8],
+    );
+    // above 40mm, Crosby's rows
+    expect([44, 52, 56, 64, 72, 90].map(clipsPerEye)).toEqual([8, 8, 8, 9, 10, 12]);
+  });
+
+  it("takes the higher row for a size between rows", () => {
+    expect([17, 23, 27, 31, 37].map(clipsPerEye)).toEqual([4, 5, 6, 7, 8]);
+  });
+
+  it("gives a new clipped eye the table count", () => {
+    expect(clipped("galv", 10).top.clips?.count).toBe(3);
+    expect(clipped("galv", 6).top.clips?.count).toBe(2);
+    expect(clipped("galv", 20).top.clips?.count).toBe(4);
+  });
+
+  it("lists 16 clips on a 2-leg 20mm sling with clipped eyes both ends", () => {
+    const one = clipped("galv", 20);
+    const s: Spec = { ...one, legs: 2, head: "masterlink", headSize: "20B7", bottoms: [one.bottoms[0]!, one.bottoms[0]!], lengths: [4, 4], qty: "1" };
+    expect(items(s)).toContainEqual(["Wire rope clip GALVD 20mm", "16"]);
+  });
+
+  it("moves an untouched count with the rope size, and keeps a typed one", () => {
+    expect(withRopeSize(clipped("galv", 12), 24, lists).top.clips?.count).toBe(5);
+    const s = clipped("galv", 12);
+    const typed = { ...s, top: withClipCount(s.top, 6) };
+    expect(withRopeSize(typed, 24, lists).top.clips?.count).toBe(6);
+  });
+
+  it("moves the count in Custom too", () => {
+    const g = putTerm(layout(clipped("galv", 12)), "l1", "a", "thimble-eye", lists);
+    const leg = ropeOnLeg(putTerm(g, "l1", "a", "clipped-eye", lists).legs[0]!, { ...g.legs[0]!.rope, size: 28 }, lists);
+    expect(leg.endA.clips?.count).toBe(6);
+  });
+
+  it("checks a count below the table, naming the source, and fixes it", () => {
+    const s = clipped("galv", 20);
+    const few = { ...s, top: withClipCount(s.top, 3) };
+    const check = advice(layout(few), "1").find((a) => a.text.includes("needs at least"));
+    expect(check?.level).toBe("warn");
+    expect(check?.text).toBe("A 20mm clipped eye needs at least 4 clips (Crosby G-450).");
+    expect(check?.fix?.label).toBe("Make it 4 clips");
+    const fixed = fixSpec(few, check!.fix!);
+    expect(fixed.top.clips?.count).toBe(4);
+    expect(advice(layout(fixed), "1").some((a) => a.text.includes("needs at least"))).toBe(false);
+    // after the Fix the count follows the rope again
+    expect(withRopeSize(fixed, 24, lists).top.clips?.count).toBe(5);
+  });
+
+  it("names Green Pin where its count is the higher one", () => {
+    const s = clipped("galv", 10);
+    const few = { ...s, bottoms: [withClipCount(s.bottoms[0]!, 2)] };
+    expect(advice(layout(few), "1").map((a) => a.text)).toContain("A 10mm clipped eye needs at least 3 clips (Green Pin).");
+  });
+
+  it("doesn't check a count at or above the table", () => {
+    const s = clipped("galv", 20);
+    const more = { ...s, top: withClipCount(s.top, 6) };
+    expect(advice(layout(more), "1").some((a) => a.text.includes("needs at least"))).toBe(false);
+  });
+
+  it("notes the turn back for the size, and no longer the 3-clip default", () => {
+    const texts = advice(layout(clipped("galv", 20)), "1").map((a) => a.text);
+    expect(texts).toContain("20mm clipped eye: turn back about 460mm of rope for 4 clips (Crosby G-450).");
+    expect(texts.some((t) => t.includes("the default"))).toBe(false);
+  });
+
+  it("turns back more rope for more clips, in proportion", () => {
+    const s = clipped("galv", 20);
+    const more = { ...s, top: withClipCount(s.top, 6), bottoms: [withClipCount(s.bottoms[0]!, 6)] };
+    expect(advice(layout(more), "1").map((a) => a.text)).toContain("20mm clipped eye: turn back about 690mm of rope for 6 clips (Crosby G-450).");
+  });
+
+  it("keeps an old FW's saved count", () => {
+    const s = clipped("galv", 20);
+    const old = { ...s, top: { ...s.top, clips: { count: 3, type: "GALVD", size: "20" } } };
+    expect(layout(old).legs[0]!.endA.clips?.count).toBe(3);
   });
 });

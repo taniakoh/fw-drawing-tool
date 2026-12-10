@@ -639,7 +639,7 @@ describe("clipped eyes in Guided (#55)", () => {
     await nextUntil(user, "What's on the top end?");
     await user.click(screen.getByRole("button", { name: "More ends…" }));
     await user.click(screen.getByRole("button", { name: /^Clipped eye/ }));
-    // 3 clips by default, their type and size from the rope
+    // 3 clips for 16mm rope (the clip table), their type and size from the rope
     expect((screen.getByLabelText("Top clips") as HTMLInputElement).value).toBe("3");
     expect((screen.getByRole("combobox", { name: "Top clip type" }) as HTMLInputElement).value).toBe("GALVD");
     expect((screen.getByRole("combobox", { name: "Top clip size" }) as HTMLInputElement).value).toBe("16mm");
@@ -657,7 +657,7 @@ describe("clipped eyes in Guided (#55)", () => {
     expect(rows).toContain("Thimble 16mm (JIS)2");
     expect(rows).toContain("Wire rope clip GALVD 16mm6");
     expect(rows.some((r) => r?.includes("Ferrule"))).toBe(false);
-    expect(screen.getByText(/3 clips per eye \(the default\) until C&C give a rule by rope size\./)).toBeTruthy();
+    expect(screen.getByText("16mm clipped eye: turn back about 305mm of rope for 3 clips (Crosby G-450).")).toBeTruthy();
   });
 
   it("gives S/S 304 rope S/S 304 clips, and counts the clips as changed", async () => {
@@ -693,7 +693,31 @@ describe("clipped eyes in Guided (#55)", () => {
     await user.click(screen.getByRole("button", { name: "Different per leg" }));
     await user.selectOptions(screen.getByLabelText("Leg 2 bottom end"), "clipped-eye");
     expect(screen.queryByLabelText("Leg 1 clips")).toBeNull();
-    expect((screen.getByLabelText("Leg 2 clips") as HTMLInputElement).value).toBe("3");
+    // the default 20mm rope takes 4 clips (the clip table)
+    expect((screen.getByLabelText("Leg 2 clips") as HTMLInputElement).value).toBe("4");
+  });
+});
+
+describe("clips per eye by rope size in Guided (#61)", () => {
+  it("checks too few clips on the top end's own step, and fixes them", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "1 leg" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    await pick(user, "Size", "20");
+    await nextUntil(user, "What's on the top end?");
+    await user.click(screen.getByRole("button", { name: "More ends…" }));
+    await user.click(screen.getByRole("button", { name: /^Clipped eye/ }));
+    expect((screen.getByLabelText("Top clips") as HTMLInputElement).value).toBe("4");
+    await user.clear(screen.getByLabelText("Top clips"));
+    await user.type(screen.getByLabelText("Top clips"), "3");
+    // the first Next shows the Check and stays on the question
+    await user.click(nextButton());
+    expect(screen.getByText(/A 20mm clipped eye needs at least 4 clips \(Crosby G-450\)\./)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Make it 4 clips" }));
+    expect((screen.getByLabelText("Top clips") as HTMLInputElement).value).toBe("4");
+    expect(screen.queryByText(/needs at least/)).toBeNull();
   });
 });
 

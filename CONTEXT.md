@@ -53,7 +53,7 @@ How big a soft eye is, in whole millimetres (e.g. "500mm soft eye"), from the ey
 A fitting attached to a sling beyond its terminations: masterlink, masterlink assembly, hammerlock, hook, shackle, shortening clutch.
 
 **Clipped eye**:
-A wire rope eye made by folding the rope back round a thimble and holding it with wire rope clips instead of a ferrule. Takes 3 clips by default (the requestor can change the count) until C&C give a rule by rope size. The clips follow the rope's finish and size (S/S 304 rope gets S/S 304 clips, galv or ungalv rope gets GALVD); drop forged clips are picked by hand. A changed size or type stays as changed when the rope changes. Like a thimble eye it takes a thimble, but no ferrule. Its clips are a Variant and size of their own, not an Add-on.
+A wire rope eye made by folding the rope back round a thimble and holding it with wire rope clips instead of a ferrule. Takes the clip table's count for its rope size (the higher of Crosby G-450 and Green Pin, e.g. 3 clips at 16mm, 4 at 20mm); a count the requestor types in stays when the rope changes, and a count below the table gets a Check. The clips follow the rope's finish and size (S/S 304 rope gets S/S 304 clips, galv or ungalv rope gets GALVD); drop forged clips are picked by hand. A changed size or type stays as changed when the rope changes. Like a thimble eye it takes a thimble, but no ferrule. Its clips are a Variant and size of their own, not an Add-on.
 _Avoid_: bulldog grip eye
 
 **Shortening clutch**:

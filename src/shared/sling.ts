@@ -43,11 +43,45 @@ export type End = {
 /**
  * The wire rope clips holding a clipped eye: how many, their type (a wire rope clip Variant, "" for none) and size in
  * mm. Set from the rope when the eye is picked and following it after, until changed by hand. `notStock`: the size is
- * not on the type's list; `typeNotStock`: the type was typed in.
+ * not on the type's list; `typeNotStock`: the type was typed in; `countSet`: the count was typed in, so it no longer
+ * follows the rope size (#61).
  */
-export type Clips = { count: number; type: string; size: string; notStock?: boolean; typeNotStock?: boolean };
-/** Clips per eye until C&C give a rule by rope size (CONTEXT.md, Clipped eye). */
+export type Clips = { count: number; type: string; size: string; notStock?: boolean; typeNotStock?: boolean; countSet?: boolean };
+/** Clips per eye when there is no rope to go by. */
 export const CLIPS_PER_EYE = 3;
+/**
+ * Clips per eye and rope to turn back, by rope size: the higher count of Crosby G-450 (Table 1, catalogue p. 398) and
+ * Green Pin (EN 13411-5 Type B), and the source of that count. Rows run to `upTo` mm; a size between rows takes the
+ * next row up. Above 40mm only Crosby has figures. See docs/research/clips-and-masterlinks.md, section 1.2.
+ */
+const CLIP_TABLE: { upTo: number; clips: number; turnBack: number; source: string }[] = [
+  { upTo: 4, clips: 2, turnBack: 83, source: "Crosby G-450" },
+  { upTo: 5, clips: 2, turnBack: 95, source: "Crosby G-450" },
+  { upTo: 7, clips: 2, turnBack: 120, source: "Crosby G-450" },
+  { upTo: 8, clips: 3, turnBack: 133, source: "Green Pin" },
+  { upTo: 10, clips: 3, turnBack: 165, source: "Green Pin" },
+  { upTo: 11, clips: 3, turnBack: 178, source: "Green Pin" },
+  { upTo: 12, clips: 3, turnBack: 292, source: "Green Pin" },
+  { upTo: 13, clips: 3, turnBack: 292, source: "Crosby G-450" },
+  { upTo: 16, clips: 3, turnBack: 305, source: "Crosby G-450" },
+  { upTo: 20, clips: 4, turnBack: 460, source: "Crosby G-450" },
+  { upTo: 22, clips: 4, turnBack: 480, source: "Crosby G-450" },
+  { upTo: 26, clips: 5, turnBack: 660, source: "Crosby G-450" },
+  { upTo: 30, clips: 6, turnBack: 860, source: "Crosby G-450" },
+  { upTo: 36, clips: 7, turnBack: 1120, source: "Crosby G-450" },
+  { upTo: 40, clips: 8, turnBack: 1370, source: "Crosby G-450" },
+  { upTo: 42, clips: 8, turnBack: 1470, source: "Crosby G-450" },
+  { upTo: 46, clips: 8, turnBack: 1550, source: "Crosby G-450" },
+  { upTo: 52, clips: 8, turnBack: 1800, source: "Crosby G-450" },
+  { upTo: 58, clips: 8, turnBack: 1850, source: "Crosby G-450" },
+  { upTo: 65, clips: 9, turnBack: 2130, source: "Crosby G-450" },
+  { upTo: 72, clips: 10, turnBack: 2540, source: "Crosby G-450" },
+  { upTo: 78, clips: 10, turnBack: 2690, source: "Crosby G-450" },
+  { upTo: 90, clips: 12, turnBack: 3780, source: "Crosby G-450" },
+];
+const clipRow = (mm: number) => (mm > 0 ? CLIP_TABLE.find((r) => mm <= r.upTo) : undefined);
+/** The fewest clips per eye for a rope size (mm), from the clip table; undefined for no size or above 90mm. */
+export const clipsPerEye = (mm: number): number | undefined => clipRow(mm)?.clips;
 
 /** An eye size as typed: whole millimetres, or none for an empty box or anything that isn't a size. */
 export function parseEyeSize(text: string): number | undefined {
@@ -62,7 +96,8 @@ export function withEyeSize(e: End, mm: number | undefined): End {
 }
 /**
  * Change an end's termination. A soft eye's size goes with it when it becomes something else, and so do a clipped eye's
- * clips. A new clipped eye takes the rope's clips (given the rope): its finish's type, its size, 3 of them.
+ * clips. A new clipped eye takes the rope's clips (given the rope): its finish's type, its size, and the clip table's
+ * count for its size.
  */
 export function withTerm(e: End, term: TermKind, rope?: RopeSpec, lists?: FittingLists): End {
   const { clips, ...rest } = withEyeSize({ ...e, term }, e.eyeSize);
@@ -73,7 +108,7 @@ export function withTerm(e: End, term: TermKind, rope?: RopeSpec, lists?: Fittin
 export const clipTypeFor = (finish: string) => (ropeSizeList(finish) === "stainlessWireSizes" ? "S/S 304" : "GALVD");
 /** A new clipped eye's clips, from the rope: its finish's type and its size. */
 function clipsFor(rope?: RopeSpec, lists?: FittingLists): Clips {
-  const c: Clips = { count: CLIPS_PER_EYE, type: rope ? clipTypeFor(rope.finish) : "", size: rope ? String(rope.size) : "" };
+  const c: Clips = { count: (rope && clipsPerEye(rope.size)) || CLIPS_PER_EYE, type: rope ? clipTypeFor(rope.finish) : "", size: rope ? String(rope.size) : "" };
   return lists ? reflagClips(c, lists) : c;
 }
 const findClipType = (lists: FittingLists, name: string) =>
@@ -85,8 +120,9 @@ function reflagClips(c: Clips, lists: FittingLists): Clips {
   return findClipType(lists, c.type)?.sizes.includes(c.size.trim()) ? rest : { ...rest, notStock: true };
 }
 const onClips = (e: End, f: (c: Clips) => Clips): End => (e.clips ? { ...e, clips: f(e.clips) } : e);
-/** How many clips hold the eye: a whole number, at least 1. */
-export const withClipCount = (e: End, n: number): End => onClips(e, (c) => ({ ...c, count: Math.max(1, Math.round(n) || 1) }));
+/** How many clips hold the eye, typed in: a whole number, at least 1. It no longer follows the rope size. */
+export const withClipCount = (e: End, n: number): End =>
+  onClips(e, (c) => ({ ...c, count: Math.max(1, Math.round(n) || 1), countSet: true }));
 /** The clips' type: one on the list (its size checked against its sizes), one typed in (not stock), or none (""). */
 export function withClipType(e: End, name: string, notStock: boolean, lists: FittingLists): End {
   return onClips(e, (c) => {
@@ -101,15 +137,17 @@ export const withClipSize = (e: End, size: string, notStock: boolean): End =>
   onClips(e, (c) => { const { notStock: _, ...rest } = c; return notStock ? { ...rest, size, notStock } : { ...rest, size }; });
 /**
  * A clipped eye's clips after the rope changed: the size follows the rope's while it was the old rope's (or none), and
- * a GALVD or S/S 304 type follows the finish while it was the old finish's. Drop forged and typed-in types stay.
+ * a GALVD or S/S 304 type follows the finish while it was the old finish's. Drop forged and typed-in types stay. A count
+ * not typed in follows the clip table for the new rope size.
  */
 export function clipsFollow(e: End, from: RopeSpec, to: RopeSpec, lists?: FittingLists): End {
   if (!e.clips) return e;
   const c = e.clips;
   const size = !c.size.trim() || c.size.trim() === String(from.size) ? String(to.size) : c.size;
   const type = !c.typeNotStock && (!c.type.trim() || c.type === clipTypeFor(from.finish)) ? clipTypeFor(to.finish) : c.type;
-  if (size === c.size && type === c.type) return e;
-  const next = { ...c, size, type };
+  const count = c.countSet || to.size === from.size ? c.count : clipsPerEye(to.size) ?? c.count;
+  if (size === c.size && type === c.type && count === c.count) return e;
+  const next = { ...c, size, type, count };
   return { ...e, clips: lists ? reflagClips(next, lists) : next };
 }
 /** Guided: give the sling another rope; clipped eyes' clips follow it. */
@@ -338,20 +376,21 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
 }
 
 /**
- * A one-click change to some legs: to an end ("a" top, "b" bottom) and what to set on it, or to their shortening
- * clutches.
+ * A one-click change to some legs: to an end ("a" top, "b" bottom) and what to set on it (and a clipped eye's clip
+ * count, which then follows the rope size again), or to their shortening clutches.
  */
 export type Fix =
-  | { label: string; legs: string[]; which: "a" | "b"; set: Partial<End> }
+  | { label: string; legs: string[]; which: "a" | "b"; set: Partial<End>; clipCount?: number }
   | { label: string; legs: string[]; which: "clutch"; set: Partial<Clutch> };
 /**
  * A rule note: Check (warn), Suggestion or Note (info). Notes never block saving or printing, and never print.
- * `about` says which part of the sling it concerns, so the screen can show it beside that Guided question.
+ * `about` says which part of the sling it concerns, so the screen can show it beside that Guided question: "top" and
+ * "bottom" are the fittings at each end, "topEnd" and "bottomEnd" the wire rope ends themselves (a clipped eye's clips).
  */
 export type Advice = {
   level: "warn" | "suggest" | "info";
   text: string;
-  about: "head" | "top" | "bottom" | "clutch" | "length" | "quantity" | "terminations";
+  about: "head" | "top" | "bottom" | "topEnd" | "bottomEnd" | "clutch" | "length" | "quantity" | "terminations";
   fix?: Fix;
 };
 
@@ -386,9 +425,17 @@ export function advice(g: Graph, qtyText: string): Advice[] {
     g.legs.forEach((l, i) => {
       const e = which === "a" ? l.endA : l.endB;
       if (e.term === "clipped-eye" && e.clips) {
-        const at = which === "a" ? "top" : "bottom";
+        const at = which === "a" ? "topEnd" : "bottomEnd";
         for (const [field, missing] of [["type", !e.clips.type.trim()], ["size", !e.clips.size.trim()]] as const) {
           if (missing) onLeg(`noclip${field}:${which}`, i, (who) => ({ level: "warn", about: at, text: forLegs(who, `the clipped eye's clips have no ${field}.`) }));
+        }
+        const row = l.rope.material === "wire" ? clipRow(l.rope.size) : undefined;
+        if (row && e.clips.count < row.clips) {
+          const d = l.rope.size;
+          onLeg(`fewclips:${which}:${d}`, i, (who, legIds) => ({
+            level: "warn", about: at, text: forLegs(who, `a ${d}mm clipped eye needs at least ${row.clips} clips (${row.source}).`),
+            fix: { label: `Make it ${row.clips} clips`, legs: legIds, which, set: {}, clipCount: row.clips },
+          }));
         }
       }
       if (e.fitting === "none") return;
@@ -449,13 +496,29 @@ export function advice(g: Graph, qtyText: string): Advice[] {
   const qty = Math.max(1, parseInt(qtyText, 10) || 1);
   const eyes = qty * g.legs.reduce((c, l) => c + ferrulesOn(l), 0);
   if (eyes) info.push({ level: "info", about: "terminations", text: `${eyes} ferrule${eyes > 1 ? "s" : ""} added for the eyes (not drawn).` });
-  if (g.legs.some((l) => l.rope.material === "wire" && (l.endA.term === "clipped-eye" || l.endB.term === "clipped-eye"))) {
-    info.push({ level: "info", about: "terminations", text: `${CLIPS_PER_EYE} clips per eye (the default) until C&C give a rule by rope size.` });
+  // How much rope a clipped eye turns back, per rope size and clip count; more clips than the table turn back more,
+  // in proportion (Crosby).
+  const turnBacks = new Set<string>();
+  for (const l of g.legs) {
+    const row = l.rope.material === "wire" ? clipRow(l.rope.size) : undefined;
+    for (const e of [l.endA, l.endB]) {
+      if (!row || e.term !== "clipped-eye" || !e.clips) continue;
+      const n = Math.max(e.clips.count, row.clips);
+      const mm = n === row.clips ? row.turnBack : Math.round((row.turnBack * n) / row.clips / 10) * 10;
+      turnBacks.add(`${l.rope.size}mm clipped eye: turn back about ${mm}mm of rope for ${n} clips (${row.source}).`);
+    }
   }
+  for (const text of turnBacks) info.push({ level: "info", about: "terminations", text });
   return [...warn, ...suggest, ...info];
 }
 
-const withFix = (e: End, set: Partial<End>): End => ({ ...e, ...set });
+/** An end after a Fix: what it sets, and a clip count that follows the rope again. */
+function withFix(e: End, set: Partial<End>, clipCount?: number): End {
+  const next = { ...e, ...set };
+  if (clipCount === undefined || !next.clips) return next;
+  const { countSet: _, ...clips } = next.clips;
+  return { ...next, clips: { ...clips, count: clipCount } };
+}
 const withClutchFix = (c: Clutch | null | undefined, set: Partial<Clutch>): Clutch | null | undefined => (c ? { ...c, ...set } : c);
 
 /** Apply a note's Fix to a drawing. */
@@ -465,7 +528,7 @@ export function fixGraph(g: Graph, fix: Fix): Graph {
     legs: g.legs.map((l) => {
       if (!fix.legs.includes(l.id)) return l;
       if (fix.which === "clutch") return l.clutch ? { ...l, clutch: { ...l.clutch, ...fix.set } } : l;
-      return fix.which === "a" ? { ...l, endA: withFix(l.endA, fix.set) } : { ...l, endB: withFix(l.endB, fix.set) };
+      return fix.which === "a" ? { ...l, endA: withFix(l.endA, fix.set, fix.clipCount) } : { ...l, endB: withFix(l.endB, fix.set, fix.clipCount) };
     }),
   };
 }
@@ -474,8 +537,8 @@ export function fixGraph(g: Graph, fix: Fix): Graph {
 export function fixSpec(s: Spec, fix: Fix): Spec {
   const idx = new Set(fix.legs.map((id) => Number(id.slice(1)) - 1));
   if (fix.which === "clutch") return { ...s, clutches: s.clutches?.map((c, i) => (idx.has(i) ? withClutchFix(c, fix.set) ?? null : c)) };
-  if (fix.which === "a") return { ...s, top: withFix(s.top, fix.set) };
-  return { ...s, bottoms: s.bottoms.map((b, i) => (idx.has(i) ? withFix(b, fix.set) : b)) };
+  if (fix.which === "a") return { ...s, top: withFix(s.top, fix.set, fix.clipCount) };
+  return { ...s, bottoms: s.bottoms.map((b, i) => (idx.has(i) ? withFix(b, fix.set, fix.clipCount) : b)) };
 }
 
 /**

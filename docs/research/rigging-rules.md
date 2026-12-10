@@ -161,26 +161,15 @@ Same leg factors in EN 818-4 (chain) and EN 13414-1 (wire rope, factor K_L) (Cer
 
 ## 8. Wire rope clips (clipped eyes)
 
-A clipped eye is a thimble eye held with wire rope clips instead of a ferrule (CONTEXT.md, Clipped eye). The tool puts 3 clips on each eye until C&C give a rule (#55).
+A clipped eye is a thimble eye held with wire rope clips instead of a ferrule (CONTEXT.md, Clipped eye). The tool puts the clip table's count on each eye, by rope size, and checks a count below it (#61).
 
 ### Standard (maker tables)
 
-- Clip makers publish, per rope size, the minimum number of clips, the length of rope turned back and the nut torque. Those tables were not fetched for this note, so no figures are given here: C&C's own supplier table is the one to use.
+- Clip makers publish, per rope size, the minimum number of clips, the length of rope turned back and the nut torque. The tables, and whether clips belong on lifting slings at all, are in `clips-and-masterlinks.md` (Part 1). The tool uses its combined table (section 1.2).
 
 ### Questions for the technical manager
 
-- How many clips does C&C put on each eye, by rope size? Please fill in:
-
-  | Rope size (mm) | Clips per eye | Rope turned back (mm) | Notes |
-  |---|---|---|---|
-  | up to 10 | | | |
-  | 12 | | | |
-  | 14 | | | |
-  | 16 | | | |
-  | 18 to 20 | | | |
-  | 22 to 24 | | | |
-  | 26 and up | | | |
-
+- Does C&C follow Crosby (2 clips below 13mm) or Green Pin (3 clips from 8mm)? The tool uses the higher, Green Pin's. More questions are at the end of `clips-and-masterlinks.md`.
 - Does a clipped eye's turned-back rope go into the cut length, and how much?
 - When are drop forged clips used rather than GALVD (rope size, load, customer ask)?
 
