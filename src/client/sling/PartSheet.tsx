@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { FITTING_LABEL, NODE_LABEL, TERM_LABEL, TERM_LEN, type FittingKind, type NodeKind, type TermKind } from "../../shared/sling";
 import { ChainBody, FittingGlyph, NodeGlyph, TermGlyph } from "./SlingSvg";
+import { SHAPE_LABEL, type Shape } from "../../shared/parts";
 import "./sling.css";
 
 const img = (name: string) => new URL(`../../../docs/source/spreadsheet-images/${name}.png`, import.meta.url).href;
@@ -22,10 +23,10 @@ const term = (k: TermKind, source?: string): Part => ({
   // a termination is drawn back from the outer end by its own length; the rope runs up to it
   glyph: <>{rope(-80, -TERM_LEN[k])}<TermGlyph kind={k} /></>,
 });
-const fitting = (k: FittingKind, source?: string): Part => ({
+const fitting = (k: FittingKind, source?: string, shape?: Shape): Part => ({
   // shown on the end of a thimble eye, as on a sling
-  name: FITTING_LABEL[k], source, box: "-62 -20 116 48",
-  glyph: <>{rope(-58, -40)}<TermGlyph kind="thimble-eye" /><FittingGlyph kind={k} /></>,
+  name: shape ? `${SHAPE_LABEL[shape]} ${FITTING_LABEL[k].toLowerCase()}` : FITTING_LABEL[k], source, box: "-62 -20 116 48",
+  glyph: <>{rope(-58, -40)}<TermGlyph kind="thimble-eye" /><FittingGlyph kind={k} shape={shape} /></>,
 });
 const node = (k: NodeKind, source: string): Part => ({
   name: NODE_LABEL[k], source, box: k === "assembly" ? "-44 -40 88 136" : "-30 -44 60 104",
@@ -46,8 +47,9 @@ const GROUPS: { title: string; parts: Part[] }[] = [
   {
     title: "Fittings",
     parts: [
-      fitting("hammerlock", "hammerlock"), fitting("link"), fitting("eye-hook", "hook"), fitting("clevis-hook"),
-      fitting("grab-hook"), fitting("shackle"),
+      // a shackle or hook is drawn by its type's shape (#54); SP and B/N shackles look the same
+      fitting("hammerlock", "hammerlock"), fitting("link"), fitting("shackle", "shackle-bow", "bow"), fitting("shackle", "shackle-dee", "dee"),
+      fitting("hook", "hook", "eye"), fitting("hook", undefined, "clevis"), fitting("hook", undefined, "swivel"), fitting("hook", undefined, "grab"),
     ],
   },
   { title: "Top fittings", parts: [node("masterlink", "masterlink"), node("assembly", "masterlink-assembly")] },

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { end, layout, SAMPLE_SPECS, withEyeSize } from "../../shared/sling";
-import { eyeDimensions, lengthDimensions, SlingSvg } from "./SlingSvg";
+import type { Shape } from "../../shared/parts";
+import { end, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
+import { eyeDimensions, FittingGlyph, lengthDimensions, SlingSvg } from "./SlingSvg";
 
 afterEach(cleanup);
 
@@ -138,5 +139,40 @@ describe("eye dimensions (#51)", () => {
     for (const b of boxes.slice(0, 2)) expect(b.t).toBeGreaterThan(lengthLine + 2);
     // and of the length's extension lines at the eye tips (x 70 and 530)
     for (const b of boxes.slice(0, 2)) expect(b.l > 70 && b.r < 530).toBe(true);
+  });
+});
+
+describe("Shackles and hooks by type (#54)", () => {
+  const withBottom = (bottom: End) => layout({ ...SAMPLE_SPECS.singmar, bottoms: [bottom] });
+  const typed = (fitting: "shackle" | "hook", shape: Shape, name = "X"): End => ({ ...end("thimble-eye", fitting, "", ""), variant: { name, shape, unit: "T" } });
+  const drawn = (e: End) => render(<svg><FittingGlyph kind={e.fitting} shape={fittingShape(e)} /></svg>).container.innerHTML;
+
+  it("draws bow and dee shackles, and eye, clevis, swivel and grab hooks, each differently", () => {
+    const shapes: [("shackle" | "hook"), Shape][] = [["shackle", "bow"], ["shackle", "dee"], ["hook", "eye"], ["hook", "clevis"], ["hook", "swivel"], ["hook", "grab"]];
+    const svgs = shapes.map(([f, s]) => drawn(typed(f, s)));
+    expect(new Set(svgs).size).toBe(6);
+    for (const s of svgs) expect(s).toMatch(/<path|<circle|<rect/);
+  });
+
+  it("draws SP and B/N the same: only the text says which", () => {
+    expect(drawn(typed("shackle", "bow", "Bow SP"))).toBe(drawn(typed("shackle", "bow", "Bow B/N")));
+  });
+
+  it("draws an old FW's shackle and hooks as before, and a shackle or hook with no type in its part's usual shape", () => {
+    expect(drawn(end("none", "shackle"))).toBe(drawn(typed("shackle", "bow")));
+    expect(drawn(end("none", "eye-hook"))).toBe(drawn(typed("hook", "eye")));
+    expect(drawn(end("none", "clevis-hook"))).toBe(drawn(typed("hook", "clevis")));
+    expect(drawn(end("none", "grab-hook"))).toBe(drawn(typed("hook", "grab")));
+    expect(drawn({ ...end("none", "hook"), variant: { name: "" } })).toBe(drawn(typed("hook", "eye")));
+  });
+
+  it("draws a sling's shackle by its type, and labels it part and type, then size and Type code", () => {
+    const dee = render(<SlingSvg graph={withBottom({ ...typed("shackle", "dee", "Dee SP"), fittingSize: "4.75T", fittingCode: "Gunnebo" })} />).container;
+    expect(dee.innerHTML).toContain(drawn(typed("shackle", "dee")).replace(/^<svg>|<\/svg>$/g, ""));
+    const label = [...dee.querySelectorAll("text.pd-label")].find((t) => t.textContent?.startsWith("Shackle"))!;
+    expect([...label.querySelectorAll("tspan")].map((t) => t.textContent)).toEqual(["Shackle Dee SP", "4.75T Gunnebo"]);
+    cleanup();
+    const none = render(<SlingSvg graph={withBottom({ ...end("thimble-eye", "shackle", "4.75T"), variant: { name: "" } })} />).container;
+    expect(none.textContent).toContain("Shackle ?");
   });
 });

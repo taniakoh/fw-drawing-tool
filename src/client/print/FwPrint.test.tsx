@@ -85,6 +85,15 @@ describe("Printed FW", () => {
     expect(sheet.querySelectorAll("button, input, textarea, select")).toHaveLength(0);
     expect(sheet.querySelector(".rule-notes, .ui-note")).toBeNull();
   });
+
+  it("prints a shackle with no type as Shackle ?, in its drawing and materials, and doesn't stop printing (#54)", () => {
+    const shackle = { ...SAMPLE_SPECS.singmar.bottoms[0]!, fitting: "shackle" as const, fittingSize: "4.75T", variant: { name: "" } };
+    const spec = { ...SAMPLE_SPECS.singmar, bottoms: [shackle] };
+    const [a] = parts(printed(fwWith([drawn(spec, "2 lengths")])));
+    expect(a!.querySelector(".fw-print__desc")!.textContent).toContain("shackle ? 4.75T");
+    expect(a!.querySelector(".fw-print__materials")!.textContent).toContain("Shackle ? 4.75T");
+    expect(a!.querySelector("svg")!.textContent).toContain("Shackle ?");
+  });
 });
 
 describe("Sling limit", () => {
