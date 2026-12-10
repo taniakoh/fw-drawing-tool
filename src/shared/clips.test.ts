@@ -109,7 +109,7 @@ describe("A clipped eye's materials", () => {
 describe("A clipped eye's notes and words", () => {
   it("adds no ferrules", () => {
     const notes = advice(layout(clipped()), "1").map((a) => [a.level, a.text]);
-    expect(notes.some(([, t]) => t?.includes("ferrule"))).toBe(false);
+    expect(notes.some(([, t]) => /ferrules? added/.test(t ?? ""))).toBe(false);
   });
 
   it("says when the clips have no type or size", () => {
@@ -209,5 +209,41 @@ describe("Clips per eye by rope size (#61)", () => {
     const s = clipped("galv", 20);
     const old = { ...s, top: { ...s.top, clips: { count: 3, type: "GALVD", size: "20" } } };
     expect(layout(old).legs[0]!.endA.clips?.count).toBe(3);
+  });
+});
+
+describe("A Check on every clipped eye (#62)", () => {
+  const CHECK = "not a standard lifting sling termination (EN 13414-1 covers ferrule-secured and spliced eyes only). Use only with the technical manager's OK for this job.";
+  const checks = (s: Spec) => advice(layout(s), "1").filter((a) => a.text.includes("not a standard lifting sling"));
+
+  it("warns on a sling with a clipped eye, beside the end it's on", () => {
+    const [c, ...more] = checks(clipped());
+    expect(more).toEqual([]);
+    expect(c?.level).toBe("warn");
+    expect(c?.text).toBe(`Clipped eye: ${CHECK}`);
+    expect(c?.about).toBe("topEnd");
+    expect(c?.fix).toBeUndefined();
+  });
+
+  it("sits beside the bottom end when only a bottom end is clipped", () => {
+    const s = clipped();
+    expect(checks({ ...s, top: withTerm(s.top, "thimble-eye") })[0]?.about).toBe("bottomEnd");
+  });
+
+  it("says nothing on a sling with no clipped eye", () => {
+    expect(checks(SAMPLE_SPECS.singmar)).toEqual([]);
+  });
+
+  it("names the legs once on a 4-leg sling with clipped eyes on legs 1 and 3", () => {
+    const s = SAMPLE_SPECS.singmar;
+    const bottoms = [0, 1, 2, 3].map((i) => (i % 2 === 0 ? withTerm(s.bottoms[0]!, "clipped-eye", s.rope, lists) : s.bottoms[0]!));
+    const four: Spec = { ...s, legs: 4, head: "assembly", headSize: "25B", bottoms, lengths: [4, 4, 4, 4], lengthsPerLeg: false };
+    const found = checks(four);
+    expect(found.map((a) => a.text)).toEqual([`Legs 1 and 3 have a clipped eye: ${CHECK}`]);
+  });
+
+  it("names the legs in Custom too, and doesn't block saving", () => {
+    const g = putTerm(layout(SAMPLE_SPECS.singmar), "l1", "b", "clipped-eye", lists);
+    expect(advice(g, "1").filter((a) => a.text.includes("not a standard lifting sling")).map((a) => a.text)).toEqual([`Clipped eye: ${CHECK}`]);
   });
 });

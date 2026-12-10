@@ -421,6 +421,16 @@ export function advice(g: Graph, qtyText: string): Advice[] {
   for (const n of g.nodes) {
     if (!n.size.trim()) warn.push({ level: "warn", about: "head", text: `The ${NODE_LABEL[n.kind].toLowerCase()} has no size.` });
   }
+  // A clipped eye isn't a standard lifting sling termination (EN 13414-1, EN 13411-5, LEEA; see
+  // docs/research/clips-and-masterlinks.md, section 1.0): one Check per sling, beside the first end that has one.
+  const clippedTop = g.legs.some((l) => l.rope.material === "wire" && l.endA.term === "clipped-eye");
+  g.legs.forEach((l, i) => {
+    if (l.rope.material !== "wire" || (l.endA.term !== "clipped-eye" && l.endB.term !== "clipped-eye")) return;
+    onLeg("clipped-eye", i, (who) => ({
+      level: "warn", about: clippedTop ? "topEnd" : "bottomEnd",
+      text: `${who ? `${who} ${who.startsWith("Legs") ? "have" : "has"} a clipped eye` : "Clipped eye"}: not a standard lifting sling termination (EN 13414-1 covers ferrule-secured and spliced eyes only). Use only with the technical manager's OK for this job.`,
+    }));
+  });
   for (const which of ["a", "b"] as const) {
     g.legs.forEach((l, i) => {
       const e = which === "a" ? l.endA : l.endB;

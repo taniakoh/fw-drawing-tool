@@ -504,7 +504,6 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     /** The drawing shows once legs are answered: on "Wire rope or chain?" it draws that many legs as wire rope until
      *  chain is picked. Before that it would only be a guess, so "How many legs?" stands alone. */
     const preview = answered.has("legs");
-    const anyway = showNotes && stepNotes.some((n) => n.level !== "info") ? " anyway" : "";
     /** Legs and Wire or chain move on when picked, so they have no Next unless someone came back to them. */
     const canGo = (cur !== "legs" && cur !== "item") || reached > step;
     body = (
@@ -673,7 +672,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
               {/* Legs and Wire or chain move on when picked; Next shows there only when coming back to them. */}
               {canGo && (
                 <Button size="big" variant="primary" type="submit" form={formId}>
-                  {last ? `Finish drawing${anyway}` : anyway ? "Next anyway" : `Next: ${stepName(steps[step + 1]!, spec)}`}
+                  {last ? "Finish drawing" : `Next: ${stepName(steps[step + 1]!, spec)}`}
                 </Button>
               )}
             </div>
