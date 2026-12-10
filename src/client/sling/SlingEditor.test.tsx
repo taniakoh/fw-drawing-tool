@@ -116,6 +116,11 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     await user.type(screen.getByLabelText("Hammerlock type code"), "+ 3 link");
     await user.click(nextButton());
 
+    // no shortening clutch is the usual answer (#56)
+    expect(screen.getByRole("heading", { name: "Shortening clutch?" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^No/ }).textContent).toContain("Usual");
+    await user.click(nextButton());
+
     // hooks below, their type not picked: nothing is preselected (#54), and Next points it out
     expect(screen.getByRole("button", { name: /^Hook/ }).textContent).toContain("Usual");
     await user.click(nextButton());
@@ -335,7 +340,7 @@ describe("Change answers", () => {
     await user.click(screen.getByRole("button", { name: "Change answers" }));
     expect(screen.getByRole("heading", { name: "What joins the legs at the top?" })).toBeTruthy();
     for (const b of within(screen.getByRole("list", { name: "Steps" })).getAllByRole("button")) expect(b).toHaveProperty("disabled", false);
-    await user.click(screen.getByRole("button", { name: "Step 8: Quantity" }));
+    await user.click(screen.getByRole("button", { name: "Step 9: Quantity" }));
     expect(screen.getByRole("button", { name: "Finish drawing" })).toBeTruthy();
   });
 });
@@ -689,5 +694,66 @@ describe("clipped eyes in Guided (#55)", () => {
     await user.selectOptions(screen.getByLabelText("Leg 2 bottom end"), "clipped-eye");
     expect(screen.queryByLabelText("Leg 1 clips")).toBeNull();
     expect((screen.getByLabelText("Leg 2 clips") as HTMLInputElement).value).toBe("3");
+  });
+});
+
+describe("shortening clutches in Guided (#56)", () => {
+  /** A 2-leg 13mm chain sling, up to the clutch question. */
+  async function toClutch(user: User) {
+    render(<Harness />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "2 legs" }));
+    await user.click(screen.getByRole("button", { name: /Chain/ }));
+    await pick(user, "Size", "13");
+    await nextUntil(user, "Shortening clutch?");
+  }
+  async function finishWith(user: User, qty: string) {
+    await nextUntil(user, "Finished length");
+    await user.type(screen.getByLabelText("Finished length in metres"), "2");
+    await user.click(nextButton());
+    await user.type(screen.getByLabelText("Quantity"), qty);
+    await user.click(screen.getByRole("button", { name: /^Finish drawing/ }));
+  }
+
+  it("puts a clutch of the chain's size on both legs, and lists 4 for 2 sets", async () => {
+    const user = userEvent.setup();
+    await toClutch(user);
+    await user.click(screen.getByRole("button", { name: /^Yes/ }));
+    expect((screen.getByRole("combobox", { name: "Clutch size" }) as HTMLInputElement).value).toBe("13mm");
+    expect(screen.getAllByRole("img", { name: /^Shortening clutch, leg/ })).toHaveLength(2);
+    await finishWith(user, "2");
+    expect(materialRows()).toContain("Shortening clutch 13mm4");
+    expect(screen.getByTestId("description").textContent).toContain("13mm shortening clutch on each leg");
+  });
+
+  it("puts one on leg 1 only when it differs per leg", async () => {
+    const user = userEvent.setup();
+    await toClutch(user);
+    await user.click(screen.getByRole("button", { name: "Different per leg" }));
+    await user.selectOptions(screen.getByLabelText("Leg 1 shortening clutch"), "yes");
+    expect(screen.getAllByRole("img", { name: /^Shortening clutch, leg/ })).toHaveLength(1);
+    await finishWith(user, "1");
+    expect(materialRows()).toContain("Shortening clutch 13mm1");
+  });
+
+  it("points out a clutch that isn't the chain's size, and fixes it", async () => {
+    const user = userEvent.setup();
+    await toClutch(user);
+    await user.click(screen.getByRole("button", { name: /^Yes/ }));
+    await pick(user, "Clutch size", "10");
+    await user.click(nextButton());
+    expect(screen.getByText("Legs 1-2: the shortening clutch is 10mm but the chain is 13mm.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Make it 13mm" }));
+    expect((screen.getByRole("combobox", { name: "Clutch size" }) as HTMLInputElement).value).toBe("13mm");
+  });
+
+  it("isn't asked on wire rope", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "2 legs" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    await nextUntil(user, "Finish");
+    expect(screen.queryByRole("button", { name: /Clutch/ })).toBeNull();
   });
 });

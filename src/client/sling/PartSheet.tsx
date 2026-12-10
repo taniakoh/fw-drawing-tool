@@ -2,7 +2,7 @@
 // (docs/source/spreadsheet-images) where there is one. "Hide names" turns it into a quiz: can the workshop name each part?
 import { useState, type ReactNode } from "react";
 import { FITTING_LABEL, NODE_LABEL, TERM_LABEL, TERM_LEN, type FittingKind, type NodeKind, type TermKind } from "../../shared/sling";
-import { ChainBody, FittingGlyph, NodeGlyph, TermGlyph } from "./SlingSvg";
+import { ChainBody, CLUTCH_LEN, ClutchGlyph, FittingGlyph, NodeGlyph, TermGlyph } from "./SlingSvg";
 import { SHAPE_LABEL, type Shape } from "../../shared/parts";
 import "./sling.css";
 
@@ -58,6 +58,8 @@ const GROUPS: { title: string; parts: Part[] }[] = [
     parts: [
       { name: "Wire rope", box: "-4 -20 108 40", glyph: rope(0, 100) },
       { name: "Chain", box: "-4 -20 108 40", glyph: <ChainBody x1={0} y1={0} x2={100} y2={0} /> },
+      // a chain-only add-on, on the chain just below the top fitting (#56)
+      { name: "Shortening clutch", box: "-4 -20 108 40", glyph: <><ClutchGlyph /><ChainBody x1={CLUTCH_LEN} y1={0} x2={100} y2={0} /></> },
     ],
   },
 ];

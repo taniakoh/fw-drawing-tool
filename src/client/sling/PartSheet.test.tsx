@@ -17,7 +17,7 @@ const SHEET_FITTINGS = ["Hammerlock", "Link", "Bow shackle", "Dee shackle", "Eye
 describe("Parts reference sheet", () => {
   it("shows every part drawn today at print size, with its source picture where there is one", () => {
     render(<PartSheet />);
-    const names = [...TERMS.map((k) => TERM_LABEL[k]), ...SHEET_FITTINGS, NODE_LABEL.masterlink, NODE_LABEL.assembly, "Wire rope", "Chain"];
+    const names = [...TERMS.map((k) => TERM_LABEL[k]), ...SHEET_FITTINGS, NODE_LABEL.masterlink, NODE_LABEL.assembly, "Wire rope", "Chain", "Shortening clutch"];
     for (const n of names) expect(screen.getByRole("img", { name: `${n} at print size` })).toBeTruthy();
     expect(screen.getAllByRole("img", { name: /^Source picture/ })).toHaveLength(14);
   });
@@ -29,7 +29,7 @@ describe("Parts reference sheet", () => {
     expect(screen.queryByText("Thimble eye")).toBeNull();
     expect(screen.queryAllByRole("img", { name: /^Source picture/ })).toHaveLength(0);
     expect(screen.getByRole("img", { name: "Part 1 at print size" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Part 21 at print size" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Part 22 at print size" })).toBeTruthy();
   });
 });
 

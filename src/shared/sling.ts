@@ -129,7 +129,10 @@ export const FIT_LEN: Record<FittingKind, number> = { none: 0, hammerlock: 22, l
 export const endReach = (e: End) => TERM_LEN[e.term] + FIT_LEN[e.fitting];
 /** A leg end is either attached to a node (masterlink) or free at a point. */
 export type Anchor = { node: string; slot: number } | { x: number; y: number };
-export type Leg = { id: string; a: Anchor; b: Anchor; endA: End; endB: End; rope: RopeSpec; length: number };
+/** `clutch`: a shortening clutch on a chain leg, just below the top fitting (#56). */
+export type Leg = { id: string; a: Anchor; b: Anchor; endA: End; endB: End; rope: RopeSpec; length: number; clutch?: Clutch };
+/** A shortening clutch's size in mm, from the Shortening clutch sizes list; `notStock`: typed in, not on the list. */
+export type Clutch = { size: string; notStock?: boolean };
 export type GNode = { id: string; kind: NodeKind; size: string; code: string; x: number; y: number; notStock?: boolean };
 export type Graph = { nodes: GNode[]; legs: Leg[] };
 
@@ -151,6 +154,11 @@ export type Spec = {
   bottomsPerLeg?: boolean;
   /** "Length per leg" was chosen. Otherwise every leg copies leg 1's length. */
   lengthsPerLeg?: boolean;
+  /**
+   * Chain only: each leg's shortening clutch, or null for none (#56). Follows the bottom ends' same-or-per-leg switch.
+   * Absent on FWs saved before clutches, and on wire rope.
+   */
+  clutches?: (Clutch | null)[];
 };
 
 /** `notStock`: the item was typed in because it is not on the part lists, so the workshop may have to order it. */
@@ -230,8 +238,13 @@ export function layout(s: Spec): Graph {
   const legs: Leg[] = [];
   const lengthOf = (i: number) => s.lengths[i] ?? 0;
   const bottomOf = (i: number) => s.bottoms[i] ?? s.bottoms[0]!;
+  // a shortening clutch is only ever on chain
+  const clutchOf = (i: number) => {
+    const c = s.rope.material === "chain" ? s.clutches?.[i] : null;
+    return c ? { clutch: c } : {};
+  };
   if (n === 1 && s.head === "none") {
-    legs.push({ id: "l1", a: { x: 70, y: 150 }, b: { x: 530, y: 150 }, endA: s.top, endB: bottomOf(0), rope: s.rope, length: lengthOf(0) });
+    legs.push({ id: "l1", a: { x: 70, y: 150 }, b: { x: 530, y: 150 }, endA: s.top, endB: bottomOf(0), rope: s.rope, length: lengthOf(0), ...clutchOf(0) });
     return { nodes: [], legs };
   }
   const head: GNode = {
@@ -245,7 +258,7 @@ export function layout(s: Spec): Graph {
     const drop = hi > lo && len > 0 ? ((len - lo) / (hi - lo)) * 60 : 0;
     legs.push({
       id: `l${i + 1}`, a: { node: head.id, slot: i }, b: { x: 300 + (i - (n - 1) / 2) * spread, y: 360 + drop },
-      endA: s.top, endB: bottomOf(i), rope: s.rope, length: len,
+      endA: s.top, endB: bottomOf(i), rope: s.rope, length: len, ...clutchOf(i),
     });
   }
   return { nodes: [head], legs };
@@ -306,6 +319,8 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
   for (const l of g.legs) {
     const d = l.rope.size;
     for (const e of [l.endA, l.endB]) {
+      // the clutch sits below the top fitting, so it is listed between the leg's two ends
+      if (e === l.endB && l.clutch && l.rope.material === "chain") add(listItem(CLUTCH_LABEL, l.clutch.size, ""), !!l.clutch.notStock);
       if (e.term === "thimble-eye" || e.term === "clipped-eye") add(`Thimble ${d}mm (JIS)`);
       else if (e.term === "solid-thimble") add(`Solid thimble for ${d}mm rope`);
       else if (e.term === "closed-socket" || e.term === "open-socket") add(`${TERM_LABEL[e.term]} for ${d}mm rope`);
@@ -322,8 +337,13 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
   return lines;
 }
 
-/** A one-click change to the ends of some legs: which end ("a" top, "b" bottom) and what to set on it. */
-export type Fix = { label: string; legs: string[]; which: "a" | "b"; set: Partial<End> };
+/**
+ * A one-click change to some legs: to an end ("a" top, "b" bottom) and what to set on it, or to their shortening
+ * clutches.
+ */
+export type Fix =
+  | { label: string; legs: string[]; which: "a" | "b"; set: Partial<End> }
+  | { label: string; legs: string[]; which: "clutch"; set: Partial<Clutch> };
 /**
  * A rule note: Check (warn), Suggestion or Note (info). Notes never block saving or printing, and never print.
  * `about` says which part of the sling it concerns, so the screen can show it beside that Guided question.
@@ -331,7 +351,7 @@ export type Fix = { label: string; legs: string[]; which: "a" | "b"; set: Partia
 export type Advice = {
   level: "warn" | "suggest" | "info";
   text: string;
-  about: "head" | "top" | "bottom" | "length" | "quantity" | "terminations";
+  about: "head" | "top" | "bottom" | "clutch" | "length" | "quantity" | "terminations";
   fix?: Fix;
 };
 
@@ -392,6 +412,19 @@ export function advice(g: Graph, qtyText: string): Advice[] {
     });
   }
   g.legs.forEach((l, i) => {
+    const c = l.clutch;
+    if (!c || l.rope.material !== "chain") return;
+    const size = c.size.trim();
+    const d = l.rope.size;
+    if (!size) onLeg("clutch:nosize", i, (who) => ({ level: "warn", about: "clutch", text: forLegs(who, "the shortening clutch has no size.") }));
+    else if (/^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
+      onLeg(`clutch:size:${size}:${d}`, i, (who, legIds) => ({
+        level: "warn", about: "clutch", text: forLegs(who, `the shortening clutch is ${sized(size)} but the chain is ${d}mm.`),
+        fix: { label: `Make it ${d}mm`, legs: legIds, which: "clutch", set: { size: String(d) } },
+      }));
+    }
+  });
+  g.legs.forEach((l, i) => {
     if (!l.length) onLeg("nolength", i, (who) => ({
       level: "warn", about: "length", text: who ? `${who} ${who.startsWith("Legs") ? "have" : "has"} no length.` : "The leg has no length.",
     }));
@@ -422,21 +455,27 @@ export function advice(g: Graph, qtyText: string): Advice[] {
   return [...warn, ...suggest, ...info];
 }
 
-const withFix = (e: End, fix: Fix): End => ({ ...e, ...fix.set });
+const withFix = (e: End, set: Partial<End>): End => ({ ...e, ...set });
+const withClutchFix = (c: Clutch | null | undefined, set: Partial<Clutch>): Clutch | null | undefined => (c ? { ...c, ...set } : c);
 
 /** Apply a note's Fix to a drawing. */
 export function fixGraph(g: Graph, fix: Fix): Graph {
   return {
     ...g,
-    legs: g.legs.map((l) => (!fix.legs.includes(l.id) ? l : fix.which === "a" ? { ...l, endA: withFix(l.endA, fix) } : { ...l, endB: withFix(l.endB, fix) })),
+    legs: g.legs.map((l) => {
+      if (!fix.legs.includes(l.id)) return l;
+      if (fix.which === "clutch") return l.clutch ? { ...l, clutch: { ...l.clutch, ...fix.set } } : l;
+      return fix.which === "a" ? { ...l, endA: withFix(l.endA, fix.set) } : { ...l, endB: withFix(l.endB, fix.set) };
+    }),
   };
 }
 
 /** Apply a note's Fix to Guided answers. Legs laid out from a spec are "l1", "l2"…; the top end is shared by every leg. */
 export function fixSpec(s: Spec, fix: Fix): Spec {
-  if (fix.which === "a") return { ...s, top: withFix(s.top, fix) };
   const idx = new Set(fix.legs.map((id) => Number(id.slice(1)) - 1));
-  return { ...s, bottoms: s.bottoms.map((b, i) => (idx.has(i) ? withFix(b, fix) : b)) };
+  if (fix.which === "clutch") return { ...s, clutches: s.clutches?.map((c, i) => (idx.has(i) ? withClutchFix(c, fix.set) ?? null : c)) };
+  if (fix.which === "a") return { ...s, top: withFix(s.top, fix.set) };
+  return { ...s, bottoms: s.bottoms.map((b, i) => (idx.has(i) ? withFix(b, fix.set) : b)) };
 }
 
 /**
@@ -495,12 +534,16 @@ export function withLegs(s: Spec, n: number): Spec {
   return {
     ...s, legs: n, head: chosen ? s.head : usualHead(n),
     bottoms: fill(s.bottoms), lengths: fill(s.lengths), unit: n > 1 ? "sets" : "lengths",
+    ...(s.clutches ? { clutches: fill(s.clutches) } : {}),
   };
 }
 
 /** Answer "Wire rope or chain?": wire starts with thimble eyes; chain with a hammerlock of the chain size at the top and clevis hooks below. */
 export function withMaterial(s: Spec, m: Material): Spec {
   if (m === s.rope.material) return s;
+  const { clutches: _, ...rest } = s;
+  s = rest;
+  // a shortening clutch is chain only, and chain starts without one
   if (m === "wire") return { ...s, rope: newSpec().rope, top: end("thimble-eye"), bottoms: s.bottoms.map(() => end("thimble-eye")) };
   const d = String(CHAIN_START.size);
   // a hook below, its type not picked: nothing is preselected (#54)
@@ -519,7 +562,8 @@ export function withRopeSize(s: Spec, size: number, lists?: FittingLists): Spec 
     const moved = { ...e, fittingSize: String(size) };
     return lists ? reflagFitting(moved, lists) : moved;
   };
-  return { ...s, rope: { ...s.rope, size }, top: follow(s.top), bottoms: s.bottoms.map(follow) };
+  const clutches = s.clutches?.map((c) => (c ? clutchFollow(c, s.rope.size, size, lists) : c));
+  return { ...s, rope: { ...s.rope, size }, top: follow(s.top), bottoms: s.bottoms.map(follow), ...(clutches ? { clutches } : {}) };
 }
 
 const ropeShort = (r: RopeSpec) => (r.material === "chain" ? `${r.size}mm ${gradeText(r.grade)} chain`.replace(/\s+/g, " ") : `${r.size}mm (${r.construction}) ${r.finish}`.trim());
@@ -549,7 +593,7 @@ export function withFittingSize(e: End, size: string, notStock: boolean): End {
 export const fittingList = (f: FittingKind): "hammerlockSizes" | "shackleRatings" | "hookSizes" =>
   f === "hammerlock" ? "hammerlockSizes" : f === "shackle" ? "shackleRatings" : "hookSizes";
 /** The fitting part lists as pickers offer them (hidden entries left out), with the shackle and hook types. */
-export type FittingLists = Pick<VisibleLists, ReturnType<typeof fittingList> | "variants">;
+export type FittingLists = Pick<VisibleLists, ReturnType<typeof fittingList> | "variants" | "clutchSizes">;
 
 /** The part type whose Variants a fitting is picked from: shackles and hooks. An old FW's eye hook has none. */
 export const variantPartOf = (f: FittingKind): "shackle" | "hook" | null => (f === "shackle" || f === "hook" ? f : null);
@@ -630,6 +674,51 @@ export function withVariant(e: End, name: string, notStock: boolean, lists: Fitt
   const size = v && !fitsUnit(e.fittingSize, v.unit) ? "" : e.fittingSize;
   return reflagFitting({ ...e, variant, fittingSize: size }, lists);
 }
+export const CLUTCH_LABEL = "Shortening clutch";
+/** A shortening clutch at a size, flagged not stock when that size isn't on the list (or always, given no lists). */
+function clutchAt(size: string, lists?: Pick<FittingLists, "clutchSizes">): Clutch {
+  return !lists || !size || lists.clutchSizes.includes(size) ? { size } : { size, notStock: true };
+}
+/** A clutch after the chain size changed: it follows while it was the old chain's size (or had none). */
+export function clutchFollow(c: Clutch, from: number, to: number, lists?: Pick<FittingLists, "clutchSizes">): Clutch {
+  return !c.size.trim() || c.size.trim() === String(from) ? clutchAt(String(to), lists) : c;
+}
+/** Which legs: one leg's index, or "all". */
+type Which = number | "all";
+const onClutches = (s: Spec, which: Which, f: (c: Clutch | null, i: number) => Clutch | null): Spec => {
+  const now = s.clutches ?? s.bottoms.map(() => null);
+  return { ...s, clutches: Array.from({ length: s.legs }, (_, i) => (which === "all" || which === i ? f(now[i] ?? null, i) : now[i] ?? null)) };
+};
+/** Put a shortening clutch on a chain leg (or all of them), at the chain's size; or take it off. Wire rope takes none. */
+export function withClutch(s: Spec, which: Which, on: boolean, lists?: Pick<FittingLists, "clutchSizes">): Spec {
+  if (s.rope.material !== "chain") return s;
+  return onClutches(s, which, (c) => (!on ? null : c ?? clutchAt(String(s.rope.size), lists)));
+}
+/** A clutch's size, picked from the list or typed in (not stock). Legs without one stay without. */
+export function withClutchSize(s: Spec, which: Which, size: string, notStock: boolean): Spec {
+  return onClutches(s, which, (c) => (c ? (notStock ? { size, notStock } : { size }) : c));
+}
+/** A leg's clutch, for Custom: put on at the chain's size, or resized. */
+export const clutchOnLeg = (l: Leg, lists?: Pick<FittingLists, "clutchSizes">): Leg =>
+  l.rope.material !== "chain" || l.clutch ? l : { ...l, clutch: clutchAt(String(l.rope.size), lists) };
+
+/** The clutches in the description: "13mm shortening clutch on each leg", or by leg ("leg 1 13mm shortening clutch"). */
+function clutchTexts(s: Spec): string[] {
+  const cs = (s.clutches ?? []).slice(0, s.legs);
+  const text = (c: Clutch) => partText(CLUTCH_LABEL, c.size, "");
+  if (!cs.some(Boolean)) return [];
+  if (s.legs === 1) return [text(cs[0]!)];
+  if (cs.length === s.legs && cs.every((c) => c && text(c) === text(cs[0]!))) return [`${text(cs[0]!)} on each leg`];
+  // neighbouring legs with the same clutch share one phrase
+  const groups: { from: number; to: number; t: string }[] = [];
+  cs.forEach((c, i) => {
+    if (!c) return;
+    const last = groups[groups.length - 1];
+    if (last && last.to === i - 1 && last.t === text(c)) last.to = i;
+    else groups.push({ from: i, to: i, t: text(c) });
+  });
+  return groups.map((g) => `${g.from === g.to ? `leg ${g.from + 1}` : `legs ${g.from + 1}-${g.to + 1}`} ${g.t}`);
+}
 const mtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
 
 /** The FW description line from the Guided answers, in the words requestors write on the paper form. */
@@ -641,6 +730,7 @@ export function description(s: Spec): string {
   const bothEnds = isWire && s.top.term !== "none" && bottoms.every((b) => sameTerm(b, s.top));
   if (isWire && s.top.term !== "none") out.push(`${termText(s.top)} ${bothEnds ? "both ends" : "top"}`);
   if (s.top.fitting !== "none") out.push(fittingText(s.top));
+  if (!isWire) out.push(...clutchTexts(s));
   // Bottom ends, grouped where neighbouring legs match: "legs 1-2 …, legs 3-4 …".
   const bottomText = (e: End) =>
     [isWire && !bothEnds && e.term !== "none" ? `${termText(e)} bottom` : "", e.fitting !== "none" ? fittingText(e) : ""].filter(Boolean).join(", ");

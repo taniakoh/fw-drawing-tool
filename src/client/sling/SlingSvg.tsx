@@ -168,6 +168,22 @@ function EndText({ x, y, anchor, lines: [a, b] }: { x: number; y: number; anchor
   return <text x={x} y={y} textAnchor={anchor} className="pd-label"><tspan x={x}>{a}</tspan>{b && <tspan x={x} dy={14} className="pd-label--quiet">{b}</tspan>}</text>;
 }
 
+/** How much of a chain leg's body a shortening clutch takes, from just below the top fitting. */
+export const CLUTCH_LEN = 26;
+/**
+ * A shortening clutch, drawn from x = 0 (the top fitting's side) to CLUTCH_LEN down the leg: a clevis onto the chain
+ * above, then the body with its pocket, a chain link caught edge-on in it.
+ */
+export function ClutchGlyph() {
+  return (
+    <g>
+      <path d="M0 -7 L8 -7 L8 7 L0 7" /><path d="M2.5 -10 L2.5 10" />
+      <path d="M8 -6 L19 -9 C24 -9 26 -5 26 0 C26 5 24 9 19 9 L8 6 Z" />
+      <rect x={13} y={-1.6} width={10} height={3.2} rx={1.6} />
+    </g>
+  );
+}
+
 export function ChainBody({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) {
   // Links alternate face-on (a ring, like the Link fitting) and edge-on (a bar), overlapping as real chain does.
   const len = Math.hypot(x2 - x1, y2 - y1);
@@ -501,7 +517,11 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
         return (
           <g key={l.id} className={`pd-leg${sel ? " is-sel" : ""}`}>
             <g onPointerDown={onItemDown ? (e) => onItemDown(e, { type: "leg", id: l.id }) : undefined}>
-              {chain ? <ChainBody x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} /> : <line x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} className="pd-rope" />}
+              {chain ? (l.clutch ? (<>
+                {/* a shortening clutch just below the top fitting, the chain carrying on below it (#56) */}
+                <g transform={`translate(${bodyA.x} ${bodyA.y}) rotate(${deg})`} role="img" aria-label={`Shortening clutch, leg ${li + 1}`}><ClutchGlyph /></g>
+                <ChainBody x1={bodyA.x + ux * CLUTCH_LEN} y1={bodyA.y + uy * CLUTCH_LEN} x2={bodyB.x} y2={bodyB.y} />
+              </>) : <ChainBody x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} />) : <line x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} className="pd-rope" />}
               <line x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} className="pd-hit pd-hit--line" />
             </g>
             <g className={isSel({ type: "end", id: l.id, which: "a" }) ? "is-sel" : ""}><EndAt at={A} dirDeg={deg + 180} e={l.endA} /></g>

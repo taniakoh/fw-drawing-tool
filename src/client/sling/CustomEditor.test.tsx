@@ -405,3 +405,32 @@ describe("clipped eyes in Custom (#55)", () => {
     expect([latest.drawing!.graph.legs[0]!.endA, latest.drawing!.graph.legs[0]!.endB].some((e) => e.term === "clipped-eye" && e.clips?.count === 3)).toBe(true);
   });
 });
+
+describe("shortening clutches in Custom (#56)", () => {
+  it("goes on a chain leg at the chain's size, and is listed", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={{ description: "", quantity: "1" }} />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await place(user, "Chain");
+    await pick(user, "Size", "13");
+    // the new leg is selected: the clutch goes on it
+    await place(user, "Shortening clutch");
+    expect(latest.drawing!.graph.legs[0]!.clutch).toEqual({ size: "13" });
+    expect(screen.getByRole("img", { name: "Shortening clutch, leg 1" })).toBeTruthy();
+    const clutch = within(details()!).getByRole("group", { name: "Shortening clutch" });
+    expect((within(clutch).getByLabelText("On this leg") as HTMLInputElement).checked).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(materialRows()).toContain("Shortening clutch 13mm1");
+  });
+
+  it("isn't put on wire rope", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await place(user, "Wire rope");
+    await place(user, "Shortening clutch");
+    expect(latest.drawing!.graph.legs[0]!.clutch).toBeUndefined();
+    expect(screen.getByText("A shortening clutch goes on chain legs only.")).toBeTruthy();
+    expect(within(details()!).queryByRole("group", { name: "Shortening clutch" })).toBeNull();
+  });
+});
