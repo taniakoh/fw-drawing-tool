@@ -643,6 +643,9 @@ describe("clipped eyes in Guided (#55)", () => {
     expect((screen.getByLabelText("Top clips") as HTMLInputElement).value).toBe("3");
     expect((screen.getByRole("combobox", { name: "Top clip type" }) as HTMLInputElement).value).toBe("GALVD");
     expect((screen.getByRole("combobox", { name: "Top clip size" }) as HTMLInputElement).value).toBe("16mm");
+    // the first Next shows the clipped-eye Check (#62) and stays; the next goes on
+    await user.click(nextButton());
+    expect(screen.getByText(/Clipped eye: not a standard lifting sling termination/)).toBeTruthy();
     await user.click(nextButton());
     await user.click(screen.getByRole("button", { name: "More ends…" }));
     await user.click(screen.getByRole("button", { name: /^Clipped eye/ }));
