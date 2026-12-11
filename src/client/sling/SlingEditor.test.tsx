@@ -834,6 +834,17 @@ describe("shortening clutches in Guided (#56)", () => {
     expect((screen.getByRole("combobox", { name: "Clutch size" }) as HTMLInputElement).value).toBe("13mm");
   });
 
+  it("opens the whole size list on a size that isn't on it, not only sizes containing it", async () => {
+    const user = userEvent.setup();
+    await toClutch(user);
+    await user.click(screen.getByRole("button", { name: /^Yes/ }));
+    await pick(user, "Clutch size", "6");
+    expect(screen.getByText("Not on list")).toBeTruthy();
+    await user.click(screen.getByRole("combobox", { name: "Clutch size" })); // the list opens on focus
+    const options = within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["8mm", "10mm", "13mm", "16mm", "19mm", "Use “6mm” not on list"]);
+  });
+
   it("isn't asked on wire rope", async () => {
     const user = userEvent.setup();
     render(<Harness />);
