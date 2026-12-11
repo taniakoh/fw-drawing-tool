@@ -2,7 +2,7 @@
 // Decorative: pair every icon with visible text or an aria-label. Stroke and colour come from .ui-icon in ui.css.
 import {
   Calendar, Check, ChevronLeft, ChevronRight, Copy, EllipsisVertical, History, Info, ListOrdered, Maximize, Minimize, Pencil, PencilRuler, Plus,
-  Printer, Redo2, Save, TriangleAlert, Undo2, X, ZoomIn, ZoomOut, type LucideIcon,
+  Printer, Redo2, Save, Trash2, TriangleAlert, Undo2, X, ZoomIn, ZoomOut, type LucideIcon,
 } from "lucide-react";
 
 const icons = {
@@ -28,6 +28,7 @@ const icons = {
   copy: Copy,
   guided: ListOrdered,
   custom: PencilRuler,
+  trash: Trash2,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

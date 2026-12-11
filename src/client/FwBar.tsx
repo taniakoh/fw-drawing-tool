@@ -1,5 +1,5 @@
 // The FW editor's one bar: it replaces the app top bar on an FW, so the sling workspace gets the height.
-// C&C mark (back to the list) | the FW title, whose details drop down on hover and pin on click | Cancel/Close, Print, Save and More.
+// ‹ All FWs (the way out) | the FW title, whose details drop down on hover and pin on click | Print, Save and More.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TEST_TICKS, type FwData } from "../shared/fw";
 import { IconPopoverButton } from "./ui/aria";
@@ -94,7 +94,8 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
 
   return (
     <header className="fw-bar no-print">
-      <button type="button" className="fw-bar__mark" onClick={onHome} aria-label="All FWs" title="All FWs">C&amp;C</button>
+      {/* the way out, where a back button is expected; it asks first if anything is unsaved, and waits while saving */}
+      <button type="button" className="fw-bar__back" onClick={onHome} disabled={busy} title="Back to all FWs (Esc)"><Icon name="back" />All FWs</button>
       <div className="fw-bar__job" ref={job} onMouseEnter={enter} onMouseLeave={leave}>
         <h1 className="fw-bar__h">
           <button type="button" className={`fw-bar__title${open ? " is-open" : ""}`} aria-expanded={open} aria-controls="fw-details" onClick={() => setPinned((p) => !p)}>
@@ -154,8 +155,6 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
         <span className="staging">{envLabel}</span>
         {unsaved ? <span className="unsaved" role="status">{saved ? <>Unsaved<span className="unsaved__more"> changes</span></> : "Not created yet"}</span>
           : savedAs !== null && <span className="saved-flag" role="status"><Icon name="check" size={14} />Saved as version {savedAs}</span>}
-        {/* the way out, labelled so nobody has to guess that the C&C mark is one; it asks first if anything is unsaved */}
-        <Button title={`${saved ? "Close" : "Cancel"} (Esc)`} disabled={busy} onClick={onHome}>{saved ? "Close" : "Cancel"}</Button>
         {onPrint && <Button icon="print" disabled={busy || printBlocked} title={printBlocked ? "Save before printing" : undefined} onClick={onPrint}>Print</Button>}
         <Button variant="primary" icon="save" disabled={busy || nothingToSave} title={nothingToSave ? "No changes to save" : undefined} onClick={submit}>
           {saved ? "Save" : "Create FW"}

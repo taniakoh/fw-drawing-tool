@@ -241,7 +241,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
   const removeSling = async (i: number) => {
     const s = data.slings[i]!;
     const hasWork = !!s.drawing || s.description.trim() !== "" || s.quantity.trim() !== "";
-    if (hasWork && !(await confirm({ title: `Remove Sling ${letter(i)}?`, body: "Its drawing, description and quantity are removed from this FW. Saved versions keep them.", confirm: "Remove", danger: true }))) return;
+    if (hasWork && !(await confirm({ title: `Remove Sling ${letter(i)}?`, body: "Its drawing, printed line and quantity are removed from this FW. Saved versions keep them.", confirm: "Remove", danger: true }))) return;
     set("slings", data.slings.filter((_, j) => j !== i));
     setSel((n) => (n >= i ? Math.max(0, n - 1) : n));
   };
@@ -335,25 +335,14 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
               {data.slings.map((s, i) => (
                 <div key={i} className={`sling${i === cur ? " is-active" : ""}`}>
                   <SlingEditor label={`Sling ${String.fromCharCode(65 + i)}`} sling={s} active={i === cur} onChange={(next) => setSlingDraft(i, next)}>
-                  {/* the fields that print on the FW, apart from the drawing task above them */}
-                  <div className="panel__section">
-                  <h3 className="panel__label no-print">On the printed FW</h3>
-                  <label className="desc">
-                    <span className="desc__label no-print">Description</span>
-                    <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />
-                  </label>
-                  <label className="qty">Qty <input value={s.quantity} onChange={(e) => setSling(i, "quantity", e.target.value)} placeholder="2 lengths" /></label>
-                  </div>
-                  {data.slings.length > 1 && (
-                    <Button variant="quiet" className="no-print panel__remove" onClick={() => void removeSling(i)}>Remove Sling {letter(i)}</Button>
-                  )}
+                  <PrintedLine sling={s} onDescription={(v) => setSling(i, "description", v)} onQuantity={(v) => setSling(i, "quantity", v)} />
                   </SlingEditor>
                 </div>
               ))}
             </div>
           </div>
 
-          <SlingStrip slings={data.slings} current={cur} onSelect={setSel} onAdd={addSling} />
+          <SlingStrip slings={data.slings} current={cur} onSelect={setSel} onAdd={addSling} onRemove={(i) => void removeSling(i)} />
         </section>
 
       </div>
@@ -381,7 +370,40 @@ export function PrintedNote({ fw, dirty }: { fw: FwDetail; dirty: boolean }) {
 
 /** The bottom strip: one short card per sling (letter, status, spec line), plus Add sling. Screen only.
  *  An FW holds up to four slings (they share one A4 page), so Add sling gives way to a message at four. */
-export function SlingStrip({ slings, current, onSelect, onAdd }: { slings: FwData["slings"]; current: number; onSelect: (i: number) => void; onAdd: () => void }) {
+/** The line printed beside a sling's drawing on the paper FW. It appears once there is a drawing (Guided writes it on
+ *  Finish), shown as it will print with an Edit button; quantity is set on the Materials list, not here. A sling
+ *  that only has typed text (no drawing) keeps both fields so that text stays editable. */
+function PrintedLine({ sling, onDescription, onQuantity }: { sling: FwData["slings"][number]; onDescription: (v: string) => void; onQuantity: (v: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const textOnly = !sling.drawing;
+  if (textOnly && !sling.description.trim() && !sling.quantity.trim()) return null;
+  const desc = sling.description.trim();
+  const qty = sling.quantity.trim();
+  const writing = editing || !desc;
+  return (
+    <div className="panel__section printed-line">
+      <h3 className="panel__label no-print">Printed line</h3>
+      {writing ? (
+        <div className="printed-line__edit">
+          <textarea aria-label="Printed line" aria-describedby="printed-line-hint" value={sling.description} autoFocus={editing}
+            onChange={(e) => onDescription(e.target.value)} placeholder="e.g. 16mm 6x36 IWRC 4-leg sling, 2 m, thimble eyes" />
+          {editing && desc && <Button onClick={() => setEditing(false)}>Done</Button>}
+        </div>
+      ) : (
+        <div className="printed-line__view">
+          <p className="printed-line__text">{desc}{qty && <> – <b>Qty:</b> {qty}</>}</p>
+          <Button variant="quiet" icon="edit" onClick={() => setEditing(true)}>Edit</Button>
+        </div>
+      )}
+      <p className="printed-line__hint muted" id="printed-line-hint">
+        Prints beside the drawing on the FW.{sling.drawing?.source === "guided" ? " Guided writes it when you finish; edit it to say something else." : ""}
+      </p>
+      {textOnly && <label className="qty">Qty <input value={sling.quantity} onChange={(e) => onQuantity(e.target.value)} placeholder="2 lengths" /></label>}
+    </div>
+  );
+}
+
+export function SlingStrip({ slings, current, onSelect, onAdd, onRemove }: { slings: FwData["slings"]; current: number; onSelect: (i: number) => void; onAdd: () => void; onRemove: (i: number) => void }) {
   return (
     <nav className="sling-strip no-print" aria-labelledby="sling-strip-label">
       <p className="sling-strip__label" id="sling-strip-label">Slings on this FW <span>{slings.length} of {MAX_SLINGS}</span></p>
@@ -390,13 +412,19 @@ export function SlingStrip({ slings, current, onSelect, onAdd }: { slings: FwDat
         const status = s.drawing?.finished ? "Drawn" : s.drawing ? "In progress" : "Not drawn";
         const line = s.drawing?.finished ? drawingStamps(s.drawing, s.quantity).join(" · ") : s.description.trim() || (s.drawing ? (s.drawing.source === "custom" ? "Drawing in Custom" : "Answering questions") : "No details yet");
         return (
-          <button key={i} type="button" className={`sling-card${i === current ? " is-on" : ""}`} aria-current={i === current ? "true" : undefined} onClick={() => onSelect(i)}>
+          <div key={i} className="sling-slot">
+          <button type="button" className={`sling-card${i === current ? " is-on" : ""}`} aria-current={i === current ? "true" : undefined} onClick={() => onSelect(i)}>
             <span className="sling-card__head">
               <span className="sling-card__name">Sling {letter(i)}</span>
               <span className={`sling-card__status is-${status === "Drawn" ? "done" : status === "In progress" ? "wip" : "none"}`}>{status === "Drawn" && <Icon name="check" size={12} />}{status}</span>
             </span>
             <span className="sling-card__line">{line}</span>
           </button>
+          {/* only on the sling on screen, so it's plain which one goes; an FW keeps at least one sling */}
+          {i === current && slings.length > 1 && (
+            <button type="button" className="sling-card__bin" aria-label={`Remove Sling ${letter(i)}`} title={`Remove Sling ${letter(i)}`} onClick={() => onRemove(i)}><Icon name="trash" /></button>
+          )}
+          </div>
         );
       })}
       {slings.length < MAX_SLINGS

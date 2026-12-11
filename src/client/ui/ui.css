@@ -223,8 +223,9 @@
     position: relative; z-index: 30; display: flex; align-items: center; gap: 12px; height: var(--bar-h); padding: 0 var(--gutter) 0 calc(var(--gutter) - 10px);
     background: var(--cc-card); border-bottom: 1px solid var(--cc-line);
   }
-  .fw-bar__mark { flex-shrink: 0; height: var(--h-control); padding: 0 10px; border: 0; border-radius: var(--r-control); background: none; color: var(--cc-blue); font: inherit; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; cursor: pointer; }
-  .fw-bar__mark:hover { background: var(--cc-pale); }
+  .fw-bar__back { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; height: var(--h-control); padding: 0 12px 0 6px; border: 0; border-radius: var(--r-control); background: none; color: var(--cc-blue); font: inherit; font-size: var(--t-control); font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .fw-bar__back:hover:not(:disabled) { background: var(--cc-pale); }
+  .fw-bar__back:disabled { color: var(--cc-ink-disabled); cursor: not-allowed; }
   .fw-bar__job { position: relative; display: flex; align-items: center; min-width: min(10em, 25vw); }
   /* a narrower window: the bar gives up reference info first, so the D/O No. and every button stay */
   @media (max-width: 1200px) { .fw-bar__meta { display: none; } }
@@ -306,12 +307,15 @@
   .panel__section { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--cc-line); }
   .panel__label { margin: 0; font-size: var(--t-caps); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-ink-2); }
   .ui-tag:has(.guided) .panel__section, .ui-tag:has(.cust) .panel__section { display: none; }
-  .panel__remove { justify-self: start; margin-top: 4px; color: var(--cc-danger); font-size: var(--t-label); }
+  .printed-line { gap: 8px; }
+  .printed-line__view { display: flex; align-items: flex-start; gap: 12px; }
+  .printed-line__text { flex: 1; margin: 0; padding: 9px 12px; border-radius: var(--r-input); background: var(--cc-ground); font-size: var(--t-control); line-height: 1.45; text-wrap: pretty; }
+  .printed-line__view .ui-btn--quiet { margin-top: 10px; }
+  .printed-line__edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+  .printed-line__hint { margin: 0; font-size: var(--t-label); }
   .body { border: 0; margin: 0; min-height: 0; grid-template-columns: 1fr; }
   .drawing { padding: 0; gap: 14px; }
   .sling { border: 0; padding: 0; gap: 0; }
-  .desc { display: grid; gap: 6px; }
-  .desc__label { font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .sling textarea { min-height: 64px; border: 1.5px solid var(--cc-line); border-radius: var(--r-input); padding: 10px 12px; color: var(--cc-ink); }
   .qty { display: grid; gap: 6px; justify-items: start; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .qty input { border: 1.5px solid var(--cc-line); color: var(--cc-ink); font-size: var(--t-control); font-weight: 400; max-width: 14em; }
@@ -335,13 +339,18 @@
   .sling-strip__row { display: flex; gap: 10px; overflow-x: auto; padding: 2px; }
   .sling-strip__label { margin: 0; font-size: var(--t-caps); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-ink-2); white-space: nowrap; }
   .sling-strip__label span { margin-left: 6px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  /* each card sits in a slot, so the selected one can carry its bin beside (not inside) the card's own button */
+  .sling-slot { position: relative; flex: 1 1 200px; min-width: 150px; max-width: 260px; display: flex; }
   .sling-card {
-    flex: 1 1 200px; min-width: 150px; max-width: 260px; display: grid; grid-template-rows: auto auto; gap: 0; padding: 6px 10px; text-align: left;
+    flex: 1 1 auto; min-width: 0; display: grid; grid-template-rows: auto auto; gap: 0; padding: 6px 10px; text-align: left;
     background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: var(--r-card); color: var(--cc-ink); font: inherit; cursor: pointer;
     transition: border-color var(--dur) ease-out;
   }
   .sling-card:hover { border-color: var(--cc-line-strong); }
   .sling-card.is-on { border-color: var(--cc-blue); box-shadow: inset 0 0 0 1px var(--cc-blue); background: var(--cc-pale); }
+  .sling-slot:has(.sling-card__bin) .sling-card { padding-right: 48px; }
+  .sling-card__bin { position: absolute; top: 50%; right: 4px; translate: 0 -50%; display: grid; place-items: center; width: var(--h-control); height: var(--h-control); padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--cc-danger); cursor: pointer; }
+  .sling-card__bin:hover { background: color-mix(in srgb, var(--cc-danger) 8%, transparent); }
   .sling-card__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--t-control); }
   .sling-card__name { font-weight: 600; }
   .sling-card__status { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-label); color: var(--cc-ink-2); }

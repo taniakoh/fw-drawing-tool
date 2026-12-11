@@ -140,14 +140,8 @@
   .sling-start .ui-choice--big .ui-choice__title { font-size: var(--t-question); }
   .sling-start .ui-choice--big .ui-choice__desc { font-size: var(--t-label); }
   .ui-tag__body:has(.sling-start) { grid-template-columns: minmax(0, 880px); justify-content: center; align-content: center; padding: 20px 24px; }
-  /* printed fields: one row, Description (wide) | Qty; Remove sits on the label row, right-aligned */
-  .ui-tag__body:has(.sling-start) .panel__section { margin-top: 24px; padding-top: 20px; grid-template-columns: minmax(0, 1fr) 200px; column-gap: 16px; row-gap: 6px; align-items: start; }
-  .ui-tag__body:has(.sling-start) .panel__section .panel__label { grid-column: 1 / -1; line-height: 20px; }
-  .ui-tag__body:has(.sling-start) .panel__section textarea { min-height: 40px; height: 40px; padding: 8px 12px; resize: none; }
-  .ui-tag__body:has(.sling-start) .panel__section .qty input { max-width: none; width: 100%; }
-  .ui-tag__body:has(.sling-start) .panel__section .qty { justify-items: stretch; }
-  /* Remove is the body's last item: under the printed fields, on their left edge */
-  .ui-tag__body:has(.sling-start) .panel__remove { justify-self: start; margin-top: 0; }
+  /* a sling with only typed text (no drawing yet) keeps its printed line under the two choices */
+  .ui-tag__body:has(.sling-start) .panel__section { margin-top: 24px; padding-top: 20px; }
   @media (min-width: 900px) {
     .ui-tag__body:has(.sling-start) { container-type: size; }
     /* .ui-tag__body in front keeps these ahead of the short-area rules above, as .sling-ws--start did in main */
@@ -163,7 +157,6 @@
   }
   @media (max-width: 899px) {
     .sling-start__options { grid-template-columns: 1fr; }
-    .ui-tag__body:has(.sling-start) .panel__section { grid-template-columns: minmax(0, 1fr); }
   }
 }
 
