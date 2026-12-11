@@ -351,7 +351,7 @@ C&C's part lists: masterlink `7/16"`, `1/2" (13mm)`, `16B7`, `20B7`, `22B7`, `25
 3. **Note on a Clipped eye** with the torque and turn back for that size, from the same table, if C&C wants it on screen (it never prints).
 4. **Masterlink Suggestion for wire rope**, by legs and rope size, from Pewag's AW (1- and 2-leg) and VAW (3- and 4-leg) tables, IWRC column, with the source named, e.g. "Suggested: masterlink about 19 mm bar, 5.0 t (Pewag AW 18, 1-leg 18-20 mm IWRC)". Map to C&C's own codes only after C&C confirms what `16B7` etc. are.
 5. **Masterlink Suggestion for G80 chain**, from Crosby A-344 (1- and 2-leg) and A-347 / Gunnebo MT (3- and 4-leg, G80 column).
-6. **2-leg slings get a masterlink; 3- and 4-leg slings get a masterlink assembly.** A 3/4-leg sling with a single masterlink raises a Check (all three makers sell assemblies for 3/4 legs).
+6. **2-leg slings get a masterlink; 3- and 4-leg slings get a masterlink assembly.** Guided already picks these. A 3/4-leg sling on a single masterlink gets no comment and no size Suggestion: C&C do that on purpose (Ho Lee; decided in #7, kept in #63).
 
 # What still needs C&C to confirm
 

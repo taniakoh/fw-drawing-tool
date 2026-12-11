@@ -73,7 +73,7 @@ Building a sling by answering a fixed sequence of choices (legs, wire or chain, 
 Building a sling by clicking and dragging parts onto a canvas. Shown on screen as **Custom**. A finished Guided drawing can always be opened in Custom ("Edit in Custom") and edited freely; it is not redrawn.
 
 **Rule note**:
-A remark the tool makes on a sling as it is drawn: a **Check** (something looks wrong or missing, e.g. a hook that doesn’t match the chain size), a **Suggestion** (the usual part, e.g. a hammerlock between chain and masterlink) or a **Note** (e.g. how many ferrules were added). Some carry a one-click **Fix**. Rule notes never block saving or printing, and never print.
+A remark the tool makes on a sling as it is drawn: a **Check** (something looks wrong or missing, e.g. a hook that doesn’t match the chain size), a **Suggestion** (the usual part, e.g. a hammerlock between chain and masterlink, or a masterlink's bar size from a maker table while its size is blank) or a **Note** (e.g. how many ferrules were added). Some carry a one-click **Fix**. Rule notes never block saving or printing, and never print.
 
 **Materials list**:
 What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity.

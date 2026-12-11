@@ -93,7 +93,7 @@ The 26 mm sample does not fit: 500 mm eye + about 117 mm ferrule per eye gives a
 - Master link WLL must be at least the whole sling assembly's WLL; on 3- and 4-leg slings each intermediate link must have a WLL of at least 1.6 × the leg it carries (Mennens, EN 13414-1 practice).
 - 3- and 4-leg slings use a **masterlink assembly** (master link + two intermediate links); Gunnebo's 3-leg and 4-leg tables use the same master link for both ([Gunnebo via Crosby catalogue p. 147](https://www.thecrosbygroup.com/wp-content/uploads/catalog/2022/en/147.pdf)).
 - Crosby rates master links for one leg or the resultant of multiple legs at included angle ≤ 120°.
-- **Wire rope masterlink tables**: not found in the pages fetched. Makers (and C&C's catalogue) list "for wire rope sling, 1-leg / 2-leg / 3-4 leg, rope diameter X". Needs C&C's supplier table.
+- **Wire rope masterlink tables**: Pewag's, by rope size and leg count, are in `clips-and-masterlinks.md` (Part 2). While a masterlink's size is blank, the tool suggests a bar size and WLL from Pewag (wire rope) or Crosby A-344 / A-347 (alloy chain), naming the table (#63). It doesn't fill the size: C&C's own codes aren't confirmed.
 
 ### Questions for the technical manager
 
