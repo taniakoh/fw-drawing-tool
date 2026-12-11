@@ -248,6 +248,20 @@ export function moveEnd(g: Graph, id: string, which: "a" | "b", p: Point): Graph
     return which === "a" ? { ...l, a: q } : { ...l, b: q };
   });
 }
+/**
+ * A loose end dragged to `p`, from the drawing as it was when taken hold of. The drawing is to scale (#70), so the
+ * leg's length follows: as long as it is now drawn, at the sling's scale then, in a dragged length's steps. A leg on
+ * a masterlink is read by how far it hangs, so swinging it sideways keeps its length. A leg with no length, or a
+ * sling with none to scale from, only moves.
+ */
+export function pullEnd(start: Graph, id: string, which: "a" | "b", p: Point): Graph {
+  const g = moveEnd(start, id, which, p);
+  const s = scaleOf(start), l = g.legs.find((x) => x.id === id);
+  const r = s && l && l.length > 0 ? legReach(g, l, which) : null;
+  if (!r || r.which !== which) return g;
+  const length = snapLength(r.drawn / (r.full * s!));
+  return length === l!.length ? g : updateLeg(g, id, (x) => ({ ...x, length }));
+}
 /** Where a dragged loose end is let go: onto a masterlink it attaches (unless the leg's other end is already on it). */
 export function dropEnd(g: Graph, id: string, which: "a" | "b", p: Point): Graph {
   const n = nodeAt(g, p);

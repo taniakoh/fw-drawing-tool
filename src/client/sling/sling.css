@@ -276,6 +276,8 @@
   .pd-svg .pd-carry.is-no .pd-carry__part { opacity: 0.35; }
   .pd-svg .pd-carry.is-no :is(path, ellipse, circle, rect, line) { stroke: var(--cc-ink-2); }
   /* why it can't go here: dark text with a white edge, readable over the drawing */
+  /* a dragged leg's length, beside its moving end */
+  .pd-svg .pd-pull-len { fill: var(--cc-ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--cc-card); stroke-width: 5px; stroke-linejoin: round; pointer-events: none; }
   .pd-svg .pd-carry__why { fill: var(--cc-warn-ink); font-size: 14px; font-weight: 600; paint-order: stroke; stroke: var(--cc-card); stroke-width: 5px; stroke-linejoin: round; }
   /* every place the carried part can go, faintly; the one it is over, strongly */
   .pd-svg .pd-can-drop { fill: none; stroke: var(--cc-sky); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; vector-effect: non-scaling-stroke; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, dropEnd, EMPTY_GRAPH, endAt, endUnder, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
+import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, dropEnd, EMPTY_GRAPH, endAt, endUnder, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, outView, atOut, atIn, zoomPercent, zoomTo, pullEnd } from "./custom.js";
 import { anchorPoint, end, endReach, layout, legReach, materials, SAMPLE_SPECS, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
@@ -282,6 +282,34 @@ describe("Dragging a length arrow", () => {
     const g = { ...leg.graph, legs: leg.graph.legs.map((l) => ({ ...l, length: 3 })) };
     expect(dragLength(g, { legs: [leg.id], which: "b" }, 48)).toEqual(g);
     expect(stretchEnd(g.legs[0]!, "b")).toBeNull();
+  });
+});
+
+describe("Dragging a leg end", () => {
+  // the drawing is to scale (#70): where an end is let go, the leg is that long
+  it("changes a free leg's length to match how long it is now drawn", () => {
+    const g = handDrawnSingmar(); // 4 m, from (70,150) to (530,150): 115 units to the metre
+    expect(pullEnd(g, "l1", "b", { x: 415, y: 150 }).legs[0]).toMatchObject({ length: 3, b: { x: 415, y: 150 } });
+    // the other end moves just as well
+    expect(pullEnd(g, "l1", "a", { x: 185, y: 150 }).legs[0]).toMatchObject({ length: 3, a: { x: 185, y: 150 } });
+    // in the same steps as a dragged length arrow: 10 cm under 5 m
+    expect(pullEnd(g, "l1", "b", { x: 519, y: 150 }).legs[0]!.length).toBe(3.9);
+  });
+
+  it("reads a leg on a masterlink by how far it hangs: swung sideways it keeps its length, lifted it gets shorter", () => {
+    const g = layout(SAMPLE_SPECS.altechA); // 4 legs at 2 m, ends level at y 360
+    const l = g.legs[0]!;
+    const b = anchorPoint(g, l.b), top = anchorPoint(g, l.a);
+    expect(pullEnd(g, l.id, "b", { x: b.x + 30, y: b.y }).legs[0]!.length).toBe(2);
+    const half = { x: Math.round((top.x + b.x) / 2), y: Math.round((top.y + b.y) / 2) };
+    expect(pullEnd(g, l.id, "b", half).legs[0]!.length).toBe(1);
+    // the others stay as they were
+    expect(pullEnd(g, l.id, "b", half).legs.slice(1)).toEqual(g.legs.slice(1));
+  });
+
+  it("leaves a leg with no length yet, or a sling with none, at no length", () => {
+    const { graph, id } = addLeg(EMPTY_GRAPH, "wire", { x: 70, y: 150 }, { x: 530, y: 150 });
+    expect(pullEnd(graph, id, "b", { x: 300, y: 150 }).legs[0]).toMatchObject({ length: 0, b: { x: 300, y: 150 } });
   });
 });
 
