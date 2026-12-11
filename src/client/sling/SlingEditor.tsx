@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, layout, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
+  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, layout, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
   WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withRope, withRopeSize, withTerm,
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
@@ -492,7 +492,12 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   } else if (drawing && ((drawing.source === "custom" && !drawing.finished) || (drawing.finished && editing))) {
     body = (
       <CustomEditor graph={drawing.graph} label={label} active={active} full={full}
-        onGraph={(graph) => onChange({ ...sling, drawing: { ...drawing, source: "custom", graph } })}
+        onGraph={(graph) => {
+          // A Guided sling's lengths follow the drawing, and so does the length in its printed line
+          const followed = drawing.spec ? lengthsFromGraph(drawing.spec, graph) : null;
+          const text = followed ? { description: lineAfterLengths(sling.description, drawing.spec!, followed) } : {};
+          onChange({ ...sling, ...text, drawing: { ...drawing, source: "custom", graph, ...(followed ? { spec: followed } : {}) } });
+        }}
         onStartAgain={() => void startAgain()}
         onDone={() => { onChange({ ...sling, drawing: { ...drawing, finished: true } }); setEditing(false); }}
         doneLabel="Done" />

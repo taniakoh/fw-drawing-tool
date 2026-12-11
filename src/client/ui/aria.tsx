@@ -35,13 +35,15 @@ export function Picker({ label, options, value, onChange, placeholder, unit, hid
   const exact = options.find((o) => o.toLowerCase() === typed.toLowerCase() || o.toLowerCase() === withUnit.toLowerCase());
   const usable = !accept || accept(typed);
   const items = useMemo(() => {
-    const shown = typed && !exact ? options.filter((o) => o.toLowerCase().includes(typed.toLowerCase())) : options;
+    // Filter only on what was typed: the saved value in the box (e.g. a not-stock "6mm") opens the whole list.
+    const editing = typed !== (value?.value ?? "");
+    const shown = typed && !exact && editing ? options.filter((o) => o.toLowerCase().includes(typed.toLowerCase())) : options;
     const list = shown.map((o) => ({ id: o, name: o, custom: false }));
     if (typed && !exact && usable) {
       list.push({ id: CUSTOM, name: withUnit, custom: true });
     }
     return list;
-  }, [options, typed, exact, withUnit, usable]);
+  }, [options, typed, exact, withUnit, usable, value?.value]);
   const commit = (key: string | null) => {
     if (key === null) return;
     if (key === CUSTOM) {
