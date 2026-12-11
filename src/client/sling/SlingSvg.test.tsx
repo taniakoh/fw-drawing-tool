@@ -93,6 +93,12 @@ describe("lengthDimensions", () => {
     }]);
   });
 
+  it("in Custom, keeps legs of one length apart, so each can be dragged on its own", () => {
+    expect(lengthDimensions(layout(SAMPLE_SPECS.altechA), true).map((d) => [d.legs, d.kind])).toEqual([
+      [["l1"], "dimension"], [["l2"], "label"], [["l3"], "label"], [["l4"], "dimension"],
+    ]);
+  });
+
   it("gives every leg its own length when lengths on a masterlink differ: outer legs a dimension, inner legs a label (Ho Lee A)", () => {
     // an inner leg's dimension would cross the outer leg near the masterlink, where all legs meet
     expect(lengthDimensions(layout(SAMPLE_SPECS.holeeA)).map((d) => [d.legs, d.text, d.kind])).toEqual([

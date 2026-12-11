@@ -231,8 +231,11 @@ type Pt = { x: number; y: number };
 /** An inner leg among mixed lengths gets a label instead: its dimension would cross the outer leg near the masterlink. */
 export type LengthDimension = { legs: string[]; text: string; kind: "dimension" | "label"; from: Pt; to: Pt };
 
-/** The finished-length dimensions a sling gets (CONTEXT.md "Finished length", #44). */
-export function lengthDimensions(g: Graph): LengthDimension[] {
+/**
+ * The finished-length dimensions a sling gets (CONTEXT.md "Finished length", #44). `apart`, in Custom: every leg keeps
+ * its own dimension even when the legs are one length, so each can be dragged on its own.
+ */
+export function lengthDimensions(g: Graph, apart = false): LengthDimension[] {
   const nodeOf = (l: Leg) => ("node" in l.a ? l.a.node : "node" in l.b ? l.b.node : null);
   const out: LengthDimension[] = [];
   const done = new Set<string>();
@@ -241,7 +244,7 @@ export function lengthDimensions(g: Graph): LengthDimension[] {
     const node = nodeOf(l);
     const set = node ? g.legs.filter((m) => nodeOf(m) === node) : [l];
     // Legs on one masterlink, all one length, share one dimension on the outer left leg. Otherwise each leg gets its own.
-    const shared = set.length > 1 && set.every((m) => m.length === l.length);
+    const shared = !apart && set.length > 1 && set.every((m) => m.length === l.length);
     if (shared) out.push({ ...measure(g, outerLeft(g, set)), legs: set.map((s) => s.id), kind: "dimension" });
     else {
       const outer = set.length > 2 ? [outerLeft(g, set), outerRight(g, set)] : set;
@@ -634,7 +637,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
         const { A, B } = legGeometry(graph, leg);
         return <EyeDim key={`${d.leg}${d.which}`} d={d} n={outward(A, B, graph.nodes[0]?.x ?? 300)} />;
       })}
-      {lengthDimensions(graph).map((d) => (
+      {lengthDimensions(graph, !!onLength).map((d) => (
         <Dimension key={d.legs.join()} d={d} cx={graph.nodes[0]?.x ?? 300} events={onLength}
           off={d.legs.some((id) => eyes.some((e) => e.leg === id)) ? LENGTH_OFF_OVER_EYE : LENGTH_OFF}
           handles={onLength && d.kind === "dimension" ? arrowHandles(graph, d) : undefined}

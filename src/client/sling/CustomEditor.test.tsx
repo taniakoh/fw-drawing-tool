@@ -332,14 +332,14 @@ describe("Custom drawing", () => {
     expect(materialRows().join()).toMatch(/1 leg × 9\.5 m/);
   });
 
-  it("puts a handle only on the bottom arrow of legs on a masterlink, one for a shared dimension", async () => {
+  it("puts a handle only on the bottom arrow of legs on a masterlink, one per outer leg even when all are one length", async () => {
     const user = userEvent.setup();
     render(<Harness start={finishedGuided(SAMPLE_SPECS.altechA, "2 sets")} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Every leg's length"]);
-    screen.getByRole("slider").focus();
+    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length", "Leg 4 length"]);
+    screen.getAllByRole("slider")[0]!.focus();
     await user.keyboard("{ArrowUp}");
-    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([2.5, 2.5, 2.5, 2.5]);
+    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([2.5, 2, 2, 2]);
   });
 
   it("gives each outer leg of mixed lengths its own handle; inner legs, labelled only, are typed (Ho Lee A)", async () => {
@@ -382,15 +382,15 @@ describe("typing a length onto the drawing in Custom (#69)", () => {
     expect(latest.drawing!.graph.legs[0]!.length).toBe(4);
   });
 
-  it("types into \"? m\" from the keyboard, and sets every leg a shared dimension stands for", async () => {
+  it("types into \"? m\" from the keyboard, and sets that leg alone", async () => {
     const user = userEvent.setup();
     render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, lengths: [0, 0, 0, 0] }, "2 sets")} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    lengthButton(/^Every leg's length \? m/).focus();
+    lengthButton(/^Leg 1 length \? m/).focus();
     await user.keyboard("{Enter}");
     expect(box().value).toBe("");
     await user.keyboard("3,5 mtr{Enter}");
-    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([3.5, 3.5, 3.5, 3.5]);
+    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([3.5, 0, 0, 0]);
   });
 
   it("sets an inner leg's label (Ho Lee A), and leaves the length as it was on Esc", async () => {
