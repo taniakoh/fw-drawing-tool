@@ -56,8 +56,24 @@ const Choices = ({ count, label, children }: { count: number; label?: string; ch
     style={{ "--cols": count === 4 ? 2 : Math.min(count, 3) } as React.CSSProperties}>{children}</div>
 );
 
+/** A small drawing in an answer card, centred on what is actually drawn: the part shapes are drawn from where they
+ *  join the rope, not from their middle, so a fixed viewBox leaves them off to one side. */
+function CentredGlyph({ viewBox, big, children }: { viewBox: string; big: boolean; children: React.ReactNode }) {
+  const ref = useRef<SVGSVGElement>(null);
+  const [box, setBox] = useState(viewBox);
+  useLayoutEffect(() => {
+    const svg = ref.current;
+    if (!svg || typeof svg.getBBox !== "function") return;
+    const b = svg.getBBox();
+    if (!b.width && !b.height) return;
+    const [, , w, h] = viewBox.split(" ").map(Number) as [number, number, number, number];
+    const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    setBox(`${cx - w / 2} ${cy - h / 2} ${w} ${h}`);
+  }, [viewBox]);
+  return <svg ref={ref} viewBox={box} width={big ? 132 : 84} height={big ? 72 : 46} className="sling-glyph">{children}</svg>;
+}
 const glyphBox = (children: React.ReactNode, viewBox = "-38 -26 76 52", big = false) => (
-  <svg viewBox={viewBox} width={big ? 132 : 84} height={big ? 72 : 46} className="sling-glyph">{children}</svg>
+  <CentredGlyph viewBox={viewBox} big={big}>{children}</CentredGlyph>
 );
 /** Copy one end's fitting (kind, type, size, code) onto another, keeping that end's termination. */
 const withFittingOf = (b: End, e: End): End => {
@@ -269,7 +285,7 @@ export function MaterialsList({ graph, quantity, qtyField, label = "Materials" }
         <tbody>
           {lines.map((l) => (
             <tr key={l.item}>
-              <td>{l.item}{l.notStock && <span className="materials__flag">Not stock</span>}{l.note && <div className="muted materials__note">{l.note}</div>}</td>
+              <td>{l.item}{l.notStock && <span className="materials__flag">Not on list</span>}{l.note && <div className="muted materials__note">{l.note}</div>}</td>
               <td className="materials__qty">{l.qty}</td>
             </tr>
           ))}

@@ -8,7 +8,7 @@ import {
 import { parseDate, parseTime } from "@internationalized/date";
 import { Icon, type IconName } from "./Icon";
 
-/* ---------- Picker: type to filter; anything not listed becomes "not stock" ---------- */
+/* ---------- Picker: type to filter; anything not listed becomes "not on list" ---------- */
 
 export type PickValue = { value: string; notStock: boolean };
 const CUSTOM = "__not-stock__";
@@ -19,7 +19,7 @@ export function Picker({ label, options, value, onChange, placeholder, unit, hid
   value: PickValue | null;
   onChange: (v: PickValue | null) => void;
   placeholder?: string;
-  /** appended to a typed number in the "not stock" option, e.g. "mm" */
+  /** appended to a typed number in the "not on list" option, e.g. "mm" */
   unit?: string;
   /** The label is said to screen readers only, where a column head above already names the field. */
   hideLabel?: boolean;
@@ -78,12 +78,12 @@ export function Picker({ label, options, value, onChange, placeholder, unit, hid
         <Input className="ui-input" placeholder={placeholder} />
         <AriaButton className="ui-picker__open" aria-label={`Show ${label.toLowerCase()} list`}><Icon name="chevron" size={16} /></AriaButton>
       </div>
-      {value?.notStock && <span className="ui-picker__flag">Not stock</span>}
+      {value?.notStock && <span className="ui-picker__flag">Not on list</span>}
       <Popover className="ui-popover ui-picker__pop" offset={6}>
         <ListBox className="ui-listbox">
           {(item: { id: string; name: string; custom: boolean }) => (
             <ListBoxItem id={item.id} textValue={item.name} className={`ui-option${item.custom ? " ui-option--custom" : ""}`}>
-              {item.custom ? <>Use “{item.name}” <span className="ui-option__flag">not stock</span></> : item.name}
+              {item.custom ? <>Use “{item.name}” <span className="ui-option__flag">not on list</span></> : item.name}
             </ListBoxItem>
           )}
         </ListBox>

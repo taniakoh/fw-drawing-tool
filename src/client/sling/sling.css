@@ -37,11 +37,17 @@
   .guided__choices .sling-glyph { max-width: 100%; height: auto; }
   /* an answer reads as one centred group, drawing over its word, like the start screen's cards */
   .guided__choices .ui-choice { align-items: center; justify-content: center; text-align: center; gap: 8px; min-height: 128px; padding: 16px 14px; }
+  /* with drawings, every card lines up from the top: drawings on one line, words on the next, a "Usual" hint below */
+  .guided__choices:has(.ui-choice__glyph) .ui-choice { justify-content: flex-start; padding-top: 18px; }
+  .guided__choices:has(.ui-choice__glyph) .ui-choice.is-on { padding-top: 17.5px; }
+  .guided__choices .ui-choice__glyph { display: grid; place-items: center; height: 72px; max-width: 100%; line-height: 0; }
   .guided__choices .ui-choice.is-on { padding: 15.5px 13.5px; }
   .guided__choices .ui-choice__title { font-size: var(--t-body); font-weight: 600; }
   .guided__choices .ui-choice__hint { margin-top: -4px; }
   /* a Lucide icon in an answer sits in the same 132 x 72 box as the sling drawings, so the words line up */
   .ui-choice__icon { display: grid; place-items: center; width: 132px; max-width: 100%; height: 72px; }
+  /* "Nothing" / "No" beside drawn answers: an empty drawing space, so every word sits on the same line */
+  .guided__choices:has(.ui-choice__glyph) .ui-choice:not(:has(.ui-choice__glyph))::before { content: ""; height: var(--glyph-h, 72px); }
   .guided__more { margin-top: 8px; }
   .guided__choices + .guided__fields { margin-top: 16px; }
   .guided__fields { display: flex; flex-wrap: wrap; gap: 14px; }
