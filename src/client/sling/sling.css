@@ -124,7 +124,7 @@
 /* Before a method is picked (main #32's start screen): "How do you want to draw this sling?", Guided and Custom side by side.
    One centred column (max 880px), centred in the height; the printed fields are one short row under the cards. */
 @media screen {
-  .sling-icon { color: var(--cc-blue); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  .sling-icon { color: var(--cc-blue); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; } /* Lucide 24 grid: about 2.6px at 44px */
   .ui-choice:disabled .sling-icon { color: var(--cc-ink-disabled); }
   .panel__title { margin: 0; font-size: var(--t-question); font-weight: 600; }
   .sling-start { display: grid; gap: 16px; }

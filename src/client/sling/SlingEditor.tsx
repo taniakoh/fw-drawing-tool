@@ -8,6 +8,7 @@ import {
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
 import { useConfirm } from "../ui/aria";
+import { Icon } from "../ui/Icon";
 import { useScreenEscape } from "../ui/escape";
 import { Button, ChoiceCard, Note, SlingTag, StepRail, type Stamp } from "../ui/controls";
 import { ChainBody, CLUTCH_LEN, ClutchGlyph, FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./SlingSvg";
@@ -463,10 +464,10 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
         <div className="sling-start__options">
           <ChoiceCard onSelect={() => setMethod("guided")} title="Guided"
             description="Answer a few questions and the drawing builds itself. For 1 to 4 leg slings."
-            glyph={<svg viewBox="0 0 48 48" width="36" height="36" className="sling-icon"><circle cx="12" cy="12" r="5" /><circle cx="12" cy="24" r="5" /><circle cx="12" cy="36" r="5" /><path d="M21 12h18M21 24h18M21 36h18" /></svg>} />
+            glyph={<Icon name="guided" size={36} className="sling-icon" />} />
           <ChoiceCard onSelect={startCustom} title="Custom"
             description="Drag parts onto a blank drawing, for odd shapes."
-            glyph={<svg viewBox="0 0 48 48" width="36" height="36" className="sling-icon"><ellipse cx="24" cy="11" rx="6" ry="8" /><path d="M24 19 12 40M24 19l12 21M8 40h8M32 40h8" /></svg>} />
+            glyph={<Icon name="custom" size={36} className="sling-icon" />} />
         </div>
       </div>
     );
