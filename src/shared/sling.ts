@@ -271,7 +271,90 @@ export function anchorPoint(g: Graph, a: Anchor) {
   return a;
 }
 
-/** Lay a Guided spec out as a drawing. Not to scale: lengths are labels, though longer legs hang a little lower. */
+/** The drawing area's coordinates: the frame Guided lays slings out in, and Custom draws in. */
+export const CANVAS = { width: 600, height: 510 };
+/** How far inside the drawing area's edge a leg end stays, so the rope end and fitting on it stay inside too. */
+export const END_MARGIN = 48;
+
+/** How far from a point, along a direction, a leg end can go and stay inside the drawing area. */
+export function reachToEdge(p: { x: number; y: number }, ux: number, uy: number): number {
+  const m = END_MARGIN;
+  const along = (v: number, u: number, size: number) => (u > 1e-9 ? (size - m - v) / u : u < -1e-9 ? (m - v) / u : Infinity);
+  return Math.max(0, Math.min(along(p.x, ux, CANVAS.width), along(p.y, uy, CANVAS.height)));
+}
+
+/** How far down a chain leg a shortening clutch takes (#56). */
+export const CLUTCH_LEN = 26;
+
+// Legs to scale within a sling (#70). Each sling has its own scale: its longest leg fills the space and the others
+// are drawn in proportion. Parts keep their fixed size, so a leg too short for its parts stops where they would touch.
+// A leg is scaled along its own line from its fixed end (the one on a masterlink). One hanging from a masterlink is
+// scaled by how far it hangs, so legs of one length end level, as on the paper FW.
+
+/** How far below its masterlink a leg of the sling's longest length hangs: Guided's legs end at y 360 under one at y 70. */
+const HANG = 290;
+/** How long a leg not hanging from a masterlink is drawn at the sling's longest length: Guided's 1-leg sling. */
+const FREE_SPAN = 460;
+/** The gap left between a leg's end parts when it is too short to draw to scale. */
+const PARTS_GAP = 10;
+
+/**
+ * How a leg is drawn to scale: its fixed end, the way along its line to the end that moves (`which`), how long it is
+ * drawn now, how long at the sling's longest length (`full`) and the least it can be (`least`, its parts touching).
+ * Null for a leg hung between two masterlinks, or one with no length drawn. A free leg moves the end `held`.
+ */
+export type LegReach = { which: "a" | "b"; fixed: { x: number; y: number }; ux: number; uy: number; drawn: number; full: number; least: number };
+export function legReach(g: Graph, l: Leg, held: "a" | "b" = "b"): LegReach | null {
+  const nodeA = "node" in l.a ? l.a.node : null, nodeB = "node" in l.b ? l.b.node : null;
+  if (nodeA && nodeB) return null;
+  const which = nodeA ? "b" : nodeB ? "a" : held;
+  const fixed = anchorPoint(g, which === "a" ? l.b : l.a), free = anchorPoint(g, which === "a" ? l.a : l.b);
+  const drawn = Math.hypot(free.x - fixed.x, free.y - fixed.y);
+  if (drawn < 1) return null;
+  const ux = (free.x - fixed.x) / drawn, uy = (free.y - fixed.y) / drawn;
+  const node = g.nodes.find((n) => n.id === (nodeA ?? nodeB));
+  const span = node && uy > 0.2 ? (node.y + HANG - fixed.y) / uy : FREE_SPAN;
+  const least = endReach(l.endA) + endReach(l.endB) + (l.clutch ? CLUTCH_LEN : 0) + PARTS_GAP;
+  return { which, fixed, ux, uy, drawn, full: Math.max(least, Math.min(span, reachToEdge(fixed, ux, uy))), least };
+}
+
+/** The scale a drawing is at, read off its longest leg with a length: the share of a leg's full reach per metre. */
+export function scaleOf(g: Graph): number | null {
+  let best: { length: number; s: number } | null = null;
+  for (const l of g.legs) {
+    const r = l.length > 0 ? legReach(g, l) : null;
+    if (r && (!best || l.length > best.length)) best = { length: l.length, s: r.drawn / (r.full * l.length) };
+  }
+  return best?.s ?? null;
+}
+
+/** Every leg with a length drawn at scale `s`: its free end moved along its own line, its fixed end staying put. */
+export function drawToScale(g: Graph, s: number, held: "a" | "b" = "b"): Graph {
+  return {
+    ...g,
+    legs: g.legs.map((l) => {
+      const r = l.length > 0 ? legReach(g, l, held) : null;
+      if (!r) return l;
+      const t = Math.min(r.full, Math.max(r.least, r.full * l.length * s));
+      const to = { x: Math.round(r.fixed.x + r.ux * t), y: Math.round(r.fixed.y + r.uy * t) };
+      return r.which === "a" ? { ...l, a: to } : { ...l, b: to };
+    }),
+  };
+}
+
+/**
+ * The sling redrawn to scale after its lengths changed (`before` is how it was). It keeps the scale it was at, so
+ * the leg changed grows or shrinks and the rest stay put, unless a leg would then run off the drawing or the longest
+ * would fill less than half its space: then the whole sling is rescaled to fill it. A free leg moves its end `held`.
+ */
+export function toScale(before: Graph, after: Graph, held: "a" | "b" = "b"): Graph {
+  const longest = Math.max(0, ...after.legs.filter((l) => l.length > 0 && legReach(after, l)).map((l) => l.length));
+  if (!longest) return after;
+  const s = scaleOf(before);
+  return drawToScale(after, s && s * longest <= 1.001 && s * longest >= 0.5 ? s : 1 / longest, held);
+}
+
+/** Lay a Guided spec out as a drawing, its legs to scale within the sling (#70). */
 export function layout(s: Spec): Graph {
   const n = s.legs;
   const legs: Leg[] = [];
@@ -282,25 +365,23 @@ export function layout(s: Spec): Graph {
     const c = s.rope.material === "chain" ? s.clutches?.[i] : null;
     return c ? { clutch: c } : {};
   };
+  // laid out at full length, then drawn to the sling's scale: the longest leg stays where it is
+  const scaled = (g: Graph) => { const longest = Math.max(0, ...g.legs.map((l) => l.length)); return longest ? drawToScale(g, 1 / longest) : g; };
   if (n === 1 && s.head === "none") {
     legs.push({ id: "l1", a: { x: 70, y: 150 }, b: { x: 530, y: 150 }, endA: s.top, endB: bottomOf(0), rope: s.rope, length: lengthOf(0), ...clutchOf(0) });
-    return { nodes: [], legs };
+    return scaled({ nodes: [], legs });
   }
   const head: GNode = {
     id: "n1", kind: s.head === "none" ? "masterlink" : s.head, size: s.headSize, code: s.headCode, x: 300, y: 70, ...(s.headNotStock ? { notStock: true } : {}),
   };
   const spread = n >= 4 ? 130 : n === 3 ? 160 : 190;
-  const known = s.lengths.slice(0, n).filter((m) => m > 0);
-  const lo = Math.min(...known), hi = Math.max(...known);
   for (let i = 0; i < n; i++) {
-    const len = lengthOf(i);
-    const drop = hi > lo && len > 0 ? ((len - lo) / (hi - lo)) * 60 : 0;
     legs.push({
-      id: `l${i + 1}`, a: { node: head.id, slot: i }, b: { x: 300 + (i - (n - 1) / 2) * spread, y: 360 + drop },
-      endA: s.top, endB: bottomOf(i), rope: s.rope, length: len, ...clutchOf(i),
+      id: `l${i + 1}`, a: { node: head.id, slot: i }, b: { x: 300 + (i - (n - 1) / 2) * spread, y: 70 + HANG },
+      endA: s.top, endB: bottomOf(i), rope: s.rope, length: lengthOf(i), ...clutchOf(i),
     });
   }
-  return { nodes: [head], legs };
+  return scaled({ nodes: [head], legs });
 }
 
 /** The grade every new chain leg gets: C&C only builds with alloy chain, so nobody picks one (CONTEXT.md, #46). */

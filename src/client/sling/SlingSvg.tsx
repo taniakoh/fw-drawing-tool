@@ -1,6 +1,6 @@
 // Draws a sling graph as a line drawing, like the paper FW. Read-only drawings crop to what is drawn.
 import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
-import { anchorPoint, endReach, FIT_LEN, FITTING_LABEL, fittingName, fittingShape, gradeText, TERM_LEN, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
+import { anchorPoint, CLUTCH_LEN, endReach, FIT_LEN, FITTING_LABEL, fittingName, fittingShape, gradeText, TERM_LEN, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
 import type { Shape } from "../../shared/parts";
 
 import { parseMetres, stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
@@ -177,7 +177,7 @@ function EndText({ x, y, anchor, lines: [a, b] }: { x: number; y: number; anchor
 }
 
 /** How much of a chain leg's body a shortening clutch takes, from just below the top fitting. */
-export const CLUTCH_LEN = 26;
+export { CLUTCH_LEN };
 /**
  * A shortening clutch, drawn from x = 0 (the top fitting's side) to CLUTCH_LEN down the leg: a clevis onto the chain
  * above, then the body with its pocket, a chain link caught edge-on in it.
