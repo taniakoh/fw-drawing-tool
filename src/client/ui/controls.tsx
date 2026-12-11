@@ -7,15 +7,18 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** primary: one per area · secondary: default · quiet: text link look · danger: removes something */
   variant?: "primary" | "secondary" | "quiet" | "danger";
   icon?: IconName;
+  /** An icon after the label, e.g. Next's arrow. */
+  iconEnd?: IconName;
   size?: "normal" | "big";
   ref?: Ref<HTMLButtonElement>;
 };
 
-export function Button({ variant = "secondary", icon, size = "normal", className, children, type = "button", ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", icon, iconEnd, size = "normal", className, children, type = "button", ...rest }: ButtonProps) {
   return (
     <button type={type} className={`ui-btn ui-btn--${variant}${size === "big" ? " ui-btn--big" : ""}${className ? ` ${className}` : ""}`} {...rest}>
       {icon && <Icon name={icon} />}
       {children}
+      {iconEnd && <Icon name={iconEnd} />}
     </button>
   );
 }
@@ -72,7 +75,8 @@ export function ChoiceCard({ selected, onSelect, title, description, glyph, hint
 /** Numbered steps for Guided, on one row. Every step shows its name so staff can see what is coming.
  *  Steps up to `reached` show a tick and can be revisited; later steps are greyed until reached.
  *  On a narrow screen the row slides sideways and keeps the current step in view. */
-export function StepRail({ steps, current, reached = current, onJump }: { steps: string[]; current: number; reached?: number; onJump: (i: number) => void }) {
+/** `canNext`: the current step is answered, so the step after it can be clicked too (it does what Next does). */
+export function StepRail({ steps, current, reached = current, canNext = false, onJump }: { steps: string[]; current: number; reached?: number; canNext?: boolean; onJump: (i: number) => void }) {
   const ref = useRef<HTMLOListElement>(null);
   useLayoutEffect(() => {
     const row = ref.current;
@@ -89,7 +93,7 @@ export function StepRail({ steps, current, reached = current, onJump }: { steps:
         const state = i === current ? "cur" : i < current || i <= reached ? "done" : "next";
         return (
           <li key={s} className={`is-${state}`} aria-current={state === "cur" ? "step" : undefined}>
-            <button type="button" disabled={state === "next"} onClick={() => onJump(i)} aria-label={`Step ${i + 1}: ${s}`}>
+            <button type="button" disabled={state === "next" && !(canNext && i === current + 1)} onClick={() => onJump(i)} aria-label={`Step ${i + 1}: ${s}`}>
               <span className="ui-steps__n" aria-hidden="true">{state === "done" ? <Icon name="check" size={16} /> : i + 1}</span>
               <span className="ui-steps__name">{s}</span>
             </button>

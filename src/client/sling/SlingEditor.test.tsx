@@ -53,6 +53,27 @@ async function nextUntil(user: User, question: string | "Finish") {
 
 afterEach(cleanup);
 
+describe("Guided step row and Back / Next", () => {
+  it("opens the next step on the row once this one is answered, and names the step Back goes to", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "1 leg" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    const size = () => screen.getByRole("button", { name: "Step 3: Size" });
+    const top = () => screen.getByRole("button", { name: /^Step 4:/ });
+    // the size has no usual value, so the step after it stays shut until one is picked
+    expect((top() as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Back: Wire or chain" })).toBeTruthy();
+    await pick(user, "Size", "20");
+    expect((top() as HTMLButtonElement).disabled).toBe(false);
+    await user.click(top());
+    expect(screen.getByRole("heading", { name: "What's on the top end?" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back: Size" })).toBeTruthy();
+    expect(size()).toBeTruthy();
+  });
+});
+
 describe("Guided drawing of a 1-leg wire sling", () => {
   it("walks the questions and ends with the tag stamps and materials for Singmar", async () => {
     const user = userEvent.setup();

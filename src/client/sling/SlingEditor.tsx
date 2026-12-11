@@ -542,7 +542,9 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const canGo = ((cur !== "legs" && cur !== "item") || reached > step) && !needSize;
     body = (
       <div className={`guided${multi && preview ? "" : " guided--one"}${preview ? "" : " guided--solo"}`}>
-        <StepRail steps={steps.map((s) => stepName(s, spec))} current={step} reached={reached} onJump={(i) => setStepId(steps[i]!)} />
+        {/* the step after this one does what Next does (notes first, if any); the rest jump straight there */}
+        <StepRail steps={steps.map((s) => stepName(s, spec))} current={step} reached={reached} canNext={canGo}
+          onJump={(i) => (i === step + 1 && canGo ? go() : setStepId(steps[i]!))} />
         <div className="guided__body">
           <form id={formId} className="guided__question" noValidate onSubmit={(e) => { e.preventDefault(); if (canGo) go(); }}>
             {cur === "legs" && (<>
@@ -704,11 +706,11 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
         {active && createPortal(
           <nav className="guided__nav no-print" aria-label={`${label} steps`}>
             <div className="guided__nav-in">
-              {step > 0 && <Button size="big" icon="back" onClick={() => setStepId(steps[step - 1]!)}>Back</Button>}
+              {step > 0 && <Button size="big" icon="back" onClick={() => setStepId(steps[step - 1]!)}>Back: {stepName(steps[step - 1]!, spec)}</Button>}
               {/* Legs and Wire or chain move on when picked; Next shows there only when coming back to them. */}
               {needSize && <span className="guided__nav-wait">Pick a size to go on</span>}
               {canGo && (
-                <Button size="big" variant="primary" type="submit" form={formId}>
+                <Button size="big" variant="primary" type="submit" form={formId} iconEnd={last ? undefined : "chevron"}>
                   {last ? "Finish drawing" : `Next: ${stepName(steps[step + 1]!, spec)}`}
                 </Button>
               )}

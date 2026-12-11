@@ -93,7 +93,7 @@
   }
   .guided__nav-in { max-width: calc(var(--page-max) - 2 * var(--page-pad)); margin: 0 auto; display: flex; align-items: center; gap: 16px; }
   .guided__nav-in > .ui-btn--primary { margin-left: auto; }
-  .page:has(.guided) { padding-bottom: calc(var(--h-control) + 18px); } /* clears the fixed Back / Next bar with a 12px gap */
+  .page:has(.guided) { padding-bottom: calc(var(--h-control) + 24px + 16px + env(safe-area-inset-bottom)); } /* the fixed Back / Next bar (control + 2×12px padding) and a 16px gap, so the strip under the drawing scrolls clear of it */
   .guided__preview, .sling-done__drawing { position: sticky; top: 16px; }
   .guided__preview .pd-svg, .sling-done__drawing .pd-svg { max-height: 68vh; }
   /* A 1-leg sling draws as a short wide strip: in Guided it sits across the top and the questions get the full width;
@@ -101,6 +101,13 @@
   .guided--one .guided__body { grid-template-columns: minmax(0, 1fr); }
   .guided--one .guided__preview { order: -1; position: static; width: 100%; max-width: 1120px; justify-self: start; }
   .guided--one .guided__question { max-width: 900px; }
+  /* beside the drawing, the question and its answers are centered across their column, under the middle of the step row's
+     left part. Fields keep their labels left-aligned over the box; notes read left to right as usual. */
+  .guided:not(.guided--one) .guided__question { text-align: center; }
+  .guided:not(.guided--one) .guided__fields { justify-content: center; }
+  .guided:not(.guided--one) .guided__seg { margin-inline: auto; }
+  .guided:not(.guided--one) .perleg { justify-content: center; }
+  .guided:not(.guided--one) .guided__fields label, .guided:not(.guided--one) .perleg, .guided:not(.guided--one) .rule-notes { text-align: left; }
   /* nothing drawn yet (How many legs?): the question stands alone in the middle, its answers in one row */
   .guided--solo .guided__question { width: 100%; max-width: 1040px; justify-self: center; margin-top: 3vh; }
   .guided--solo .guided__q { text-align: center; margin-bottom: 20px; }
@@ -166,12 +173,13 @@
   /* a sling with only typed text (no drawing yet) keeps its printed line under the two choices */
   .ui-tag__body:has(.sling-start) .panel__section { margin-top: 24px; padding-top: 20px; }
   @media (min-width: 900px) {
-    .ui-tag__body:has(.sling-start) { container-type: size; }
+    /* the page scrolls as one, so the chooser takes most of a window (not all: the sling strip shows under it) */
+    .ui-tag__body:has(.sling-start) { min-height: clamp(220px, calc(100dvh - var(--bar-h) - 190px), 640px); }
     /* .ui-tag__body in front keeps these ahead of the short-area rules above, as .sling-ws--start did in main */
-    @container (min-height: 480px) {
+    @media (min-height: 700px) {
       .ui-tag__body .sling-start .ui-choice--big {
         grid-template-columns: minmax(0, 1fr); grid-template-rows: none; justify-items: center; align-content: center; text-align: center; row-gap: 6px; padding: 20px 24px;
-        min-height: clamp(160px, calc(100cqh - 250px), 260px);
+        min-height: clamp(160px, calc(100dvh - var(--bar-h) - 440px), 260px);
       }
       .ui-tag__body .sling-start .ui-choice--big > * { grid-column: 1; grid-row: auto; }
       .ui-tag__body .sling-start .ui-choice--big .sling-icon { width: 52px; height: 52px; }
