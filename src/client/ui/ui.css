@@ -198,7 +198,9 @@
   .staging { background: var(--cc-staging); color: var(--cc-staging-ink); font-size: 12.5px; font-weight: 600; padding: 4px 12px; border-radius: var(--r-pill); }
   .page { max-width: 1560px; padding: 20px 24px 72px; }
   /* the pinned Guided Back / Next bar lines up with the page above */
-  :root { --page-max: 1560px; --page-pad: 24px; }
+  :root { --page-max: 1560px; --page-pad: 24px; --bar-h: 56px; }
+  /* the bars' side padding: on wide screens their contents line up with the centred page below, not the window edge */
+  .topbar, .fw-bar { --gutter: max(var(--page-pad), calc((100% - var(--page-max)) / 2 + var(--page-pad))); }
 
   /* FW list */
   .list-head { margin-bottom: 4px; flex-wrap: wrap; }
@@ -218,7 +220,7 @@
 
   /* the one bar (FwBar): replaces the app top bar on an FW */
   .fw-bar {
-    position: relative; z-index: 30; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px 0 12px;
+    position: relative; z-index: 30; display: flex; align-items: center; gap: 12px; height: var(--bar-h); padding: 0 var(--gutter) 0 calc(var(--gutter) - 10px);
     background: var(--cc-card); border-bottom: 1px solid var(--cc-line);
   }
   .fw-bar__mark { flex-shrink: 0; height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-control); background: none; color: var(--cc-blue); font: inherit; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; cursor: pointer; }
@@ -310,7 +312,7 @@
   .sling.is-active .ui-tag__body { flex: 1; min-height: 0; overflow-y: auto; }
   @media (min-width: 900px) {
     /* exactly one window under the bar; a long Guided panel scrolls inside itself. Very short windows scroll the page. */
-    .page.editor { height: calc(100dvh - 52px); min-height: 560px; display: flex; flex-direction: column; padding-top: 12px; padding-bottom: 12px; }
+    .page.editor { height: calc(100dvh - var(--bar-h)); min-height: 560px; display: flex; flex-direction: column; padding-top: 12px; padding-bottom: 12px; }
     .page.editor > .layout { flex: 1; display: flex; align-items: stretch; min-height: 0; }
     .page.editor .sheet { flex: 1; grid-template-rows: minmax(380px, 1fr) auto; gap: 10px; }
     .page.editor .body, .page.editor .drawing, .drawing > .sling.is-active, .sling.is-active > .ui-tag { height: 100%; min-height: 0; }
@@ -323,7 +325,7 @@
   .sling-strip__label { margin: 0; font-size: var(--t-caps); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-ink-2); white-space: nowrap; }
   .sling-strip__label span { margin-left: 6px; font-weight: 500; letter-spacing: 0; text-transform: none; }
   .sling-card {
-    flex: 0 0 220px; display: grid; grid-template-rows: auto auto; gap: 0; padding: 6px 10px; text-align: left;
+    flex: 0 0 260px; display: grid; grid-template-rows: auto auto; gap: 0; padding: 6px 10px; text-align: left;
     background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: var(--r-card); color: var(--cc-ink); font: inherit; cursor: pointer;
     transition: border-color var(--dur) ease-out;
   }
@@ -456,8 +458,8 @@
 
   /* notch / home indicator: paint edge to edge, pad content away from the insets */
   .topbar {
-    height: calc(64px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px);
-    padding-left: max(var(--page-pad), env(safe-area-inset-left, 0px)); padding-right: max(var(--page-pad), env(safe-area-inset-right, 0px));
+    height: calc(var(--bar-h) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px);
+    padding-left: max(var(--gutter), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
   }
   .page {
     padding-left: max(var(--page-pad), env(safe-area-inset-left, 0px)); padding-right: max(var(--page-pad), env(safe-area-inset-right, 0px));
