@@ -174,9 +174,13 @@ describe("answer helpers", () => {
   });
 
   it("gives chain a hammerlock of the chain size at the top, and follows a chain size change", () => {
-    const chain = withMaterial(withLegs(newSpec(), 4), "chain");
-    expect(chain.rope.material).toBe("chain");
-    expect(chain.top).toMatchObject({ term: "none", fitting: "hammerlock", fittingSize: String(chain.rope.size) });
+    const fresh = withMaterial(withLegs(newSpec(), 4), "chain");
+    expect(fresh.rope.material).toBe("chain");
+    // no chain size picked yet, so the hammerlock has none either; it takes the chain's size when that is picked
+    expect(fresh.rope.size).toBe(0);
+    expect(fresh.top).toMatchObject({ term: "none", fitting: "hammerlock", fittingSize: "" });
+    const chain = withRopeSize(fresh, 16);
+    expect(chain.top.fittingSize).toBe("16");
     const bigger = withRopeSize(chain, 20);
     expect(bigger.top.fittingSize).toBe("20");
     expect(bigger.bottoms.every((b) => b.fitting === "none" || b.fittingSize === "20")).toBe(true);

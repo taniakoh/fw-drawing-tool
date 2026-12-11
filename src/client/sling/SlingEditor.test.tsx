@@ -43,7 +43,11 @@ async function pick(user: User, name: string, text: string) {
 /** Click Next, keeping every answer, until the named question (or the Finish button) shows. */
 async function nextUntil(user: User, question: string | "Finish") {
   const there = () => (question === "Finish" ? screen.queryByRole("button", { name: "Finish drawing" }) : screen.queryByRole("heading", { name: question }));
-  for (let i = 0; i < 10 && !there(); i++) await user.click(nextButton());
+  for (let i = 0; i < 10 && !there(); i++) {
+    // the size has no usual value: pick the one the sample FWs use, as a requestor would
+    if (screen.queryByText("Pick a size to go on")) await pick(user, "Size", "20");
+    await user.click(nextButton());
+  }
   expect(there()).toBeTruthy();
 }
 
@@ -383,6 +387,7 @@ describe("Rule notes", () => {
     await pickGuided(user);
     await user.click(screen.getByRole("button", { name: "4 legs" }));
     await user.click(screen.getByRole("button", { name: /Chain/ }));
+    await pick(user, "Size", "16");
     await user.click(nextButton());
 
     // notes wait for Next: the first press shows them and stays, the second goes on
@@ -447,7 +452,7 @@ describe("Finished sling", () => {
     await pickGuided(user);
     await user.click(screen.getByRole("button", { name: "1 leg" }));
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
-    while (screen.queryByRole("button", { name: /^Next/ })) await user.click(nextButton());
+    await nextUntil(user, "Finish");
     await user.click(screen.getByRole("button", { name: "Finish drawing" }));
     expect(screen.getByTestId("description").textContent).toBe("20mm (6x24 FC) galv, thimble eye both ends, 4 mtr");
   });
@@ -476,7 +481,10 @@ describe("Part list pickers", () => {
     await user.type(size, "abc");
     expect(screen.queryByRole("option", { name: /not on list/ })).toBeNull();
     await user.click(document.body);
-    expect((size as HTMLInputElement).value).toBe("20mm");
+    // no size picked yet, so leaving the field leaves it empty, and Guided waits for one
+    expect((size as HTMLInputElement).value).toBe("");
+    expect(screen.getByText("Pick a size to go on")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Next/ })).toBeNull();
     await user.clear(size);
     await user.type(size, "3");
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["32mm", "36mm", "38mm", "Use “3mm” not on list"]);

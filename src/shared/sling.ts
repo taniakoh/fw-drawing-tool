@@ -672,10 +672,11 @@ export const SAMPLE_SPECS = {
   },
 } satisfies Record<string, Spec>;
 
-/** A fresh Guided spec: one wire rope leg with thimble eyes, nothing else decided. */
+/** A fresh Guided spec: one wire rope leg with thimble eyes, nothing else decided. The size is 0 until it is picked
+ *  (drawn as "?"), so no size shows as if someone chose it; construction and finish start as the usual ones. */
 export function newSpec(): Spec {
   return {
-    legs: 1, rope: wire(20, "6x24 FC"), head: "none", headSize: "", headCode: "",
+    legs: 1, rope: wire(0, "6x24 FC"), head: "none", headSize: "", headCode: "",
     top: end("thimble-eye"), bottoms: [end("thimble-eye")], lengths: [0], qty: "", unit: "lengths",
   };
 }
@@ -708,9 +709,10 @@ export function withMaterial(s: Spec, m: Material): Spec {
   s = rest;
   // a shortening clutch is chain only, and chain starts without one
   if (m === "wire") return { ...s, rope: newSpec().rope, top: end("thimble-eye"), bottoms: s.bottoms.map(() => end("thimble-eye")) };
-  const d = String(CHAIN_START.size);
+  // no chain size yet, so the fittings have none either: they take the chain's size when it is picked
+  const d = "";
   // a hook below, its type not picked: nothing is preselected (#54)
-  return { ...s, rope: CHAIN_START, top: end("none", "hammerlock", d), bottoms: s.bottoms.map(() => ({ ...end("none", "hook", d), variant: { name: "" } })) };
+  return { ...s, rope: { ...CHAIN_START, size: 0 }, top: end("none", "hammerlock", d), bottoms: s.bottoms.map(() => ({ ...end("none", "hook", d), variant: { name: "" } })) };
 }
 
 /**
@@ -918,12 +920,15 @@ export function description(s: Spec): string {
   return out.join(", ");
 }
 
+/** "16mm Alloy", "20mm 6x24 FC"; before a size is picked, just the grade or construction. */
+const ropeStamp = (r: RopeSpec) => `${r.size ? `${r.size}mm ` : ""}${r.material === "chain" ? r.grade : r.construction}`.trim();
+
 /** What the sling tag stamps for any drawing: from the Guided answers, or read off a drawing changed in Custom. */
 export function drawingStamps(d: SlingDrawing, quantity: string): string[] {
   if (d.source === "guided") return tagStamps(d.spec, quantity);
   const legs = d.graph.legs;
   const first = legs[0];
-  const out = first ? [`${first.rope.size}mm ${first.rope.material === "chain" ? first.rope.grade : first.rope.construction}`.trim(), `${legs.length} leg${legs.length > 1 ? "s" : ""}`] : [];
+  const out = first ? [ropeStamp(first.rope), `${legs.length} leg${legs.length > 1 ? "s" : ""}`] : [];
   const lens = [...new Set(legs.map((l) => l.length).filter(Boolean))];
   if (lens.length) out.push(lens.map((m) => `${m} m`).join(" / "));
   if (quantity.trim()) out.push(`Qty ${quantity.trim()}`);
@@ -932,7 +937,7 @@ export function drawingStamps(d: SlingDrawing, quantity: string): string[] {
 
 /** What the sling tag stamps: size and construction (or grade), legs, lengths, quantity. */
 export function tagStamps(s: Spec, quantity: string): string[] {
-  const out = [`${s.rope.size}mm ${s.rope.material === "chain" ? s.rope.grade : s.rope.construction}`.trim(), `${s.legs} leg${s.legs > 1 ? "s" : ""}`];
+  const out = [ropeStamp(s.rope), `${s.legs} leg${s.legs > 1 ? "s" : ""}`];
   const lens = [...new Set(s.lengths.filter(Boolean))];
   if (lens.length) out.push(lens.map((m) => `${m} m`).join(" / "));
   if (quantity.trim()) out.push(`Qty ${quantity.trim()}`);

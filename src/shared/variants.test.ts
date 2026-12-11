@@ -10,7 +10,7 @@ const lists = SEED_LISTS;
 const hook = (name: string, size = "", notStock = false): End => withVariant({ ...withFitting(end("none"), "hook", undefined, lists), fittingSize: size }, name, notStock, lists);
 const shackle = (name: string, size = ""): End => withVariant({ ...withFitting(end("thimble-eye"), "shackle", undefined, lists), fittingSize: size }, name, false, lists);
 /** A 1-leg 16mm chain sling with this on the bottom. */
-const onChain = (bottom: End): Spec => ({ ...withMaterial({ ...SAMPLE_SPECS.singmar, lengths: [2], qty: "1" }, "chain"), bottoms: [bottom] });
+const onChain = (bottom: End): Spec => ({ ...withRopeSize(withMaterial({ ...SAMPLE_SPECS.singmar, lengths: [2], qty: "1" }, "chain"), 16), bottoms: [bottom] });
 /** A 1-leg wire rope sling with this on the bottom. */
 const onWire = (bottom: End): Spec => ({ ...SAMPLE_SPECS.singmar, bottoms: [bottom] });
 const texts = (s: Spec) => advice(layout(s), s.qty).map((a) => a.text);
@@ -18,8 +18,8 @@ const texts = (s: Spec) => advice(layout(s), s.qty).map((a) => a.text);
 describe("Picking a shackle or hook", () => {
   it("starts with no type: nothing is preselected", () => {
     expect(withFitting(end("thimble-eye"), "shackle", undefined, lists)).toMatchObject({ fitting: "shackle", fittingSize: "", variant: { name: "" } });
-    // a hook on chain starts at the chain's size, but still with no type
-    expect(withMaterial(SAMPLE_SPECS.singmar, "chain").bottoms[0]).toMatchObject({ fitting: "hook", fittingSize: "16", variant: { name: "" } });
+    // a hook on chain takes the chain's size once that is picked, but still with no type
+    expect(withRopeSize(withMaterial(SAMPLE_SPECS.singmar, "chain"), 16).bottoms[0]).toMatchObject({ fitting: "hook", fittingSize: "16", variant: { name: "" } });
   });
 
   it("takes its type's drawing and unit from the list, so a saved FW keeps them whatever the list does later", () => {
