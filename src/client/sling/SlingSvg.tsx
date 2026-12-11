@@ -163,13 +163,15 @@ function endLines(e: End, size: number, chain: boolean): [string, string] | null
   if (e.fitting === "none") return null;
   const sz = e.fittingSize ? `${e.fittingSize}${/^\d+(\.\d+)?$/.test(e.fittingSize) ? "mm" : ""}` : "";
   if (e.variant) return [fittingName(e), [sz, e.fittingCode].filter(Boolean).join(" ")];
-  const text = `${sz ? `${sz} ` : ""}${short[e.fitting]}${e.fittingCode ? ` ${e.fittingCode}` : ""}`.trim() || (chain ? `${size}mm` : FITTING_LABEL[e.fitting]);
+  const text = `${sz ? `${sz} ` : ""}${short[e.fitting]}${e.fittingCode ? ` ${e.fittingCode}` : ""}`.trim() || (chain && size ? `${size}mm` : FITTING_LABEL[e.fitting]);
   const m = text.match(/^(.*?(?:hook|shackle|hammerlock|link))\s*(.*)$/);
   return m ? [m[1]!, m[2]!] : [text, ""];
 }
 const oneLine = (lines: [string, string] | null) => (lines ? lines.filter(Boolean).join(" ") : "");
 
-const ropeText = (l: Leg) => l.rope.material === "chain" ? `${l.rope.size}mm ${gradeText(l.rope.grade)} chain` : `${l.rope.size}mm ${l.rope.construction} ${l.rope.finish}`;
+/** A size not picked yet (0, in Guided) is drawn as "?", like a length not entered. */
+const mm = (n: number) => (n ? `${n}mm` : "?mm");
+const ropeText = (l: Leg) => l.rope.material === "chain" ? `${mm(l.rope.size)} ${gradeText(l.rope.grade)} chain` : `${mm(l.rope.size)} ${l.rope.construction} ${l.rope.finish}`;
 
 function EndText({ x, y, anchor, lines: [a, b] }: { x: number; y: number; anchor: "start" | "middle" | "end"; lines: [string, string] }) {
   // Two lines: the part, then the rest (its type code, or for a typed shackle or hook its size and code).

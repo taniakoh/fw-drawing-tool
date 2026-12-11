@@ -27,7 +27,10 @@
 
   /* Step row full width on top; question and live drawing side by side under it. */
   .guided { display: grid; gap: 22px; }
-  .guided > .ui-steps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; scroll-behavior: smooth; }
+  /* the step row sits midway between the tag head's line and the question (22px each way), and hangs its pills'
+     8px inner padding to the left, so the first circle lines up with the question's text. The 3px padding keeps
+     keyboard focus rings inside the scroll box; the margins take it back. */
+  .guided > .ui-steps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; scroll-behavior: smooth; padding: 3px; margin: 3px -3px -7px -11px; }
   .guided__body { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.6fr); gap: 28px; align-items: start; }
   .guided__question { min-width: 0; }
   .guided__q { margin: 4px 0 16px; font-size: var(--t-ask); font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
@@ -55,6 +58,8 @@
   .guided__big { display: inline-flex; align-items: center; gap: 10px; font-size: var(--t-title); font-weight: 500; color: var(--cc-ink-2); }
   .guided__big input { font-size: var(--t-headline); min-height: 58px; width: 4.5em; font-weight: 600; color: var(--cc-ink); font-variant-numeric: tabular-nums; }
   .guided__fields--after { margin-top: 14px; }
+  .guided__usual { margin: 12px 0 0; font-size: var(--t-label); color: var(--cc-ink-2); }
+  .guided__nav-wait { margin-left: auto; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   /* fields share a row, wrapping only when the column is too narrow for two */
   .guided__fields > label, .guided__fields > .ui-picker { flex: 1 1 9em; max-width: 16em; min-width: 0; }
   .guided__fields input, .guided__fields select { width: 100%; min-width: 0; }

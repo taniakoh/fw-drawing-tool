@@ -536,8 +536,10 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     /** The drawing shows once legs are answered: on "Wire rope or chain?" it draws that many legs as wire rope until
      *  chain is picked. Before that it would only be a guess, so "How many legs?" stands alone. */
     const preview = answered.has("legs");
+    /** The size has no usual value: it is picked before anything else goes on. */
+    const needSize = cur === "size" && !spec.rope.size;
     /** Legs and Wire or chain move on when picked, so they have no Next unless someone came back to them. */
-    const canGo = (cur !== "legs" && cur !== "item") || reached > step;
+    const canGo = ((cur !== "legs" && cur !== "item") || reached > step) && !needSize;
     body = (
       <div className={`guided${multi && preview ? "" : " guided--one"}${preview ? "" : " guided--solo"}`}>
         <StepRail steps={steps.map((s) => stepName(s, spec))} current={step} reached={reached} onJump={(i) => setStepId(steps[i]!)} />
@@ -566,7 +568,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
             {cur === "size" && (<>
               <h2 className="guided__q">{chain ? "Chain size" : "Rope size and construction"}</h2>
               <div className="guided__fields">
-                <PartPicker numeric list={chain ? "chainSizes" : ropeSizeList(spec.rope.finish)} label="Size" value={String(spec.rope.size)} notStock={ns("size")}
+                <PartPicker numeric list={chain ? "chainSizes" : ropeSizeList(spec.rope.finish)} label="Size" value={spec.rope.size ? String(spec.rope.size) : ""} notStock={ns("size")}
+                  placeholder="Pick a size"
                   onChange={(v, notStock) => {
                     // a size has to be a number of mm; anything else leaves the size as it was
                     const d = Number(v);
@@ -580,6 +583,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                   <PartPicker list="finishes" label="Finish" value={spec.rope.finish} notStock={ns("finish")} onChange={(v, n) => setSpec(withRope(spec, withFinish(spec.rope, v, n, lists), lists))} />
                 </>)}
               </div>
+              {/* the size is always picked; construction and finish start as the usual ones, and say so */}
+              {!chain && usual && <p className="guided__usual">{spec.rope.construction} {spec.rope.finish} is the usual rope. Change it if this sling is different.</p>}
             </>)}
             {cur === "top" && (<>
                 <h2 className="guided__q">What joins the legs at the top?</h2>
@@ -702,6 +707,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
               {step > 0 && <Button size="big" icon="back" onClick={() => setStepId(steps[step - 1]!)}>Back</Button>}
               <span className="guided__nav-where">{label} · Step {step + 1} of {steps.length}</span>
               {/* Legs and Wire or chain move on when picked; Next shows there only when coming back to them. */}
+              {needSize && <span className="guided__nav-wait">Pick a size to go on</span>}
               {canGo && (
                 <Button size="big" variant="primary" type="submit" form={formId}>
                   {last ? "Finish drawing" : `Next: ${stepName(steps[step + 1]!, spec)}`}
