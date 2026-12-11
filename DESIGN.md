@@ -17,6 +17,9 @@ colors:
   tag-neutral: "#d3deeb"
   wire-ink: "#0b2540"
   wire-wash: "#dcf0fc"
+  wire-badge: "#0a5d93"
+  canvas: "#f6f7f9"
+  danger: "#a01c1c"
   cc-warn-bg: "#fff4d6"
   cc-warn-ink: "#7a4b00"
   cc-ok: "#1d7a46"
@@ -32,7 +35,7 @@ typography:
     letterSpacing: "-0.01em"
   question:
     fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
-    fontSize: "18px"
+    fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.3
   tag-label:
@@ -59,9 +62,13 @@ typography:
     fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
     fontSize: "13px"
     fontWeight: 600
+  control:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "14px"
+    fontWeight: 500
   caps:
     fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
-    fontSize: "12px"
+    fontSize: "11.5px"
     fontWeight: 600
     letterSpacing: "0.06em"
 rounded:
@@ -70,9 +77,6 @@ rounded:
   input: "8px"
   note: "10px"
   card: "12px"
-  pane: "14px"
-  big-choice: "16px"
-  tag: "18px"
   pill: "999px"
   control: "8px"
 spacing:
@@ -87,7 +91,7 @@ components:
     textColor: "{colors.cc-card}"
     typography: "{typography.control}"
     rounded: "{rounded.control}"
-    padding: "0 18px"
+    padding: "0 16px"
     height: "40px"
   button-primary-hover:
     backgroundColor: "{colors.cc-blue-deep}"
@@ -96,7 +100,7 @@ components:
     textColor: "{colors.cc-blue}"
     typography: "{typography.control}"
     rounded: "{rounded.control}"
-    padding: "0 18px"
+    padding: "0 16px"
     height: "40px"
   button-secondary-hover:
     backgroundColor: "{colors.cc-pale}"
@@ -120,26 +124,24 @@ components:
     padding: "16px 18px"
   sling-tag:
     backgroundColor: "{colors.cc-card}"
-    rounded: "{rounded.tag}"
-    padding: "16px 20px 18px"
-  tag-strip-wire:
-    backgroundColor: "{colors.cc-sky}"
-    textColor: "{colors.wire-ink}"
-    height: "48px"
-  tag-strip-chain:
-    backgroundColor: "{colors.cc-blue}"
-    textColor: "{colors.cc-card}"
-    height: "48px"
-  tag-strip-empty:
-    backgroundColor: "{colors.tag-neutral}"
+    rounded: "{rounded.card}"
+    padding: "16px 18px"
+  tag-head:
+    backgroundColor: "{colors.cc-card}"
     textColor: "{colors.cc-ink}"
     height: "48px"
+  tag-badge-wire:
+    textColor: "{colors.wire-badge}"
+    rounded: "{rounded.mark}"
+  tag-badge-chain:
+    textColor: "{colors.cc-blue}"
+    rounded: "{rounded.mark}"
   choice-card:
     backgroundColor: "{colors.cc-card}"
     textColor: "{colors.cc-ink}"
     rounded: "{rounded.card}"
-    padding: "12px 14px"
-    height: "92px"
+    padding: "14px 16px"
+    height: "96px"
   choice-card-on:
     backgroundColor: "{colors.cc-pale}"
     textColor: "{colors.cc-blue}"
@@ -159,10 +161,10 @@ components:
     rounded: "{rounded.note}"
     padding: "9px 12px"
   top-bar:
-    backgroundColor: "{colors.cc-blue}"
-    textColor: "{colors.cc-card}"
-    padding: "0 28px"
-    height: "64px"
+    backgroundColor: "{colors.cc-card}"
+    textColor: "{colors.cc-blue}"
+    padding: "0 24px"
+    height: "56px"
 ---
 
 # Design System: FW drawing tool
@@ -173,15 +175,15 @@ Scope: screen only. Print stays the paper form, untouched: every rule below live
 
 **Creative North Star: "The Stamped Sling Tag"**
 
-Each sling is a hanging ID tag of the kind C&C fixes to finished gear: a white card with a punched hole and a coloured head strip, its spec stamped on in tracked capitals as the requestor answers. The rest of the screen is a calm, cool-white workbench in C&C's own blues, so the tags are the loudest thing on it.
+Each sling is an ID tag of the kind C&C fixes to finished gear: a white card whose head names the sling, carries a WIRE or CHAIN badge and stamps its spec on as the requestor answers. The rest of the screen is a calm grey workbench in C&C's own blues, so the tag is the loudest thing on it.
 
-The world is a calm, neutral workspace: grey ground, white cards with thin lines, grey labels, and C&C Blue only for the main action, selection and the drawing ink. It is plain for a mixed-age office staff: pill buttons and 40 to 44px targets with compact 13 to 15px text, so a whole FW fits on a laptop screen, one question at a time, labels in plain words above every field. Colour always travels with a word or a shape; nothing is told by colour alone.
+The world is a calm, neutral workspace: grey ground, white cards with thin lines, grey labels, and C&C Blue only for the main action, selection and the drawing ink. It is plain for a mixed-age office staff: 8px-cornered buttons and 40 to 44px targets with compact 13 to 15px text, so a whole FW fits on a laptop screen, one question at a time, labels in plain words above every field. Colour always travels with a word or a shape; nothing is told by colour alone.
 
 **Key Characteristics:**
-- Cool white ground, white cards, one soft shadow.
-- C&C blue for the shell bar, primary actions, selection borders and every line drawing.
-- Sling tags with an item-coloured head strip, punched hole and stamped caps spec line.
-- Pill controls, 40px minimum height, 3px sky focus ring.
+- Neutral grey ground, white cards with a 1px line and no shadow; only popovers and dialogs lift.
+- C&C blue for primary actions, selection borders, links and every line drawing; the bars are white.
+- Sling tags with a white head, an outlined WIRE/CHAIN badge and a stamped spec line.
+- 8px controls, 40px minimum height, 3px C&C Blue focus ring.
 - Green means done and nothing else.
 
 ## Colors
@@ -189,11 +191,11 @@ The world is a calm, neutral workspace: grey ground, white cards with thin lines
 C&C's website blues on a cool near-white, with amber reserved for checks and green reserved for done.
 
 ### Primary
-- **C&C Blue** (cc-blue): shell bar, primary buttons, selected borders, link text, step-rail done discs, the chain tag strip, and the stroke of every sling drawing and choice glyph.
+- **C&C Blue** (cc-blue): the C&C mark, primary buttons, selected borders, link text, step-rail done discs, the CHAIN badge, and the stroke of every sling drawing and choice glyph.
 - **Deep Harbour Blue** (cc-blue-deep): primary hover only.
 
 ### Secondary
-- **Wire Sky** (cc-sky): the wire tag strip (always with Wire Ink text and the word WIRE) and the focus ring.
+- **Wire Sky** (cc-sky): the selected part in Custom. The WIRE badge itself is a deeper sky (wire-badge) so it reads on white.
 - **Pale Selection Blue** (cc-pale): hover wash, selected chips and choice cards, Suggestion notes, the halo around the current step.
 - **Focus Halo** (focus-halo): input focus ring and text selection.
 
@@ -203,12 +205,11 @@ C&C's website blues on a cool near-white, with amber reserved for checks and gre
 - **Staging Yellow** (staging / staging-ink): the "Staging · made-up data" pill in the bar, nowhere else.
 
 ### Neutral
-- **Workbench Ground** (cc-ground): page background, drawing panes, the punched hole, plain Notes.
+- **Workbench Ground** (cc-ground): page background and plain Notes. The Custom drawing sits on the slightly lighter Canvas (canvas).
 - **Card White** (cc-card): cards, tags, inputs, secondary buttons.
 - **Ink** (cc-ink) / **Ink 2** (cc-ink-2): text and secondary text (labels, customer name, column heads).
 - **Disabled Ink** (disabled-ink): disabled buttons and not-yet-reached steps.
 - **Line** (cc-line) / **Line Strong** (cc-line-strong): input and table borders / button, chip and choice borders, dashed "add sling" outline.
-- **Blank Tag** (tag-neutral): head strip of a tag with no item chosen yet.
 
 ### Named Rules
 **The Green Means Done Rule.** Green is for finished things (DRAWN, current version, the recommended pick). Plain notes are neutral grey, never green.
@@ -222,21 +223,23 @@ C&C's website blues on a cool near-white, with amber reserved for checks and gre
 **Character:** one geometric sans in three weights; hierarchy comes from size and the tracked-caps stamp, not a second face.
 
 ### Hierarchy
-- **Headline** (600, 28px, -0.01em; 24px under 600px): the FW D/O No. and page titles. Customer sits beside it at 16px/500 in Ink 2.
-- **Question** (600, 18px): the Guided question.
+- **Headline** (600, 22px, -0.01em; 20px under 600px): the FW D/O No. and page titles. Customer sits beside it at 16px/500 in Ink 2.
+- **Question** (600, 16px): the Guided question and the selected sling's name.
 - **Section heading** (600, 15px, sentence case): "Sling A" in the sling head; strip card names 14px/600. One heading style everywhere; no tracked caps for headings.
 - **Spec line** (500, 13px, Ink 2, tabular figures): size and construction · legs · lengths · Qty, in the sling head and (normal case) on strip cards, separated by trailing dots so a wrapped line never starts with one.
 - **Body** (400, 15px, 1.5): running text; controls and inputs at 14px/500.
-- **Label** (600, 13px, Ink 2): field labels above inputs. Table heads 11.5px/600 caps, 0.06em.
+- **Label** (600, 13px, Ink 2): field labels above inputs. Caps labels and table heads 11.5px/600, 0.06em.
 
 ### Named Rules
 **The Caps Rule.** Tracked caps appear only in small 11 to 12px labels: the WIRE/CHAIN badge, table heads, the Check/Suggestion/Note word. Headings, questions, buttons and spec lines are sentence case.
 
 ## Layout
 
-Workspace editor: an FW has one bar and no app top bar (the C&C top bar with "Fabrication Worksheets" shows only on the FW list and the "not found" page). The FW bar (52px, white, 1px bottom line, full window width): the C&C mark (20px/600, C&C Blue; back to the list) | a 1px divider | the FW title as an h1 button (D/O No. at 16px/600, customer 15px Ink 2, a 13px Ink 2 summary "Due 28/09 · 2 tests" or an amber "Add D/O No. and customer", and a chevron) | "FW-4 · version 1" in 11.5px Ink 2 | on the right the Staging pill, the amber dot + "Unsaved changes" ("Not created yet" on a new FW), Cancel/Close (secondary, always labelled: Cancel on a new FW, Close on a saved one; tooltip "Cancel (Esc)" / "Close (Esc)"; disabled while saving), Save (Create FW on a new FW, the only filled button) and a 40px More button (three dots) whose panel holds Print and Duplicate as borderless rows, then a "VERSION HISTORY (n)" caps label and the version list with Revert. The job details (D/O No., Customer, Date, Required by date + time, Tests as toggle chips, Requestor) live in a panel that hangs from the title over the drawing (max 640px, two columns, one under 860px): hovering the title opens it and it tucks away 200ms after the pointer leaves (the gap is bridged); clicking the title pins it open (aria-expanded), and Done, Esc or a click outside closes it. A new FW opens with it pinned. Leaving an FW (Cancel/Close, Esc, the C&C mark or the browser's Back) goes straight to the list when nothing is unsaved; otherwise one prompt says what is lost: "Discard this FW?" / "It hasn't been created yet, so what you've entered is lost." (Discard, Keep editing) on a new FW, "Discard your changes?" / "FW-4 stays as version 3. Only the changes since then are lost." (Discard changes, Keep editing) on a saved one. Esc leaves only when nothing else uses it: not in a text field, not with a menu, dialog or list open, not with the details pinned, not in full screen, not while saving, and not in Custom with a part being placed or selected; each of those takes the Esc first. Below the bar (900px and up) the page is exactly one window, min 560px: the selected sling fills it (at least 380px; a long Guided panel scrolls inside), and the slim strip sits at the bottom: the "SLINGS ON THIS FW · n of 4" caps label inline, then one 220px card per sling (name, Drawn / In progress / Not drawn, the spec line; no thumbnail) and a dashed 120px Add sling card. Only the selected sling shows on screen. The paper header (date, D/O No., customer, required by, ticks) and footer (requestor, manager) are print-only copies in the sheet, so print always shows every field and every sling.
+Workspace editor: an FW has one bar and no app top bar (the C&C top bar with "Fabrication Worksheets" shows only on the FW list and the "not found" page). The FW bar (56px, white, 1px bottom line, painted the full window width; its contents keep to the page's 1560px column, so on a wide screen the C&C mark lines up with the sling's left edge and More with its right): the C&C mark (20px/600, C&C Blue; back to the list) | a 1px divider | the FW title as an h1 button (D/O No. at 16px/600, customer 15px Ink 2, a 13px Ink 2 summary "Due 28/09 · 2 tests" or an amber "Add D/O No. and customer", and a chevron) | "FW-4 · version 1" in 11.5px Ink 2 | on the right the Staging pill, the amber dot + "Unsaved changes" ("Not created yet" on a new FW), Cancel/Close (secondary, always labelled: Cancel on a new FW, Close on a saved one; tooltip "Cancel (Esc)" / "Close (Esc)"; disabled while saving), Print (secondary, on a saved FW; disabled with unsaved changes, the amber "Unsaved changes" beside it saying why), Save (Create FW on a new FW, the only filled button) and a "More" button (three dots and the word) whose panel holds Duplicate as a borderless row, then a "VERSION HISTORY (n)" caps label and the version list with Revert. With unsaved changes Revert is disabled and an amber line says "Save or discard your changes before going back to an older version." After a save, a green tick + "Saved as version 4" stands where "Unsaved changes" was for 4 seconds. A Save, Revert or Duplicate that fails keeps everything on screen and says so in an amber note above the sling (role alert): "Couldn't save. Your changes are still here: check the connection and press Save again." An FW that can't be fetched says "FW-4 couldn't be opened" with Try again, unless the server says it doesn't exist ("FW-4 not found"); the FW list shows "Loading FWs…" and, if it fails, "The FWs couldn't be loaded." with Try again. The job details (D/O No., Customer, Date, Required by date + time, Tests as toggle chips, Requestor) live in a panel that hangs from the title over the drawing (max 640px, two columns, one under 860px): hovering the title opens it and it tucks away 200ms after the pointer leaves (the gap is bridged) or on Esc; clicking the title pins it open (aria-expanded), and Done, Esc or a click outside closes it. A new FW opens with it pinned. Leaving an FW (Cancel/Close, Esc, the C&C mark or the browser's Back) goes straight to the list when nothing is unsaved; otherwise one prompt says what is lost: "Discard this FW?" / "It hasn't been created yet, so what you've entered is lost." (Discard, Keep editing) on a new FW, "Discard your changes?" / "FW-4 stays as version 3. Only the changes since then are lost." (Discard changes, Keep editing) on a saved one. Esc leaves only when nothing else uses it: not in a text field, not with a menu, dialog or list open, not with the details pinned, not in full screen, not while saving, and not in Custom with a part being placed or selected; each of those takes the Esc first. Below the bar (900px and up) the page is exactly one window, min 560px: the selected sling fills it (at least 380px; a long Guided panel scrolls inside), and the slim strip sits at the bottom: the "SLINGS ON THIS FW · n of 4" caps label inline, then one 260px card per sling (name, Drawn / In progress / Not drawn, the spec line; no thumbnail) and a dashed 120px Add sling card. Only the selected sling shows on screen. The paper header (date, D/O No., customer, required by, ticks) and footer (requestor, manager) are print-only copies in the sheet, so print always shows every field and every sling.
 
-Inside a sling, Guided is the step row across the full width over two columns (questions 1fr, at least 320px | live drawing 1.6fr), with Back / Next in a bar pinned to the bottom of the screen; a finished tag is drawing (2fr) | materials and notes (1fr); both collapse to one column when the tag is under 760px (container query). The drawing appears once legs are answered: from "Wire rope or chain?" it shows that many legs, as wire rope until chain is picked ("How many legs?" stands alone, since before that it would only be a guess). The tag shows no WIRE/CHAIN badge until wire or chain is answered. A 1-leg sling draws as a short wide strip, so in Guided it sits across the top (up to 1120px) with the questions under it (up to 900px); finished, it sits beside the materials like any other sling. Guided asks one thing per step: Legs, Wire or chain, Size, Top (multi-leg: masterlink or assembly), then for chain Joined with (Top on a 1-leg chain) and Ends, for wire Top end, Bottom end and Add-ons, then Length and Quantity. A new sling first asks "How do you want to draw this sling?" with Guided and Custom cards; Guided's Legs question also offers "Other shape" (5 cards, 3 + 2), which opens Custom on a blank drawing. Choice cards sit in a grid that never leaves one card alone on a row: 2 answers in 2 columns, 3 in 3, 4 as 2 × 2, 5 as 3 + 2, and 2 columns when the question is under 340px, where an odd last answer spans the row. Per-leg rows are one grid with the column heads (Fitting, Size, Type code) said once above them. Spacing steps of 6, 10, 16, 22 and 28px; tags stack 18px apart.
+Inside a sling, Guided is the step row across the full width over two columns (questions 1fr, at least 320px | live drawing 1.6fr), with Back / Next in a bar pinned to the bottom of the screen; a finished tag is drawing (2fr) | materials and notes (1fr); both collapse to one column when the tag is under 760px (container query). The drawing appears once legs are answered: from "Wire rope or chain?" it shows that many legs, as wire rope until chain is picked ("How many legs?" stands alone, since before that it would only be a guess). The tag shows no WIRE/CHAIN badge until wire or chain is answered. A 1-leg sling draws as a short wide strip, so in Guided it sits across the top (up to 1120px) with the questions under it (up to 900px); finished, it sits beside the materials like any other sling. "Change answers" on a finished sling reopens Guided with every step ticked, and the sling stays finished meanwhile: each answer goes straight into the drawing (and into a description Guided wrote), so saving or printing before "Finish drawing" never leaves the drawing box blank. Guided asks one thing per step: Legs, Wire or chain, Size, Top (multi-leg: masterlink or assembly), then for chain Joined with (Top on a 1-leg chain) and Ends, for wire Top end, Bottom end and Add-ons, then Length and Quantity. A new sling first asks "How do you want to draw this sling?" with Guided and Custom cards; Guided's Legs question also offers "Other shape" (5 cards, 3 + 2), which opens Custom on a blank drawing. Choice cards sit in a grid that never leaves one card alone on a row: 2 answers in 2 columns, 3 in 3, 4 as 2 × 2, 5 as 3 + 2, and 2 columns when the question is under 340px, where an odd last answer spans the row. Per-leg rows are one grid with the column heads (Fitting, Size, Type code) said once above them. Spacing steps of 6, 10, 16, 22 and 28px. Pages are at most 1560px wide, centred, with 24px sides (16px under 860px).
+
+The start screen ("How do you want to draw this sling?") is one centred column up to 880px: the Guided and Custom cards side by side (icon, title and description centred as one group), the printed fields (Description | Qty) in one row under a line, and Remove Sling under them on the left.
 
 Custom is three columns: the parts list (210px; Top, Legs, Rope ends, Fittings, each a 40px row with its picture), the drawing on the canvas grey with a 1px Line border, and the details panel (280px white card) only while something is selected; under 1100px the panel drops below, under 700px everything stacks. Over the drawing a one-line hint says what a click will do, then the drawing tools (Undo, Redo | Zoom out, Zoom in as 38px icon buttons, then Fit as a quiet button), Start again (quiet; asks first) and Done (primary). The drawing is as tall as the window allows (at least 360px) and opens fitted to the sling and scrolled into view; the drawing area's edge shows as a dashed Line rectangle when zoomed out. Undo and redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z; in a field they undo the typing instead) step through edits, a whole drag or typing on in one field counting as one step; zoom and pan are not steps. Fit shows the whole sling; the zoom buttons zoom about the middle and Ctrl+wheel about the pointer (from a quarter of the drawing area to four times it); dragging the background pans (grab cursor) and a click on it lets go of the selection. A part dragged or placed at the edge stops inside the drawing area. When the drawing narrows (the details panel opening) it keeps its size and top-left corner rather than shrinking. Pointer: drag a part onto the drawing, or pick it (pressed, Pale fill and Blue border) and click; a leg is two clicks, start then end, with a dashed guide, and hangs on a masterlink it starts or ends on. Keyboard: pressing a part places it straight away (masterlinks along the top, legs hung from the first masterlink, ends and fittings on the selected leg end). The selected part draws in Sky. The details panel opens when the pointer is let go, so the drawing never narrows mid-drag. Delete or Backspace deletes; Esc first cancels placing, then lets go of the selection (only the next Esc leaves full screen or the FW). A finished sling shows Edit in Custom beside Change answers; opening it changes nothing until the first edit.
 
@@ -246,13 +249,14 @@ Full screen: every sling tag has a Full screen button at the right of its strip 
 
 ## Elevation & Depth
 
-Flat cards on a tinted ground with one soft shadow; depth otherwise comes from the ground colour showing through (drawing panes, the punched hole).
+Flat: cards are white on the grey ground with a 1px Line border and no shadow. Only things that float over the page (popovers, the job details panel, dialogs) carry the one Pop shadow.
 
 ### Shadow Vocabulary
-- **Cards**: no shadow. Every card (sling, strip cards, FW list table) is white with a 1px Line border and 12px corners, set on the grey ground. Popovers and dialogs keep the Pop shadow.
+- **Cards**: no shadow. Every card (sling, strip cards, FW list table) is white with a 1px Line border and 12px corners, set on the grey ground.
+- **Pop** (`box-shadow: 0 2px 4px rgba(10, 37, 80, 0.08), 0 18px 40px -12px rgba(10, 37, 80, 0.3)`): popovers, pickers, the job details panel and dialogs.
 
 ### Named Rules
-**The One Shadow Rule.** There is one shadow and it is soft and blue-tinted. No hard offsets, no stacked elevations.
+**The One Shadow Rule.** There is one shadow, soft and blue-tinted, and only floating things wear it. No hard offsets, no stacked elevations, no shadow on cards.
 
 ## Shapes
 
@@ -287,9 +291,9 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 - **Shape:** 8px corners, 40px minimum height, 16px side padding, 1.5px border; Guided Back/Next are 48px tall and at least 110px wide, in a white bar pinned to the bottom of the screen with "Sling A · Step 3 of 9" between them. Next names where it goes ("Next: Bottom end"); Back is left out on the first question.
 - **Primary:** C&C Blue fill, white text; hover Deep Harbour Blue.
 - **Secondary:** white with Line Strong border and C&C Blue text; hover Pale fill and blue border.
-- **Link:** blue 500 text, underline on hover. The "Add sling" link is a 56px dashed 18px-radius drop zone.
+- **Link:** blue 500 text, underline on hover. "Add sling" is a dashed card at the end of the sling strip.
 - **Disabled:** #eef2f7 fill, Disabled Ink text, Line border, full opacity.
-- **Focus:** 3px Wire Sky outline, 2px offset, everywhere. Inline SVG icons (18px, 2.2 stroke, round caps) may sit inside buttons.
+- **Focus:** 3px C&C Blue outline, 2px offset, everywhere (Wire Sky was under 3:1 on white). Inline SVG icons (18px, 2.2 stroke, round caps) may sit inside buttons.
 
 ### Chips (test ticks)
 - **Style:** 40px, 8px corners, Line Strong border, real checkbox (20px, blue accent) after the word.
@@ -303,7 +307,7 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 - **Focus:** border turns C&C Blue with a 3px Focus Halo ring.
 
 ### Navigation
-- **Top bar:** on the FW list and Part lists only: 52px white with a 1px bottom line; the C&C mark (20px/600, C&C Blue) and "Fabrication Worksheets" (14px/500, Ink 2; hidden under 600px), then on the right a "Part lists" link (14px/500 blue; Ink 600 on its own page) and the Staging pill. An FW uses the FW bar instead (see Workspace editor).
+- **Top bar:** on the FW list and Part lists only: 56px white with a 1px bottom line, its contents kept to the page column like the FW bar; the C&C mark (20px/600, C&C Blue) and "Fabrication Worksheets" (14px/500, Ink 2; hidden under 600px), then on the right a "Part lists" link (14px/500 blue; Ink 600 on its own page) and the Staging pill. An FW uses the FW bar instead (see Workspace editor).
 - **Part lists page:** a "Find a list" search box, then the lists grouped by part type (Wire rope, Chain, Masterlink, Hammerlock, Shackle, Hook, Wire rope clip, Shortening clutch) under small-caps Ink 2 headings. A part type with Variants has a types card (each type's drawn shape, and for hooks its unit, in small Ink 2 under its name; adding one needs a name on the first row, then "Drawn as" and, for hooks, "Sized in" selects on the next) and one sizes card per type ("Shackle Bow SP sizes"); a hidden type's sizes card has a greyed title and says its sizes aren't offered. One white card per list in a grid (at least 300px wide), each entry a 44px row with quiet Rename and Hide buttons; a hidden entry is struck through in Disabled Ink with a small caps HIDDEN and a Show button. An Add field and button close each card; a refused change says why under it. A Change log card below lists every change, newest first, with its date.
 - **Step rail:** one row of numbered step pills across the Guided pane, each naming its step. Current = solid C&C Blue with white text; done = Pale with blue text and a ticked blue number, click to go back; later = Line border, disabled ink, waiting. Steps already answered ahead of the current one (after going back, or after "Change answers", which opens every step) stay ticked and open, so going back never loses the way forward and the tag keeps its stamps. On a narrow screen the row slides sideways and keeps the current step in view.
 
@@ -311,7 +315,7 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 White card, 12px radius, 1px Line border. A 48px white head with a 1px bottom line holds SLING A, an outlined WIRE (deep sky #0a5d93) or CHAIN (C&C Blue) badge (4px radius), and the stamp line in Ink 2 (size and construction or grade · legs · lengths · Qty). No coloured strip and no punched hole: the badge word tells wire from chain. Each stamp animates in (0.34s, scale 1.4 to 0.96 to 1 with a 2px blur clearing, ease cubic-bezier(0.2,0.9,0.25,1)); prefers-reduced-motion removes the animation. A finished sling shows a green tick + "Drawn" (13px/600, no pill) at the right of the head, the same as on its strip card.
 
 ### Choice Cards
-Guided answers: 92px white cards, 12px radius, Line Strong border, a C&C Blue line glyph over the word. Every Guided card carries a glyph at 132 × 72: legs (one rope with two eyes, or 2 to 4 legs fanning from a masterlink), wire or chain, the ends, the fittings ("Nothing" has none). Selected = 2px blue border, Pale fill, blue text. A question seen for the first time shows nothing as picked: the answer Guided will use unless someone picks another carries a green "Usual" hint (the masterlink says "Usual for 4 legs"), and turns into a normal picked card once someone answers or the question is passed. Legs and Wire or chain have no usual answer. Wire ends show the four common ones (Thimble eye, Soft eye, Solid thimble, Plain) with a quiet "More ends…" button for the rest; a sling already using a rarer end opens with all of them. "Same for every leg / Different per leg" is not an answer, so it is a small two-way switch instead: 38px pill buttons on a Ground track with a Line border, the chosen side white with blue text and a 1.5px blue inset ring.
+Guided answers: 96px white cards, 12px radius, Line Strong border, a C&C Blue line glyph over the word. Every Guided card carries a glyph at 132 × 72: legs (one rope with two eyes, or 2 to 4 legs fanning from a masterlink), wire or chain, the ends, the fittings ("Nothing" has none). Selected = 2px blue border, Pale fill, blue text. A question seen for the first time shows nothing as picked: the answer Guided will use unless someone picks another carries a green "Usual" hint (the masterlink says "Usual for 4 legs"), and turns into a normal picked card once someone answers or the question is passed. Legs and Wire or chain have no usual answer. Wire ends show the four common ones (Thimble eye, Soft eye, Solid thimble, Plain) with a quiet "More ends…" button for the rest; a sling already using a rarer end opens with all of them. "Same for every leg / Different per leg" is not an answer, so it is a small two-way switch instead: 38px pill buttons on a Ground track with a Line border, the chosen side white with blue text and a 1.5px blue inset ring.
 
 ### Notes (materials and rules)
 In Guided, a question's notes wait for Next: the first press on a question with a Check or Suggestion shows its notes and stays, and the next press goes on; the button keeps its usual label ("Next: Length", "Finish drawing"). A Note alone never holds. Notes show straight away on a question visited again. Enter in any Guided field means Next. Rows of 14px text, 10px radius, icon + word + text: **Check** amber cream with a triangle; **Suggestion** Pale with blue text and a circled i; **Note** Ground with Ink 2. Materials sit in a plain ruled table above them. An item typed in because it isn't on the part lists carries a small amber caps NOT STOCK beside its name (the Picker shows the same under its field); the printed FW writes "*not stock" after it.
@@ -325,7 +329,7 @@ Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) str
 - **Do** keep every screen rule inside `@media screen`; print stays the paper form, untouched.
 - **Do** pair every colour state with a word or icon (WIRE/CHAIN, Check/Suggestion/Note, DRAWN tick).
 - **Do** keep targets at 40px or more (44px Guided nav), 8px corners on every control and 12px on every container.
-- **Do** use the 3px Wire Sky focus ring on every focusable element.
+- **Do** use the 3px C&C Blue focus ring on every focusable element.
 - **Do** bundle fonts and icons locally; inline SVG icons only.
 - **Do** keep the stamp animation behind a prefers-reduced-motion opt-out.
 
@@ -334,4 +338,4 @@ Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) str
 - **Don't** set large tracked caps (headings, questions, buttons) outside the sling tag.
 - **Don't** add hard offset shadows or a second shadow level.
 - **Don't** load fonts or assets from a CDN.
-- **Don't** colour the tag strip without the WIRE or CHAIN word on it.
+- **Don't** tell wire from chain by colour alone: the badge always says WIRE or CHAIN.

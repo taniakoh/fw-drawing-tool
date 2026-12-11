@@ -1,11 +1,8 @@
-# Prints the current public staging address (it changes each time the tunnel restarts).
-$Log = Join-Path $env:LOCALAPPDATA "fw-staging\logs\tunnel.log"
-for ($i = 0; $i -lt 30; $i++) {
-  if (Test-Path $Log) {
-    $m = Select-String -Path $Log -Pattern "https://[a-z0-9-]+\.trycloudflare\.com" | Select-Object -Last 1
-    if ($m) { Write-Host "Staging: $($m.Matches[0].Value)"; exit 0 }
-  }
-  Start-Sleep -Seconds 1
-}
-Write-Host "No tunnel address yet. Check $Log"
-exit 1
+# Prints the public staging address. With Tailscale Funnel it stays the same
+# unless the machine or tailnet is renamed in the Tailscale admin console.
+$Tailscale = (Get-Command tailscale -ErrorAction SilentlyContinue).Source
+if (-not $Tailscale) { $Tailscale = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe" }
+if (-not (Test-Path $Tailscale)) { Write-Host "Tailscale not found (see README)"; exit 1 }
+$Dns = (& $Tailscale status --json | ConvertFrom-Json).Self.DNSName
+if (-not $Dns) { Write-Host "Tailscale is not signed in."; exit 1 }
+Write-Host "Staging: https://$($Dns.TrimEnd('.'))"

@@ -276,10 +276,30 @@ describe("Esc closes the FW once nothing else uses it", () => {
     expect(await screen.findByRole("heading", { name: "Fabrication Worksheets" })).toBeTruthy();
   });
 
+  it("tucks away details opened by hovering, and stays on the FW", async () => {
+    const user = userEvent.setup();
+    await openSaved(user);
+    await user.hover(screen.getByRole("button", { name: /09\/0974/ }));
+    expect(screen.getByRole("group", { name: "FW details" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "FW details" })).toBeNull();
+    expect(location.pathname).toBe("/fw/1");
+  });
+
+  it("starts the discard question on Keep editing, so a reflex Enter loses nothing", async () => {
+    const user = userEvent.setup();
+    await openSaved(user);
+    await user.click(screen.getByRole("button", { name: /09\/0974/, expanded: false }));
+    await user.type(screen.getByDisplayValue("Altech"), " Pte");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await screen.findByRole("alertdialog", { name: "Discard your changes?" });
+    expect(document.activeElement?.textContent).toBe("Keep editing");
+  });
+
   it("closes the More menu first, then the FW", async () => {
     const user = userEvent.setup();
     await openSaved(user);
-    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: "More" }));
     expect(await screen.findByRole("dialog", { name: "More actions" })).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "More actions" })).toBeNull();
@@ -395,6 +415,57 @@ describe("A new FW asks the same question from every way out", () => {
   });
 });
 
+describe("When the server doesn't answer", () => {
+  it("says a save failed and keeps the changes, then confirms the next save", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "save").mockRejectedValueOnce(new Error("Failed to fetch"));
+    start("/fw/1");
+    await user.click(await screen.findByRole("button", { name: /09\/0974/, expanded: false }));
+    await user.type(screen.getByDisplayValue("Altech"), " Pte");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Couldn't save. Your changes are still here: check the connection and press Save again.");
+    expect(screen.getByRole("status").textContent).toBe("Unsaved changes");
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved as version 2")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says the list couldn't load, and Try again loads it", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "list").mockRejectedValueOnce(new Error("Failed to fetch"));
+    start("/");
+    expect((await screen.findByRole("alert")).textContent).toContain("The FWs couldn't be loaded.");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: "09/0974" })).toBeTruthy();
+  });
+
+  it("tells an unreachable server apart from an FW that doesn't exist", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "get").mockRejectedValueOnce(new Error("Failed to fetch"));
+    start("/fw/1");
+    expect(await screen.findByRole("heading", { name: "FW-1 couldn't be opened" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: /D\/O 09\/0974/ })).toBeTruthy();
+  });
+});
+
+describe("Version history", () => {
+  const twoVersions = () => fws.set(1, { ...fws.get(1)!, currentVersion: 2, versions: [
+    { version: 2, savedAt: "2026-11-30T11:00:00Z", note: "Saved" }, { version: 1, savedAt: "2026-11-30T10:00:00Z", note: "Created" }] });
+
+  it("won't revert over unsaved changes, and says why", async () => {
+    const user = userEvent.setup();
+    twoVersions();
+    start("/fw/1");
+    await user.click(await screen.findByRole("button", { name: /09\/0974/, expanded: false }));
+    await user.type(screen.getByDisplayValue("Altech"), " Pte");
+    await user.click(screen.getByRole("button", { name: "More" }));
+    expect(await screen.findByText("Save or discard your changes before going back to an older version.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Revert to this" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe("Printing", () => {
   it("builds the paper form only while printing", async () => {
     start("/fw/1");
@@ -413,11 +484,12 @@ describe("Printing", () => {
     start("/fw/1");
     await screen.findByRole("heading", { name: /D\/O 09\/0974/ });
     window.print = () => { window.dispatchEvent(new Event("beforeprint")); };
-    await user.click(screen.getByRole("button", { name: "More actions" }));
-    await user.click(await screen.findByRole("button", { name: "Print" }));
+    // Print is in the bar, not behind More
+    await user.click(screen.getByRole("button", { name: "Print" }));
     expect(document.querySelector(".fw-print__ver")?.textContent).toMatch(/^FW-1 · version 1 · printed \d+ \w{3}, \d+:\d\d [ap]m$/);
     act(() => { window.dispatchEvent(new Event("afterprint")); });
     expect(printed).toEqual([[1, 1]]);
+    await user.click(screen.getByRole("button", { name: "More" }));
     expect(await screen.findByText(/^Printed 25 Nov/)).toBeTruthy();
     // nothing changed yet: no note
     expect(screen.queryByText(/was printed/)).toBeNull();

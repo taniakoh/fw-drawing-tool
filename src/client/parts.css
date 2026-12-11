@@ -1,7 +1,7 @@
 /* The Part lists page. Screen only: it never prints. */
 @media screen {
   .parts h1 { font-size: var(--t-headline); font-weight: 600; letter-spacing: -0.01em; }
-  .parts__intro { max-width: 70ch; margin: 6px 0 22px; }
+  .parts__intro { max-width: 62ch; text-wrap: pretty; margin: 6px 0 22px; }
   .parts__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
   .parts__card { background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: var(--r-card); padding: 16px 18px; }
   .parts__card h2, .parts__card h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }

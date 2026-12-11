@@ -90,10 +90,15 @@ const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.c
 function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => void }) {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<FwSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    const t = setTimeout(() => void api.list(q).then(setRows), 150);
-    return () => clearTimeout(t);
-  }, [q]);
+    let live = true;
+    const t = setTimeout(() => {
+      api.list(q).then((r) => { if (live) { setRows(r); setFailed(false); } }, () => { if (live) setFailed(true); });
+    }, 150);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, attempt]);
   useEffect(() => { document.title = "Fabrication Worksheets"; }, []);
   return (
     <main className="page">
@@ -101,8 +106,18 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
         <h1>Fabrication Worksheets</h1>
         <Button variant="primary" icon="plus" onClick={onNew}>New FW</Button>
       </div>
-      <input className="search" placeholder="Search D/O No. or customer" value={q} onChange={(e) => setQ(e.target.value)} />
-      {rows === null ? null : rows.length === 0 ? (
+      <label className="list-find">
+        <span className="ui-label">Find an FW</span>
+        <input type="search" className="search" placeholder="D/O No. or customer" value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+      {failed ? (
+        <div className="list-failed" role="alert">
+          <p>The FWs couldn't be loaded. Check the connection and try again.</p>
+          <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+        </div>
+      ) : rows === null ? (
+        <p className="muted">Loading FWs…</p>
+      ) : rows.length === 0 ? (
         <p className="muted">{q ? `No FWs match "${q}".` : "No FWs yet."}</p>
       ) : (
         <table className="list">
@@ -138,7 +153,18 @@ function leavePrompt(fw: FwDetail | null): ConfirmOpts {
 
 function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSaved: (id: number) => void; onBack: () => void; onUnsavedChange: (ask: ConfirmOpts | null) => void }) {
   const [fw, setFw] = useState<FwDetail | null>(null);
-  const [missing, setMissing] = useState(false);
+  /** Opening the FW failed: "missing" (no such FW) or "offline" (the server didn't answer). */
+  const [loadError, setLoadError] = useState<"missing" | "offline" | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  /** What the last Save, Revert or Duplicate failed to do, in words; cleared by the next one that works. */
+  const [actionError, setActionError] = useState<string | null>(null);
+  /** The version the last Save made, shown for a moment beside Save. */
+  const [savedAs, setSavedAs] = useState<number | null>(null);
+  useEffect(() => {
+    if (savedAs === null) return;
+    const t = setTimeout(() => setSavedAs(null), 4000);
+    return () => clearTimeout(t);
+  }, [savedAs]);
   const [data, setData] = useState<FwData>(() => emptyFw(today()));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -152,8 +178,11 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     setDirty(false);
   }, []);
   useEffect(() => {
-    if (id !== undefined) api.get(id).then(load, () => setMissing(true));
-  }, [id, load]);
+    if (id === undefined) return;
+    setLoadError(null);
+    // the server answers a missing FW with 404; anything else means it couldn't be reached
+    api.get(id).then(load, (e: unknown) => setLoadError(e instanceof Error && e.message.startsWith("404") ? "missing" : "offline"));
+  }, [id, load, loadAttempt]);
   useEffect(() => {
     onUnsavedChange(dirty ? leavePrompt(fw) : null);
     return () => onUnsavedChange(null);
@@ -217,31 +246,50 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     setSel((n) => (n >= i ? Math.max(0, n - 1) : n));
   };
 
-  const run = async (fn: () => Promise<FwDetail>) => {
+  /** Runs Save, Revert or Duplicate. A failure keeps everything on screen as it was and says so (`failed`). */
+  const run = async (fn: () => Promise<FwDetail>, failed: string) => {
     setBusy(true);
     try {
       const d = await fn();
       load(d);
+      setActionError(null);
       onSaved(d.id);
+      return d;
+    } catch {
+      setActionError(failed);
+      return null;
     } finally {
       setBusy(false);
     }
   };
-  const save = () => run(() => (fw ? api.save(fw.id, data) : api.create(data)));
+  const save = async () => {
+    const d = await run(() => (fw ? api.save(fw.id, data) : api.create(data)),
+      `Couldn't ${fw ? "save" : "create the FW"}. Your changes are still here: check the connection and press ${fw ? "Save" : "Create FW"} again.`);
+    if (d) setSavedAs(d.currentVersion);
+  };
   const revert = async (v: number) => {
     if (!fw) return;
     const ok = await confirm({ title: `Revert to version ${v}?`, body: "This saves version " + v + " again as the newest version. Nothing is deleted: your current version stays in the history.", confirm: "Revert" });
-    if (ok) void run(() => api.revert(fw.id, v));
+    if (ok) void run(() => api.revert(fw.id, v), `Couldn't go back to version ${v}. Nothing changed: check the connection and try again.`);
   };
 
-  if (missing) {
+  if (loadError) {
     return (
       <>
         <AppTopbar onHome={onBack} />
         <main className="page">
-          <h1>FW-{id} not found</h1>
-          <p className="muted">This link doesn't match any FW. It may have been mistyped.</p>
-          <Button variant="primary" icon="back" onClick={onBack}>All FWs</Button>
+          {loadError === "missing" ? (<>
+            <h1>FW-{id} not found</h1>
+            <p className="muted">This link doesn't match any FW. It may have been mistyped.</p>
+            <Button variant="primary" icon="back" onClick={onBack}>All FWs</Button>
+          </>) : (<>
+            <h1>FW-{id} couldn't be opened</h1>
+            <p className="muted">The server didn't answer. Check the connection and try again.</p>
+            <div className="row">
+              <Button variant="primary" onClick={() => setLoadAttempt((n) => n + 1)}>Try again</Button>
+              <Button icon="back" onClick={onBack}>All FWs</Button>
+            </div>
+          </>)}
         </main>
       </>
     );
@@ -249,12 +297,13 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
 
   // The More menu: Print and Duplicate, then the version history. Save stays in the bar.
   const more = (<>
-    <div className="menu-actions">
-      <Button icon="print" disabled={dirty || !fw} onClick={() => window.print()} title={dirty ? "Save before printing" : undefined}>Print</Button>
-      {fw && <Button icon="copy" disabled={busy || dirty} onClick={() => void run(() => api.duplicate(fw.id))}>Duplicate</Button>}
-    </div>
+    {fw && <div className="menu-actions">
+      <Button icon="copy" disabled={busy || dirty} title={dirty ? "Save before duplicating" : undefined}
+        onClick={() => void run(() => api.duplicate(fw.id), "Couldn't duplicate this FW. Check the connection and try again.")}>Duplicate</Button>
+    </div>}
     {fw && (<>
       <p className="menu-label">Version history ({fw.versions.length})</p>
+      {dirty && fw.versions.length > 1 && <p className="menu-hint">Save or discard your changes before going back to an older version.</p>}
       <ol className="history-list">
         {fw.versions.map((v) => (
           <li key={v.version} className={v.version === fw.currentVersion ? "current" : ""}>
@@ -262,7 +311,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
             <div className="muted">{v.note}</div>
             {v.printedAt && <div className="history-list__printed"><Icon name="print" size={14} />Printed {fmtStamp(v.printedAt)}</div>}
             {v.version !== fw.currentVersion && (
-              <Button variant="quiet" disabled={busy} onClick={() => void revert(v.version)}>Revert to this</Button>
+              <Button variant="quiet" disabled={busy || dirty} onClick={() => void revert(v.version)}>Revert to this</Button>
             )}
           </li>
         ))}
@@ -273,9 +322,11 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
   return (
     <>
     <FwBar data={data} set={set} isNew={id === undefined} saved={!!fw} meta={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : null}
-      onHome={onBack} unsaved={dirty} more={more}
+      onHome={onBack} unsaved={dirty} more={more} savedAs={savedAs}
+      onPrint={fw ? () => window.print() : undefined} printBlocked={dirty}
       busy={busy} onSave={() => void save()} />
     <main className="page editor">
+      {actionError && <p className="ui-note ui-note--warn action-error no-print" role="alert"><Icon name="warn" /><span>{actionError}</span></p>}
       {fw && <PrintedNote fw={fw} dirty={dirty} />}
       <div className="layout no-print">
         <section className="sheet">
@@ -286,7 +337,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
                   <SlingEditor label={`Sling ${String.fromCharCode(65 + i)}`} sling={s} active={i === cur} onChange={(next) => setSlingDraft(i, next)}>
                   {/* the fields that print on the FW, apart from the drawing task above them */}
                   <div className="panel__section">
-                  <h4 className="panel__label no-print">On the printed FW</h4>
+                  <h3 className="panel__label no-print">On the printed FW</h3>
                   <label className="desc">
                     <span className="desc__label no-print">Description</span>
                     <textarea value={s.description} onChange={(e) => setSling(i, "description", e.target.value)} placeholder="Describe the sling: size, construction, terminations, length" />

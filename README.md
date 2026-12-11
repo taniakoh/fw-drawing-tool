@@ -26,17 +26,20 @@ npm run typecheck
 
 ## Staging
 
-Staging runs on the developer's Windows PC behind a Cloudflare quick tunnel (address changes on each restart). Needs `cloudflared`: either installed, or the portable exe (no admin) at `%LOCALAPPDATA%\fw-staging\bin\cloudflared.exe`:
+Staging runs on the developer's Windows PC and is published with Tailscale Funnel, at a fixed address `https://<machine>.<tailnet>.ts.net`. The address changes only if the machine or the tailnet is renamed in the Tailscale admin console, so choose both names before sharing the link.
+
+One-time setup (needs admin):
+
+1. `winget install Tailscale.Tailscale`, then sign in from the Tailscale tray icon.
+2. Optional: in the admin console, rename this machine (e.g. `fw-staging`) under **Machines** and choose a tailnet name under **DNS**.
+3. The first `deploy.ps1` prints a link to approve HTTPS and Funnel for the tailnet and waits until it is approved.
 
 ```
-New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\fw-staging\bin" | Out-Null
-Invoke-WebRequest https://github.com/cloudflare/cloudflared/releases/download/2026.10.7/cloudflared-windows-amd64.exe -OutFile "$env:LOCALAPPDATA\fw-staging\bin\cloudflared.exe"
+powershell -ExecutionPolicy Bypass -File scripts\staging\deploy.ps1   # build, install, start, publish, print address
+powershell -ExecutionPolicy Bypass -File scripts\staging\url.ps1      # print the address
+powershell -ExecutionPolicy Bypass -File scripts\staging\stop.ps1     # stop, turn Funnel off, remove the task
 ```
 
-```
-powershell -ExecutionPolicy Bypass -File scripts\staging\deploy.ps1   # build, install, start, print address
-powershell -ExecutionPolicy Bypass -File scripts\staging\url.ps1      # print current address
-powershell -ExecutionPolicy Bypass -File scripts\staging\stop.ps1     # stop and remove the tasks
-```
+The app runs as a scheduled task that also starts at logon. Tailscale keeps the Funnel setting across reboots. `tailscale funnel status` shows what is published.
 
 The staging copy and its database live in `%LOCALAPPDATA%\fw-staging`. Staging holds made-up data only.
