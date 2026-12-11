@@ -112,8 +112,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               <Heading slot="title" className="ui-dialog__title">{opts.title}</Heading>
               {opts.body && <div className="ui-dialog__body">{opts.body}</div>}
               <div className="ui-dialog__actions">
-                <button type="button" className="ui-btn ui-btn--secondary" onClick={() => close(false)}>{opts.cancel ?? "Cancel"}</button>
-                <button type="button" className={`ui-btn ${opts.danger ? "ui-btn--danger-solid" : "ui-btn--primary"}`} onClick={() => close(true)} autoFocus>{opts.confirm}</button>
+                {/* a destructive question starts on the safe answer, so a reflex Enter loses nothing */}
+                <button type="button" className="ui-btn ui-btn--secondary" onClick={() => close(false)} autoFocus={opts.danger}>{opts.cancel ?? "Cancel"}</button>
+                <button type="button" className={`ui-btn ${opts.danger ? "ui-btn--danger-solid" : "ui-btn--primary"}`} onClick={() => close(true)} autoFocus={!opts.danger}>{opts.confirm}</button>
               </div>
             </>}
           </Dialog>
@@ -183,12 +184,13 @@ export function TimeInput({ label, value, onChange, className }: { label: string
   );
 }
 
-/** An icon-only button that opens a panel of actions (the editor's More menu). `label` names it for screen readers. */
-export function IconPopoverButton({ label, icon, children }: { label: string; icon: IconName; children: ReactNode }) {
+/** A button that opens a panel of actions (the editor's More menu). With `text` it shows that word beside the icon;
+ *  without, it is icon-only and `label` names it. `label` always names the panel. */
+export function IconPopoverButton({ label, text, icon, children }: { label: string; text?: string; icon: IconName; children: ReactNode }) {
   return (
     <DialogTrigger>
-      <AriaButton className="ui-btn ui-btn--secondary ui-btn--icon" aria-label={label}>
-        <Icon name={icon} />
+      <AriaButton className={`ui-btn ui-btn--secondary${text ? "" : " ui-btn--icon"}`} aria-label={text ? undefined : label}>
+        <Icon name={icon} />{text}
       </AriaButton>
       <Popover className="ui-popover ui-popover--panel" placement="bottom end" offset={8}>
         <Dialog className="ui-panel ui-panel--menu" aria-label={label}>{children}</Dialog>

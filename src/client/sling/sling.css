@@ -182,7 +182,7 @@
     transition: background var(--dur) ease-out, border-color var(--dur) ease-out;
   }
   .cust-part[aria-pressed="true"] { background: var(--cc-pale); border-color: var(--cc-blue); color: var(--cc-blue); }
-  .cust-part:focus-visible { outline: 2px solid var(--cc-sky); outline-offset: 1px; }
+  .cust-part:focus-visible { outline: 2px solid var(--cc-blue); outline-offset: 1px; }
   .cust-part__glyph { width: 40px; height: 30px; flex-shrink: 0; color: var(--cc-blue); }
   .cust-part__glyph * { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   @media (hover: hover) and (pointer: fine) { .cust-part:hover { background: var(--cc-ground); } .cust-part[aria-pressed="true"]:hover { background: var(--cc-pale); } }

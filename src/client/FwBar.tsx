@@ -1,5 +1,5 @@
 // The FW editor's one bar: it replaces the app top bar on an FW, so the sling workspace gets the height.
-// C&C mark (back to the list) | the FW title, whose details drop down on hover and pin on click | Cancel/Close, Save and More.
+// C&C mark (back to the list) | the FW title, whose details drop down on hover and pin on click | Cancel/Close, Print, Save and More.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TEST_TICKS, type FwData } from "../shared/fw";
 import { IconPopoverButton } from "./ui/aria";
@@ -12,7 +12,7 @@ type Set = <K extends keyof FwData>(k: K, v: FwData[K]) => void;
 const fmt = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
 const missing = (d: FwData) => !d.doNo.trim() || !d.customer.trim();
 
-export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, onSave, more }: {
+export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, onSave, more, savedAs = null, onPrint, printBlocked = false }: {
   data: FwData;
   set: Set;
   /** a new FW not yet created: its details open pinned, since D/O No. and customer are needed to save */
@@ -27,8 +27,14 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
   busy: boolean;
   /** called by Save / Create FW once D/O No. and customer are filled in */
   onSave: () => void;
-  /** the More menu's contents: Print, Duplicate, version history */
+  /** the More menu's contents: Duplicate, version history */
   more: ReactNode;
+  /** the version the last Save made, shown for a moment where "Unsaved changes" was */
+  savedAs?: number | null;
+  /** Print, on a saved FW */
+  onPrint?: () => void;
+  /** unsaved changes: Print waits for Save (the "Unsaved changes" beside it says why) */
+  printBlocked?: boolean;
 }) {
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(isNew && missing(data));
@@ -49,12 +55,20 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
   // Pinned: Esc or a click outside closes it. Esc is marked as used, so the same press doesn't also close the FW.
   useEffect(() => {
     if (!pinned) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setPinned(false); } };
+    // closes it all the way, even with the pointer still over it
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setPinned(false); setHover(false); } };
     const onDown = (e: PointerEvent) => { if (job.current && !job.current.contains(e.target as Node)) setPinned(false); };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onDown); };
   }, [pinned]);
+  // Opened by hover only: Esc tucks it away too (and isn't also taken as "close the FW").
+  useEffect(() => {
+    if (pinned || !hover) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); window.clearTimeout(timer.current); setHover(false); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [pinned, hover]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   // Hover opens; leaving waits a moment so the pointer can cross the gap into the panel.
@@ -138,13 +152,15 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
       {meta && <span className="fw-bar__meta">{meta}</span>}
       <div className="fw-bar__right">
         <span className="staging">{envLabel}</span>
-        {unsaved && <span className="unsaved" role="status">{saved ? "Unsaved changes" : "Not created yet"}</span>}
+        {unsaved ? <span className="unsaved" role="status">{saved ? <>Unsaved<span className="unsaved__more"> changes</span></> : "Not created yet"}</span>
+          : savedAs !== null && <span className="saved-flag" role="status"><Icon name="check" size={14} />Saved as version {savedAs}</span>}
         {/* the way out, labelled so nobody has to guess that the C&C mark is one; it asks first if anything is unsaved */}
         <Button title={`${saved ? "Close" : "Cancel"} (Esc)`} disabled={busy} onClick={onHome}>{saved ? "Close" : "Cancel"}</Button>
+        {onPrint && <Button icon="print" disabled={busy || printBlocked} title={printBlocked ? "Save before printing" : undefined} onClick={onPrint}>Print</Button>}
         <Button variant="primary" icon="save" disabled={busy || nothingToSave} title={nothingToSave ? "No changes to save" : undefined} onClick={submit}>
           {saved ? "Save" : "Create FW"}
         </Button>
-        <IconPopoverButton label="More actions" icon="more">{more}</IconPopoverButton>
+        <IconPopoverButton label="More actions" text="More" icon="more">{more}</IconPopoverButton>
       </div>
     </header>
   );
