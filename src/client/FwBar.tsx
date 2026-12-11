@@ -12,7 +12,7 @@ type Set = <K extends keyof FwData>(k: K, v: FwData[K]) => void;
 const fmt = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
 const missing = (d: FwData) => !d.doNo.trim() || !d.customer.trim();
 
-export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, onSave, more, savedAs = null, onPrint, printBlocked = false }: {
+export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, onSave, history, savedAs = null, onPrint, printBlocked = false }: {
   data: FwData;
   set: Set;
   /** a new FW not yet created: its details open pinned, since D/O No. and customer are needed to save */
@@ -27,8 +27,8 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
   busy: boolean;
   /** called by Save / Create FW once D/O No. and customer are filled in */
   onSave: () => void;
-  /** the More menu's contents: Duplicate, version history */
-  more: ReactNode;
+  /** the History button's panel (saved FWs only): every version, with Revert */
+  history: ReactNode;
   /** the version the last Save made, shown for a moment where "Unsaved changes" was */
   savedAs?: number | null;
   /** Print, on a saved FW */
@@ -160,7 +160,7 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
         <Button variant="primary" icon="save" disabled={busy || nothingToSave} title={nothingToSave ? "No changes to save" : undefined} onClick={submit}>
           {saved ? "Save" : "Create FW"}
         </Button>
-        <IconPopoverButton label="More actions" icon="more">{more}</IconPopoverButton>
+        {history && <IconPopoverButton label="Version history" icon="history">{history}</IconPopoverButton>}
       </div>
     </header>
   );

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { api } from "./app.js";
-import { changeParts, createFw, duplicateFw, getFw, listFws, listParts, openDb, recordPrint, revertFw, saveFw } from "./repo.js";
+import { changeParts, createFw, deleteFw, duplicateFw, getFw, listFws, listParts, openDb, recordPrint, revertFw, saveFw } from "./repo.js";
 import { visibleLists, type PartListsData } from "../shared/parts.js";
 import { emptyFw } from "../shared/fw.js";
 import { layout, SAMPLE_SPECS } from "../shared/sling.js";
@@ -30,6 +30,19 @@ describe("FW versions", () => {
     expect(r.data.customer).toBe("Singmar");
     expect(r.versions[0]!.note).toBe("Reverted to version 1");
     expect(getFw(db, a.id)!.versions).toHaveLength(3);
+  });
+
+  it("deletes an FW with every version and print record, and nothing else", () => {
+    const db = openDb(":memory:");
+    const a = createFw(db, fw("09/0974", "Singmar"));
+    saveFw(db, a.id, fw("09/0974", "Singmar Pte"));
+    recordPrint(db, a.id, 2);
+    const b = createFw(db, fw("09/0953", "SMS"));
+    expect(deleteFw(db, a.id)).toBe(true);
+    expect(getFw(db, a.id)).toBeNull();
+    expect(listFws(db).map((s) => s.id)).toEqual([b.id]);
+    expect(getFw(db, b.id)!.versions).toHaveLength(1);
+    expect(deleteFw(db, a.id)).toBe(false);
   });
 
   it("duplicates into a new FW with its own history", () => {

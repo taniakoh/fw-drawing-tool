@@ -47,6 +47,15 @@ vi.mock("./api", () => ({
       fws.set(fw.id, fw);
       return fw;
     },
+    duplicate: async (id: number) => {
+      const fw = detail(Math.max(...fws.keys()) + 1, fws.get(id)!.data);
+      fws.set(fw.id, fw);
+      return fw;
+    },
+    remove: async (id: number) => {
+      if (!fws.delete(id)) throw new Error("404");
+      return { deleted: true };
+    },
   },
 }));
 
@@ -299,13 +308,13 @@ describe("Esc closes the FW once nothing else uses it", () => {
     expect(document.activeElement?.textContent).toBe("Keep editing");
   });
 
-  it("closes the More menu first, then the FW", async () => {
+  it("closes the history first, then the FW", async () => {
     const user = userEvent.setup();
     await openSaved(user);
-    await user.click(screen.getByRole("button", { name: "More actions" }));
-    expect(await screen.findByRole("dialog", { name: "More actions" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Version history" }));
+    expect(await screen.findByRole("dialog", { name: "Version history" })).toBeTruthy();
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "More actions" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Version history" })).toBeNull();
     expect(location.pathname).toBe("/fw/1");
 
     blur();
@@ -453,6 +462,37 @@ describe("When the server doesn't answer", () => {
   });
 });
 
+describe("Each FW's row menu on the list", () => {
+  it("duplicates an FW and opens the copy", async () => {
+    const user = userEvent.setup();
+    start("/");
+    await user.click(await screen.findByRole("button", { name: "Actions for D/O 09/0974" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Duplicate" }));
+    expect(await screen.findByRole("heading", { name: /D\/O 09\/0974/ })).toBeTruthy();
+    expect(location.pathname).toBe("/fw/2");
+    expect(fws.size).toBe(2);
+  });
+
+  it("deletes an FW for good only after asking, and opening the row isn't the menu's job", async () => {
+    const user = userEvent.setup();
+    start("/");
+    await user.click(await screen.findByRole("button", { name: "Actions for D/O 09/0974" }));
+    // the ⋮ menu opened; the FW didn't
+    expect(location.pathname).toBe("/");
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Delete D/O 09/0974?" });
+    expect(ask.textContent).toContain("all its saved versions are deleted for good. This can't be undone.");
+    await user.click(within(ask).getByRole("button", { name: "Keep it" }));
+    expect(fws.has(1)).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Actions for D/O 09/0974" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "Delete for good" }));
+    expect(fws.has(1)).toBe(false);
+    expect(await screen.findByText("No FWs yet.")).toBeTruthy();
+  });
+});
+
 describe("Version history", () => {
   const twoVersions = () => fws.set(1, { ...fws.get(1)!, currentVersion: 2, versions: [
     { version: 2, savedAt: "2026-11-30T11:00:00Z", note: "Saved" }, { version: 1, savedAt: "2026-11-30T10:00:00Z", note: "Created" }] });
@@ -463,7 +503,7 @@ describe("Version history", () => {
     start("/fw/1");
     await user.click(await screen.findByRole("button", { name: /09\/0974/, expanded: false }));
     await user.type(screen.getByDisplayValue("Altech"), " Pte");
-    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: "Version history" }));
     expect(await screen.findByText("Save or discard your changes before going back to an older version.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Revert to this" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -492,7 +532,7 @@ describe("Printing", () => {
     expect(document.querySelector(".fw-print__ver")?.textContent).toMatch(/^FW-1 · version 1 · printed \d+ \w{3}, \d+:\d\d [ap]m$/);
     act(() => { window.dispatchEvent(new Event("afterprint")); });
     expect(printed).toEqual([[1, 1]]);
-    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("button", { name: "Version history" }));
     expect(await screen.findByText(/^Printed 25 Nov/)).toBeTruthy();
     // nothing changed yet: no note
     expect(screen.queryByText(/was printed/)).toBeNull();
