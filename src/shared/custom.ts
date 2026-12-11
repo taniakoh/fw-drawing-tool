@@ -2,7 +2,7 @@
  * Custom drawing: the edits a requestor makes to a sling's Graph by hand. Pure functions, no UI.
  * A Guided drawing opened in Custom is edited here as it is: nothing is redrawn.
  */
-import { anchorPoint, CHAIN_START, end, endReach, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, clutchFollow, clutchOnLeg, withFitting, withTerm } from "./sling.js";
+import { anchorPoint, CANVAS, CHAIN_START, END_MARGIN, end, endReach, legReach, scaleOf, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, clutchFollow, clutchOnLeg, withFitting, withTerm } from "./sling.js";
 
 /** What can be selected in a drawing. An end is a leg's top ("a") or bottom ("b"). */
 export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
@@ -11,7 +11,7 @@ export type Point = { x: number; y: number };
 export const EMPTY_GRAPH: Graph = { nodes: [], legs: [] };
 
 /** The drawing area's coordinates: the same frame Guided lays slings out in. */
-export const CANVAS = { width: 600, height: 510 };
+export { CANVAS };
 
 /**
  * Keep a point far enough inside the drawing area that what is drawn there stays inside it: a masterlink's ring, or a
@@ -24,8 +24,6 @@ export function inside(p: Point, kind: "node" | "end"): Point {
   return { x: clamp(p.x, m.l, CANVAS.width - m.r), y: clamp(p.y, m.t, CANVAS.height - m.b) };
 }
 
-/** How far inside the drawing area's edge a leg end stays, so the rope end and fitting on it stay inside too. */
-const END_MARGIN = 48;
 
 /** A view of the drawing: the part of it on screen, in drawing coordinates. */
 export type View = { x: number; y: number; w: number; h: number };
@@ -257,29 +255,31 @@ export function stretchEnd(l: Leg, which: "a" | "b"): "a" | "b" | null {
 
 /**
  * A length drag, from the drawing as it was when the arrow was taken hold of: the pointer has moved `distance`
- * drawing units along the leg, away from its fixed end. The length changes a step for every UNITS_PER_STEP, and the
- * held end moves the same steps along the leg's own line.
+ * drawing units along the leg, away from its fixed end. The drawing is to scale within the sling (#70): the length
+ * changes by the metres the pointer has moved at that scale, in steps of LENGTH_STEP, and the held end follows the
+ * pointer along the leg's own line. It stops where the leg's parts would touch, or at the edge of the drawing, and
+ * past either only the number changes; letting go rescales the sling if it needs it (`toScale`). Before any leg
+ * has a length, a step is UNITS_PER_STEP.
  */
 export function dragLength(start: Graph, h: LengthHandle, distance: number): Graph {
-  const steps = Math.round(distance / UNITS_PER_STEP);
+  const s = scaleOf(start);
+  const reach = (l: Leg) => (stretchEnd(l, h.which) ? legReach(start, l, h.which) : null);
+  const legs = start.legs.filter((l) => h.legs.includes(l.id) && reach(l));
+  // drawing units per metre on a leg, and the steps the pointer has moved, read on the leg the arrow is drawn on
+  // (a shared dimension is drawn on its outer left leg)
+  const perMetre = (l: Leg) => (s ? reach(l)!.full * s : UNITS_PER_STEP / LENGTH_STEP);
+  const on = legs.reduce<Leg | null>((a, b) => (!a || reach(b)!.fixed.x + reach(b)!.ux * reach(b)!.drawn < reach(a)!.fixed.x + reach(a)!.ux * reach(a)!.drawn ? b : a), null);
+  if (!on) return start;
+  const steps = Math.round(distance / (perMetre(on) * LENGTH_STEP));
   let g = start;
-  for (const id of h.legs) {
-    const l = start.legs.find((x) => x.id === id);
-    if (!l) continue;
-    const which = stretchEnd(l, h.which);
-    if (!which) continue;
-    const fixed = anchorPoint(start, which === "a" ? l.b : l.a), held = anchorPoint(start, which === "a" ? l.a : l.b);
-    const drawn = Math.hypot(held.x - fixed.x, held.y - fixed.y) || 1;
-    const ux = (held.x - fixed.x) / drawn, uy = (held.y - fixed.y) / drawn;
-    // The drawing is not to scale: the leg stops shrinking where its end parts would touch and stops growing at the
-    // edge of the drawing area, and past either only the number changes. (A leg already outside those stays put.)
-    const shortest = Math.min(drawn, endReach(l.endA) + endReach(l.endB));
-    const longest = Math.max(drawn, reachToEdge(fixed, ux, uy));
-    const t = Math.min(longest, Math.max(shortest, drawn + steps * UNITS_PER_STEP));
-    const to = { x: Math.round(fixed.x + ux * t), y: Math.round(fixed.y + uy * t) };
+  for (const l of legs) {
+    const r = reach(l)!;
     // never below one step, so a drag never leaves a leg at "? m" (one with no length yet starts from 0)
     const length = Math.max(LENGTH_STEP, l.length + steps * LENGTH_STEP);
-    g = updateLeg(g, id, (x) => (which === "a" ? { ...x, a: to, length } : { ...x, b: to, length }));
+    // a leg already drawn past its limits stays put on that side
+    const t = Math.min(Math.max(r.full, r.drawn), Math.max(Math.min(r.least, r.drawn), r.drawn + (length - l.length) * perMetre(l)));
+    const to = { x: Math.round(r.fixed.x + r.ux * t), y: Math.round(r.fixed.y + r.uy * t) };
+    g = updateLeg(g, l.id, (x) => (r.which === "a" ? { ...x, a: to, length } : { ...x, b: to, length }));
   }
   return g;
 }
@@ -299,16 +299,10 @@ export function parseMetres(text: string): number | null {
 export const setLengths = (g: Graph, legs: string[], metres: number): Graph =>
   ({ ...g, legs: g.legs.map((l) => (legs.includes(l.id) ? { ...l, length: metres } : l)) });
 
-/** A length changed from the keyboard: the number only, the drawing stays as it is. Never below one step. */
+/** A length changed from the keyboard, by `by` metres. Never below one step. (CustomEditor redraws it to scale.) */
 export const nudgeLength = (g: Graph, legs: string[], by: number): Graph =>
   ({ ...g, legs: g.legs.map((l) => (legs.includes(l.id) ? { ...l, length: Math.max(LENGTH_STEP, l.length + by) } : l)) });
 
-/** How far from a point, along a direction, a leg end can go and stay inside the drawing area (as `inside` keeps it). */
-function reachToEdge(p: Point, ux: number, uy: number): number {
-  const m = END_MARGIN;
-  const along = (v: number, u: number, size: number) => (u > 1e-9 ? (size - m - v) / u : u < -1e-9 ? (m - v) / u : Infinity);
-  return Math.max(0, Math.min(along(p.x, ux, CANVAS.width), along(p.y, uy, CANVAS.height)));
-}
 
 /** Whether a target still exists in the drawing (after an undo or a delete). */
 export const exists = (g: Graph, t: Target | null): t is Target =>

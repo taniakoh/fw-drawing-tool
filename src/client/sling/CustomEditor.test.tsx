@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SlingDraft } from "../../shared/fw";
-import { layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
+import { anchorPoint, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
 import { ConfirmProvider } from "../ui/aria";
 import { SlingEditor } from "./SlingEditor";
 
@@ -508,5 +508,36 @@ describe("shortening clutches in Custom (#56)", () => {
     await user.click(screen.getByRole("button", { name: "Shackle" }));
     await user.click(screen.getByRole("img", { name: "Sling drawing" }));
     expect(document.querySelector(".cust__hint.is-warn")?.textContent).toBe("Draw a leg first, then put the shackle on one of its ends.");
+  });
+});
+
+describe("legs to scale in Custom (#70)", () => {
+  const span = (i: number) => {
+    const g = latest.drawing!.graph, l = g.legs[i]!;
+    const a = anchorPoint(g, l.a), b = anchorPoint(g, l.b);
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  };
+
+  it("draws a leg longer or shorter as its length is typed, and undo puts it back", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", lengths: [6, 3] }, "1 set")} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    const before = span(1);
+    await user.click(screen.getByRole("button", { name: /^Leg 2 length 3 m/ }));
+    await user.keyboard("{Control>}a{/Control}6{Enter}");
+    expect(span(1) / before).toBeCloseTo(2, 1);
+    expect(span(1)).toBeCloseTo(span(0), 0);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(span(1)).toBeCloseTo(before, 0);
+  });
+
+  it("redraws to scale from the arrow keys too", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", lengths: [6, 3] }, "1 set")} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    const before = span(1);
+    screen.getByRole("slider", { name: "Leg 2 length" }).focus();
+    await user.keyboard("{ArrowUp}{ArrowUp}"); // 3 to 4 m
+    expect(span(1) / before).toBeCloseTo(4 / 3, 1);
   });
 });

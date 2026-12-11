@@ -4,11 +4,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
   addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
-  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, UNITS_PER_STEP, updateLeg, WHOLE, ZOOM, zoomView,
+  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, ZOOM, zoomView,
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
-  anchorPoint, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, withFinish, NODE_LABEL, offered, TERM_LABEL, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
+  anchorPoint, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, toScale, withFinish, NODE_LABEL, offered, TERM_LABEL, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
   type Clutch, type End, type FittingKind, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
@@ -155,7 +155,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const drag = useRef<{ target: Target; moved: boolean; group: string } | null>(null);
   const drags = useRef(0);
   /** A length arrow held (#45): the drawing when it was taken hold of, where, and which way along the leg is longer. */
-  const lenDrag = useRef<{ h: LengthHandle; start: Graph; from: Point; along: Point; steps: number; group: string } | null>(null);
+  const lenDrag = useRef<{ h: LengthHandle; start: Graph; from: Point; along: Point; key: string; group: string } | null>(null);
   /** The length arrow last changed from the keyboard, kept focused if the change redraws its dimension. */
   const lenFocus = useRef<string | null>(null);
   /**
@@ -381,7 +381,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     set: (legs, metres) => {
       const nos = legs.map((id) => g.legs.findIndex((l) => l.id === id) + 1);
       const who = nos.length === 1 ? `Leg ${nos[0]} is` : nos.length === g.legs.length ? "Every leg is" : `Legs ${nos.join(", ")} are`;
-      edit(setLengths(g, legs, metres));
+      edit(toScale(g, setLengths(g, legs, metres)));
       setSay(`${who} now ${metres} m.`);
     },
     down: (e, h, along) => {
@@ -389,7 +389,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       e.stopPropagation();
       const from = at(e);
       if (!from) return;
-      lenDrag.current = { h, start: g, from, along, steps: 0, group: `drag${++drags.current}` };
+      lenDrag.current = { h, start: g, from, along, key: "", group: `drag${++drags.current}` };
       // on the drawing, not the arrow: the arrow is redrawn as the length changes
       svgRef.current?.setPointerCapture?.(e.pointerId);
     },
@@ -401,7 +401,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       const run = lenRun.current;
       const going = run && hist.current.group === run.group && h.legs.includes(run.legs[0]!) ? run : { ...h, group: `length:${lengthKey(h)}` };
       lenRun.current = going;
-      edit(nudgeLength(g, going.legs, by * (e.shiftKey ? LENGTH_BIG_STEP : LENGTH_STEP)), going.group);
+      edit(toScale(g, nudgeLength(g, going.legs, by * (e.shiftKey ? LENGTH_BIG_STEP : LENGTH_STEP)), h.which), going.group);
       lenFocus.current = `${going.legs[0]}|${going.which}`;
     },
   };
@@ -424,10 +424,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       const p = at(e);
       if (!p) return;
       const distance = (p.x - ld.from.x) * ld.along.x + (p.y - ld.from.y) * ld.along.y;
-      const steps = Math.round(distance / UNITS_PER_STEP);
-      if (steps === ld.steps) return;
-      ld.steps = steps;
-      dragTo(() => dragLength(ld.start, ld.h, distance));
+      const next = dragLength(ld.start, ld.h, distance);
+      // only when the length or the drawing changes: the pointer moves far more often than a step
+      const key = JSON.stringify(next.legs.filter((l) => ld.h.legs.includes(l.id)).map((l) => [l.length, l.a, l.b]));
+      if (key === ld.key) return;
+      ld.key = key;
+      dragTo(() => next);
       return;
     }
     const p0 = pan.current;
@@ -453,12 +455,13 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     if (t.type === "node") dragTo((from) => moveNode(from, t.id, p));
     else if (t.type === "end") dragTo((from) => moveEnd(from, t.id, t.which, p));
   };
-  /** A length arrow let go of, by the pointer or by the browser (the pointer taken away): the length stays where it got to. */
+  /** A length arrow let go of, by the pointer or by the browser (the pointer taken away): the length stays where it got to, the sling redrawn to scale. */
   const endLength = () => {
     const ld = lenDrag.current;
     if (!ld) return false;
     lenDrag.current = null;
-    endDrag(ld.group);
+    // let go: the sling rescaled if the drag took a leg off the drawing, or left the longest too short (#70)
+    endDrag(ld.group, (from) => toScale(ld.start, from, ld.h.which));
     return true;
   };
   const endPan = () => {
@@ -807,11 +810,11 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           {leg && details.type === "leg" && (<>
             <h3 className="cust__title">Leg {legNo}</h3>
             <label>Finished length (m)
-              <input type="number" min={0} step={0.5} value={leg.length || ""} onChange={(e) => panelEdit("length")(updateLeg(g, leg.id, (l) => ({ ...l, length: Number(e.target.value) })))} />
+              <input type="number" min={0} step={0.5} value={leg.length || ""} onChange={(e) => panelEdit("length")(toScale(g, updateLeg(g, leg.id, (l) => ({ ...l, length: Number(e.target.value) }))))} />
             </label>
             {/* chain takes no rope ends; a clipped eye's clips follow the rope */}
             <RopeFields rope={leg.rope} onChange={(r) => panelEdit("rope")(updateLeg(g, leg.id, (l) => ropeOnLeg(l, r, lists)))} />
-            {g.legs.length > 1 && <Button onClick={() => done(ropeForAll(g, leg.id, lists), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
+            {g.legs.length > 1 && <Button onClick={() => done(toScale(g, ropeForAll(g, leg.id, lists)), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
             {leg.rope.material === "chain" && (
               <ClutchFields leg={leg} onChange={(c) => panelEdit("clutch")(updateLeg(g, leg.id, (l) => {
                 const { clutch: _, ...rest } = l;
