@@ -491,6 +491,25 @@ describe("Each FW's row menu on the list", () => {
     expect(fws.has(1)).toBe(false);
     expect(await screen.findByText("No FWs yet.")).toBeTruthy();
   });
+
+  it("deletes the open FW from its top bar, after asking, and goes back to the list without asking about unsaved changes", async () => {
+    const user = userEvent.setup();
+    start("/fw/1");
+    await screen.findByRole("heading", { name: /D\/O 09\/0974/ });
+    // an unsaved change: Delete says it goes too, and leaving doesn't ask again
+    await user.click(screen.getByRole("button", { name: "Add sling" }));
+    await user.click(screen.getByRole("button", { name: "Delete FW" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Delete D/O 09/0974?" });
+    expect(ask.textContent).toContain("deleted for good, along with your unsaved changes. This can't be undone.");
+    await user.click(within(ask).getByRole("button", { name: "Keep it" }));
+    expect(fws.has(1)).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Delete FW" }));
+    await user.click(await screen.findByRole("button", { name: "Delete for good" }));
+    expect(fws.has(1)).toBe(false);
+    expect(await screen.findByText("No FWs yet.")).toBeTruthy();
+    expect(location.pathname).toBe("/");
+  });
 });
 
 describe("Version history", () => {
@@ -602,7 +621,7 @@ describe("Each sling's printed line, and removing a sling from the strip", () =>
     await user.click(screen.getByRole("button", { name: "Remove Sling A" }));
     await user.click(within(await screen.findByRole("alertdialog", { name: "Remove Sling A?" })).getByRole("button", { name: "Remove" }));
     // the chain sling is now Sling A, and an FW keeps at least one sling, so no bin
-    expect(screen.getByText("1 of 4")).toBeTruthy();
+    expect(screen.getByText("1 sling")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Remove Sling/ })).toBeNull();
   });
 });

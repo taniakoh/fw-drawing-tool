@@ -1,6 +1,6 @@
 # Deleting an FW deletes it for good, with all its versions
 
-Until now nothing in the tool deleted data: every save is a new version, reverting copies an old version forward, and saved versions were never removed. Staff asked for a way to get rid of FWs they don't want (mistakes, test entries, duplicates made by accident). We decided that **Delete removes the FW for good**: the FW row, every saved version and its print records, in one transaction. It is reached from the ⋮ menu on the FW's row in the list, and it asks first, saying plainly that all saved versions go and that it can't be undone ("Delete for good" / "Keep it").
+Until now nothing in the tool deleted data: every save is a new version, reverting copies an old version forward, and saved versions were never removed. Staff asked for a way to get rid of FWs they don't want (mistakes, test entries, duplicates made by accident). We decided that **Delete removes the FW for good**: the FW row, every saved version and its print records, in one transaction. It is reached from the ⋮ menu on the FW's row in the list and from the Delete FW bin in the open FW's bar, and it asks first, saying plainly that all saved versions go and that it can't be undone ("Delete for good" / "Keep it").
 
 The versioning rule still holds inside an FW: saving never overwrites a version, and reverting never removes one. Versions are only removed by deleting the whole FW.
 

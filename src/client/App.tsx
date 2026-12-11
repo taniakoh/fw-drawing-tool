@@ -274,6 +274,27 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     setSel((n) => (n >= i ? Math.max(0, n - 1) : n));
   };
 
+  /** Delete FW (top bar): for good, with every saved version (ADR 0003), so it asks first and names what goes. */
+  const deleteFw = async () => {
+    if (!fw) return;
+    const name = fw.data.doNo ? `D/O ${fw.data.doNo}` : `FW-${fw.id}`;
+    const ok = await confirm({
+      title: `Delete ${name}?`,
+      body: `${name}${fw.data.customer ? ` (${fw.data.customer})` : ""} and all its saved versions are deleted for good${dirty ? ", along with your unsaved changes" : ""}. This can't be undone.`,
+      confirm: "Delete for good", cancel: "Keep it", danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await api.remove(fw.id);
+      onUnsavedChange(null); // nothing left to save: leave without asking
+      onBack();
+    } catch {
+      setActionError(`Couldn't delete ${name}. Check the connection and try again.`);
+      setBusy(false);
+    }
+  };
+
   /** Runs Save, Revert or Duplicate. A failure keeps everything on screen as it was and says so (`failed`). */
   const run = async (fn: () => Promise<FwDetail>, failed: string) => {
     setBusy(true);
@@ -346,7 +367,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
   return (
     <>
     <FwBar data={data} set={set} isNew={id === undefined} saved={!!fw} meta={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : null}
-      onHome={onBack} unsaved={dirty} history={history} savedAs={savedAs}
+      onHome={onBack} unsaved={dirty} history={history} savedAs={savedAs} onDelete={fw ? () => void deleteFw() : undefined}
       onPrint={fw ? () => window.print() : undefined} printBlocked={dirty}
       busy={busy} onSave={() => void save()} />
     <main className="page editor">
@@ -427,33 +448,55 @@ function PrintedLine({ sling, onDescription, onQuantity }: { sling: FwData["slin
   );
 }
 
+/** A drawn sling's card: only what tells slings apart at a glance (size, legs, length, then quantity), big enough to read.
+ *  The full line, with construction or grade, is in its title. */
+function CardFacts({ drawing, quantity }: { drawing: NonNullable<FwData["slings"][number]["drawing"]>; quantity: string }) {
+  const legs = drawing.graph.legs;
+  const size = legs[0]?.rope.size;
+  const lens = [...new Set(legs.map((l) => l.length).filter(Boolean))];
+  const q = quantity.trim();
+  const n = legs.length;
+  const facts = [size ? `${size}mm` : "", `${n}-leg`, lens.length ? `${lens.join(" / ")} m` : ""].filter(Boolean).join(" · ");
+  return (
+    <span className="sling-card__facts">
+      <span className="sling-card__fact"><span className="sling-card__main">{facts}</span>{q && <span className="sling-card__qty">{facts ? " · " : ""}{/^\d/.test(q) ? `×${q}` : q}</span>}</span>
+    </span>
+  );
+}
+
 export function SlingStrip({ slings, current, onSelect, onAdd, onRemove }: { slings: FwData["slings"]; current: number; onSelect: (i: number) => void; onAdd: () => void; onRemove: (i: number) => void }) {
   return (
     <nav className="sling-strip no-print" aria-labelledby="sling-strip-label">
-      <p className="sling-strip__label" id="sling-strip-label">Slings on this FW <span>{slings.length} of {MAX_SLINGS}</span></p>
+      <p className="sling-strip__label" id="sling-strip-label">Slings on this FW <span>{slings.length} {slings.length === 1 ? "sling" : "slings"}</span></p>
       <div className="sling-strip__row">
       {slings.map((s, i) => {
         const status = s.drawing?.finished ? "Drawn" : s.drawing ? "In progress" : "Not drawn";
         const line = s.drawing?.finished ? drawingStamps(s.drawing, s.quantity).join(" · ") : s.description.trim() || (s.drawing ? (s.drawing.source === "custom" ? "Drawing in Custom" : "Answering questions") : "No details yet");
+        // the same Wire / Chain tag as the sling's header, once it's drawn
+        const item = s.drawing?.finished ? s.drawing.graph.legs[0]?.rope.material ?? null : null;
         return (
           <div key={i} className="sling-slot">
           <button type="button" className={`sling-card${i === current ? " is-on" : ""}`} aria-current={i === current ? "true" : undefined} onClick={() => onSelect(i)}>
             <span className="sling-card__head">
               <span className="sling-card__name">Sling {letter(i)}</span>
-              <span className={`sling-card__status is-${status === "Drawn" ? "done" : status === "In progress" ? "wip" : "none"}`}>{status === "Drawn" && <Icon name="check" size={12} />}{status}</span>
+              {item && <span className={`sling-card__item is-${item}`}>{item === "chain" ? "Chain" : "Wire"}</span>}
+              {/* a finished sling needs no word: only what's still to do is called out */}
+              {status !== "Drawn" && <span className={`sling-card__status is-${status === "In progress" ? "wip" : "none"}`}>{status}</span>}
             </span>
-            <span className="sling-card__line">{line}</span>
+            {s.drawing?.finished && s.drawing.graph.legs.length
+              ? <span className="sling-card__line" title={line}><CardFacts drawing={s.drawing} quantity={s.quantity} /></span>
+              : <span className="sling-card__line" title={line}>{line}</span>}
           </button>
-          {/* only on the sling on screen, so it's plain which one goes; an FW keeps at least one sling */}
+          {/* only on the sling on screen, so it's plain which one goes; an FW keeps at least one sling.
+              Deleting the whole FW is in the top bar. */}
           {i === current && slings.length > 1 && (
             <button type="button" className="sling-card__bin" aria-label={`Remove Sling ${letter(i)}`} title={`Remove Sling ${letter(i)}`} onClick={() => onRemove(i)}><Icon name="trash" /></button>
           )}
           </div>
         );
       })}
-      {slings.length < MAX_SLINGS
-        ? <button type="button" className="sling-card sling-card--add" onClick={onAdd}><Icon name="plus" />Add sling</button>
-        : <p className="sling-strip__full muted">An FW holds up to 4 slings. Start a second FW for more.</p>}
+      {/* an FW holds up to 4 slings: at 4, Add sling just goes */}
+      {slings.length < MAX_SLINGS && <button type="button" className="sling-card sling-card--add" onClick={onAdd}><Icon name="plus" />Add sling</button>}
       </div>
     </nav>
   );

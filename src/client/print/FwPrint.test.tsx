@@ -97,7 +97,7 @@ describe("Printed FW", () => {
 });
 
 describe("Sling limit", () => {
-  it("offers Add sling up to three, then refuses a fifth with the message at four", async () => {
+  it("offers Add sling up to three, and no more at four", async () => {
     const user = userEvent.setup();
     const blank = { description: "", quantity: "" };
     let added = 0;
@@ -106,6 +106,5 @@ describe("Sling limit", () => {
     expect(added).toBe(1);
     rerender(<SlingStrip slings={[blank, blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} onRemove={() => {}} />);
     expect(screen.queryByRole("button", { name: "Add sling" })).toBeNull();
-    expect(screen.getByText("An FW holds up to 4 slings. Start a second FW for more.")).toBeTruthy();
   });
 });
