@@ -371,6 +371,17 @@
   .sling.is-active > .ui-tag { display: flex; flex-direction: column; }
   /* one page: the drawing, then the strip under it; the whole page scrolls (no inner scroll box) */
   .page.editor .sheet { gap: 10px; }
+  /* 900px wide and up, or 700px tall and up (a tablet upright), the editor is at least one window (min 560px): the
+     selected sling stretches to fill it and the strip sits at the bottom, so a tall screen has no empty band under the
+     strip. Taller content still scrolls the page as one. */
+  @media (min-width: 900px), (min-height: 700px) {
+    .page.editor { display: flex; flex-direction: column; min-height: max(560px, calc(100dvh - var(--bar-h))); }
+    .page.editor:not(:has(.guided)) { padding-bottom: 20px; }
+    .page.editor > .layout, .page.editor .sheet, .page.editor .body, .page.editor .drawing,
+    .page.editor .sling.is-active, .page.editor .sling.is-active > .ui-tag:not(.is-full), .page.editor .sling.is-active > .ui-tag:not(.is-full) > .ui-tag__body { flex: 1 0 auto; }
+    .page.editor > .layout, .page.editor .body, .page.editor .drawing, .page.editor .sling.is-active { display: flex; flex-direction: column; align-items: stretch; }
+    .page.editor .sheet { grid-template-rows: minmax(0, 1fr) auto; }
+  }
 
   /* slim strip: label inline, one short card per sling */
   .sling-strip { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; }
