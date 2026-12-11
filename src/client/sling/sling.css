@@ -175,8 +175,7 @@
   /* a sling with only typed text (no drawing yet) keeps its printed line under the two choices */
   .ui-tag__body:has(.sling-start) .panel__section { margin-top: 24px; padding-top: 20px; }
   @media (min-width: 900px) {
-    /* the page scrolls as one, so the chooser takes most of a window (not all: the sling strip shows under it) */
-    .ui-tag__body:has(.sling-start) { min-height: clamp(220px, calc(100dvh - var(--bar-h) - 190px), 640px); }
+    /* the sling stretches to the window (ui.css, .page.editor); the chooser stays one compact group centred in it */
     /* .ui-tag__body in front keeps these ahead of the short-area rules above, as .sling-ws--start did in main */
     @media (min-height: 700px) {
       .ui-tag__body .sling-start .ui-choice--big {
