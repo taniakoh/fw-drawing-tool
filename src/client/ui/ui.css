@@ -503,6 +503,9 @@
 @media screen and (hover: hover) and (pointer: fine) {
   .ui-btn:hover:not(:disabled) { border-color: var(--cc-blue); background: var(--cc-pale); }
   .ui-btn--primary:hover:not(:disabled) { background: var(--cc-blue-deep); border-color: var(--cc-blue-deep); }
+  /* danger buttons stay red on hover: the plain button's pale blue would wash out the solid one's white text */
+  .ui-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--cc-danger) 8%, transparent); border-color: var(--cc-danger); }
+  .ui-btn--danger-solid:hover:not(:disabled) { background: var(--cc-danger-deep); border-color: var(--cc-danger-deep); }
   .ui-btn--quiet:hover:not(:disabled) { background: none; text-decoration: underline; }
   .ui-iconbtn:hover:not(:disabled) { border-color: var(--cc-blue); background: var(--cc-pale); }
   .ui-rowmenu:hover { border-color: transparent; color: var(--cc-blue); }
