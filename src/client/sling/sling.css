@@ -93,7 +93,6 @@
   }
   .guided__nav-in { max-width: calc(var(--page-max) - 2 * var(--page-pad)); margin: 0 auto; display: flex; align-items: center; gap: 16px; }
   .guided__nav-in > .ui-btn--primary { margin-left: auto; }
-  .guided__nav-where { font-size: var(--t-control); color: var(--cc-ink-2); font-variant-numeric: tabular-nums; }
   .page:has(.guided) { padding-bottom: calc(var(--h-control) + 18px); } /* clears the fixed Back / Next bar with a 12px gap */
   .guided__preview, .sling-done__drawing { position: sticky; top: 16px; }
   .guided__preview .pd-svg, .sling-done__drawing .pd-svg { max-height: 68vh; }
@@ -142,7 +141,7 @@
   .materials__qty-field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 10px; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .materials__qty-field input { width: 6em; font-size: var(--t-body); font-weight: 600; color: var(--cc-ink); }
   .materials__qty-field input:not([type="number"]) { width: 10em; }
-  @media (max-width: 600px) { .guided__nav { padding-inline: 16px; } .guided__nav-where { display: none; } }
+  @media (max-width: 600px) { .guided__nav { padding-inline: 16px; } }
 }
 
 /* Before a method is picked (main #32's start screen): "How do you want to draw this sling?", Guided and Custom side by side.

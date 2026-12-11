@@ -376,7 +376,7 @@
   .sling-strip__label { margin: 0; font-size: var(--t-caps); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-ink-2); white-space: nowrap; }
   .sling-strip__label span { margin-left: 6px; font-weight: 500; letter-spacing: 0; text-transform: none; }
   /* each card sits in a slot, so the selected one can carry its bin beside (not inside) the card's own button */
-  .sling-slot { position: relative; flex: 1 1 200px; min-width: 150px; max-width: 260px; display: flex; }
+  .sling-slot { position: relative; flex: 1 1 220px; min-width: 150px; max-width: 300px; display: flex; }
   .sling-card {
     flex: 1 1 auto; min-width: 0; display: grid; grid-template-rows: auto auto; gap: 0; padding: 6px 10px; text-align: left;
     background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: var(--r-card); color: var(--cc-ink); font: inherit; cursor: pointer;
@@ -385,14 +385,21 @@
   .sling-card.is-on { border-color: var(--cc-blue); box-shadow: inset 0 0 0 1px var(--cc-blue); background: var(--cc-pale); }
   .sling-slot:has(.sling-card__bin) .sling-card { padding-right: 48px; }
   .sling-card__bin { position: absolute; top: 50%; right: 4px; translate: 0 -50%; display: grid; place-items: center; width: var(--h-control); height: var(--h-control); padding: 0; border: 0; border-radius: var(--r-control); background: none; color: var(--cc-danger); cursor: pointer; transition: background-color var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
-  .sling-card__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--t-control); }
+  .sling-card__head { display: flex; align-items: center; gap: 8px; font-size: var(--t-control); }
+  /* the header's Wire / Chain tag, made small */
+  .sling-card__item { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; padding: 0 6px; border-radius: 3px; border: 1px solid currentColor; line-height: 16px; }
+  .sling-card__item.is-wire { color: #0a5d93; }
+  .sling-card__item.is-chain { color: var(--cc-blue); }
   .sling-card__name { font-weight: 600; }
-  .sling-card__status { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-label); color: var(--cc-ink-2); }
-  .sling-card__status.is-done { color: var(--cc-ok); font-weight: 600; }
+  .sling-card__status { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-label); color: var(--cc-ink-2); }
   .sling-card__status.is-wip { color: var(--cc-warn-ink); }
   .sling-card__line { font-size: var(--t-label); color: var(--cc-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* a drawn sling: size · legs · length · qty, big enough to read at a glance */
+  .sling-card__facts { display: flex; min-width: 0; }
+  .sling-card__fact { display: flex; flex-wrap: wrap; height: 1lh; overflow: hidden; min-width: 0; white-space: pre; font-size: var(--t-control); font-weight: 600; color: var(--cc-ink); font-variant-numeric: tabular-nums; }
+  .sling-card__main { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sling-card__qty { flex: none; font-weight: 500; color: var(--cc-ink-2); } /* short of room, the quantity wraps onto the hidden second line, whole or not at all; the title still has it */
   .sling-card--add { flex: 0 0 120px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; border-style: dashed; border-color: var(--cc-line-strong); color: var(--cc-blue); font-weight: 600; font-size: var(--t-control); }
-  .sling-strip__full { flex: 0 1 30ch; min-width: 16ch; align-self: center; margin: 0 8px; font-size: var(--t-label); line-height: 1.35; }
 
   @media (max-width: 860px) {
     .page { padding: 20px 16px 96px; }
@@ -492,6 +499,7 @@
   .sling-card:hover { border-color: var(--cc-line-strong); }
   .sling-card--add:hover { background: var(--cc-pale); border-color: var(--cc-blue); }
   .sling-card__bin:hover { background: color-mix(in srgb, var(--cc-danger) 8%, transparent); }
+  .fw-bar__delete { color: var(--cc-danger); }
   table.list tbody tr:hover { background: var(--cc-pale); }
   .ticks .ui-chip:hover { border-color: var(--cc-blue); }
   .ui-dt:hover:not([data-focus-within]) { border-color: var(--cc-line-strong); }

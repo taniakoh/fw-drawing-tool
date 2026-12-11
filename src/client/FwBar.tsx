@@ -12,7 +12,7 @@ type Set = <K extends keyof FwData>(k: K, v: FwData[K]) => void;
 const fmt = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
 const missing = (d: FwData) => !d.doNo.trim() || !d.customer.trim();
 
-export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, onSave, history, savedAs = null, onPrint, printBlocked = false }: {
+export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, onSave, history, savedAs = null, onPrint, printBlocked = false, onDelete }: {
   data: FwData;
   set: Set;
   /** a new FW not yet created: its details open pinned, since D/O No. and customer are needed to save */
@@ -35,6 +35,8 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
   onPrint?: () => void;
   /** unsaved changes: Print waits for Save (the "Unsaved changes" beside it says why) */
   printBlocked?: boolean;
+  /** Delete FW, on a saved FW: the whole worksheet and its versions (a single sling is removed from its card) */
+  onDelete?: () => void;
 }) {
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(isNew && missing(data));
@@ -161,6 +163,7 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
           {saved ? "Save" : "Create FW"}
         </Button>
         {history && <IconPopoverButton label="Version history" icon="history">{history}</IconPopoverButton>}
+        {onDelete && <Button className="fw-bar__delete ui-btn--icon" icon="trash" disabled={busy} aria-label="Delete FW" title="Delete FW" onClick={onDelete} />}
       </div>
     </header>
   );

@@ -705,7 +705,6 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
           <nav className="guided__nav no-print" aria-label={`${label} steps`}>
             <div className="guided__nav-in">
               {step > 0 && <Button size="big" icon="back" onClick={() => setStepId(steps[step - 1]!)}>Back</Button>}
-              <span className="guided__nav-where">{label} · Step {step + 1} of {steps.length}</span>
               {/* Legs and Wire or chain move on when picked; Next shows there only when coming back to them. */}
               {needSize && <span className="guided__nav-wait">Pick a size to go on</span>}
               {canGo && (
