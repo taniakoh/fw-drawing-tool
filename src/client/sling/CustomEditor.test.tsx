@@ -275,7 +275,7 @@ describe("Custom drawing", () => {
     render(<Harness start={finishedGuided()} />);
     expect(screen.queryAllByRole("slider")).toHaveLength(0); // Guided's drawing has no handles
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    expect(screen.getByText(/Drag a length arrow to change the length/)).toBeTruthy();
+    expect(screen.getByText(/Drag a length arrow, or click a length to type it/)).toBeTruthy();
     // a free leg: either arrow
     expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length, top end", "Leg 1 length, bottom end"]);
     const arrow = screen.getByRole("slider", { name: "Leg 1 length, bottom end" });
@@ -334,6 +334,70 @@ describe("Custom drawing", () => {
     expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([3.5, 3]);
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([2, 3]);
+  });
+});
+
+describe("typing a length onto the drawing in Custom (#69)", () => {
+  const lengthButton = (name: RegExp) => screen.getByRole("button", { name });
+  const box = () => screen.getByRole("textbox", { name: /metres$/ }) as HTMLInputElement;
+
+  it("opens a box in place of a length, already selected, and Enter sets it as one undo step", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided()} />);
+    expect(screen.queryByRole("button", { name: /type a length/ })).toBeNull(); // Guided's drawing isn't typed into
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    await user.click(lengthButton(/^Leg 1 length 4 m: type a length$/));
+    expect(box().value).toBe("4");
+    expect(document.activeElement).toBe(box());
+    await user.keyboard("{Control>}a{/Control}6.5{Enter}");
+    expect(latest.drawing!.graph.legs[0]!.length).toBe(6.5);
+    expect(screen.queryByRole("textbox", { name: /metres$/ })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Leg 1 is now 6.5 m.");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(latest.drawing!.graph.legs[0]!.length).toBe(4);
+  });
+
+  it("types into \"? m\" from the keyboard, and sets every leg a shared dimension stands for", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, lengths: [0, 0, 0, 0] }, "2 sets")} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    lengthButton(/^Every leg's length \? m/).focus();
+    await user.keyboard("{Enter}");
+    expect(box().value).toBe("");
+    await user.keyboard("3,5 mtr{Enter}");
+    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([3.5, 3.5, 3.5, 3.5]);
+  });
+
+  it("sets an inner leg's label (Ho Lee A), and leaves the length as it was on Esc", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided(SAMPLE_SPECS.holeeA, "1 set")} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    const before = latest.drawing!.graph.legs.map((l) => l.length);
+    await user.click(lengthButton(/^Leg 2 length/));
+    await user.keyboard("{Control>}a{/Control}9{Escape}");
+    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual(before);
+    expect(screen.queryByRole("textbox", { name: /metres$/ })).toBeNull();
+    // Esc in the box closes it only: the drawing is still open and nothing else is let go of
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    await user.click(lengthButton(/^Leg 2 length/));
+    await user.keyboard("{Control>}a{/Control}9{Enter}");
+    expect(latest.drawing!.graph.legs[1]!.length).toBe(9);
+  });
+
+  it("refuses anything but a length above zero, and says why", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided()} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    await user.click(lengthButton(/^Leg 1 length/));
+    for (const wrong of ["abc", "0", "-2"]) {
+      await user.keyboard(`{Control>}a{/Control}${wrong}{Enter}`);
+      expect(screen.getByRole("alert").textContent).toBe("Type a length in metres, e.g. 2.5");
+      expect(box().getAttribute("aria-invalid")).toBe("true");
+      expect(latest.drawing!.graph.legs[0]!.length).toBe(4);
+    }
+    // typing again clears the message
+    await user.keyboard("{Backspace}");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

@@ -284,6 +284,21 @@ export function dragLength(start: Graph, h: LengthHandle, distance: number): Gra
   return g;
 }
 
+/**
+ * A length typed onto the drawing (#69), in metres: "2.5", "2,5", "2.5 m", "2.5 mtr". Null for anything else, or for
+ * nothing above zero.
+ */
+export function parseMetres(text: string): number | null {
+  const m = text.trim().match(/^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(?:m|mtr|mtrs|metres?|meters?)?$/i);
+  if (!m) return null;
+  const v = Number(m[1]!.replace(",", "."));
+  return v > 0 ? Math.round(v * 100) / 100 : null;
+}
+
+/** Set the finished length of these legs. */
+export const setLengths = (g: Graph, legs: string[], metres: number): Graph =>
+  ({ ...g, legs: g.legs.map((l) => (legs.includes(l.id) ? { ...l, length: metres } : l)) });
+
 /** A length changed from the keyboard: the number only, the drawing stays as it is. Never below one step. */
 export const nudgeLength = (g: Graph, legs: string[], by: number): Graph =>
   ({ ...g, legs: g.legs.map((l) => (legs.includes(l.id) ? { ...l, length: Math.max(LENGTH_STEP, l.length + by) } : l)) });
