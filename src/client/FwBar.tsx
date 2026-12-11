@@ -56,7 +56,7 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
   useEffect(() => {
     if (!pinned) return;
     // closes it all the way, even with the pointer still over it
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setPinned(false); setHover(false); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); window.clearTimeout(timer.current); setPinned(false); setHover(false); } };
     const onDown = (e: PointerEvent) => { if (job.current && !job.current.contains(e.target as Node)) setPinned(false); };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown);
@@ -71,10 +71,11 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
   }, [pinned, hover]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  // Hover opens; leaving waits a moment so the pointer can cross the gap into the panel.
-  const enter = () => { window.clearTimeout(timer.current); setHover(true); };
+  // Hover opens after a short pause, so crossing the bar on the way to Print or Save doesn't flash the panel over the
+  // drawing; leaving waits a moment so the pointer can cross the gap into the panel.
+  const enter = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setHover(true), 120); };
   const leave = () => { timer.current = window.setTimeout(() => setHover(false), 200); };
-  const close = () => { setPinned(false); setHover(false); };
+  const close = () => { window.clearTimeout(timer.current); setPinned(false); setHover(false); };
 
   const title = data.doNo ? `D/O ${data.doNo}` : saved ? "No D/O No." : "New FW";
   const needDoNo = !data.doNo.trim();

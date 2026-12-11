@@ -282,7 +282,8 @@ describe("Esc closes the FW once nothing else uses it", () => {
     const user = userEvent.setup();
     await openSaved(user);
     await user.hover(screen.getByRole("button", { name: /09\/0974/ }));
-    expect(screen.getByRole("group", { name: "FW details" })).toBeTruthy();
+    // opens after a short pause, so passing over the title doesn't flash it
+    expect(await screen.findByRole("group", { name: "FW details" })).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("group", { name: "FW details" })).toBeNull();
     expect(location.pathname).toBe("/fw/1");

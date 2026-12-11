@@ -196,7 +196,7 @@ C&C's website blues on a cool near-white, with amber reserved for checks and gre
 
 ### Secondary
 - **Wire Sky** (cc-sky): the selected part in Custom. The WIRE badge itself is a deeper sky (wire-badge) so it reads on white.
-- **Pale Selection Blue** (cc-pale): hover wash, selected chips and choice cards, Suggestion notes, the halo around the current step.
+- **Pale Selection Blue** (cc-pale): hover wash on buttons, selected chips and choice cards (a choice card's hover is the blue border only, so hover never looks picked), Suggestion notes, the halo around the current step.
 - **Focus Halo** (focus-halo): input focus ring and text selection.
 
 ### Tertiary (status)
@@ -245,7 +245,7 @@ Custom is three columns: the parts list (210px; Top, Legs, Rope ends, Fittings, 
 
 Full screen: every sling tag has a Full screen button at the right of its strip (secondary, the fullscreen icon). It makes that same tag fill the window (fixed, no border or radius, over the FW bar), so nothing in it starts over: the strip names the sling (the sling tabs are out of sight) and its Full screen button becomes "Exit full screen"; Guided (with its Back / Next bar), the finished drawing with its materials, or Custom fills the rest, Custom fitted again to the bigger area (and again on the way out). The FW's own fields (description, quantity, remove) stay on the FW. The rest of the page is inert meanwhile, so focus and clicks stay inside; pop-up lists and confirm dialogs still work. Exit full screen or Esc returns to the FW with focus back on the Full screen button; in Custom, Esc first cancels a part being placed or lets go of the selection, and only the next Esc leaves. Full screen has no All FWs of its own: Exit full screen leads back to the bar.
 
-**Editor hierarchy** (what the eye should land on, in order): 1) the selected sling: its head ("Sling A" 16px/600, spec line) and the panel's current task (task title or Guided question, one primary button); 2) Save, the only filled button in the bar, with the amber dot + "Unsaved changes" beside it; 3) the slim sling strip; 4) the FW title and its summary in the bar, with the job details one hover away; 5) reference info (FW number, version, field labels) in Ink 2. A drawn sling's side panel runs task → "PRINTED LINE" (caps label over a 1px line): the line as it prints on a Ground tint, "… – Qty: 2 sets", with a quiet Edit (pencil) that swaps it for a textarea and Done; an empty line is a textarea straight away. A hint under it: "Prints beside the drawing on the FW. Guided writes it when you finish; edit it to say something else." Quantity is set only in Guided's last question and on the Materials list. The printed line hides during Guided and Custom. Removing a sling is the bin on its strip card, not a panel button.
+**Editor hierarchy** (what the eye should land on, in order): 1) the selected sling: its head ("Sling A" 16px/600, spec line) and the panel's current task (task title or Guided question, one primary button); 2) Save, the only filled button in the bar, with the amber dot + "Unsaved changes" beside it; 3) the slim sling strip; 4) the FW title and its summary in the bar, with the job details one hover away; 5) reference info (FW number, version, field labels) in Ink 2. A drawn sling's side panel runs, top to bottom: the actions (Change answers, Edit in Custom), then "PRINTED LINE" (caps label over a 1px line): the line as it prints on a Ground tint, "… – Qty: 2 sets", with a quiet Edit (pencil) that swaps it for a textarea and Done (an empty line is a textarea straight away) and the hint "Prints beside the drawing on the FW. Guided writes it when you finish; edit it to say something else.", then Materials and Notes. Quantity is set only in Guided's last question and on the Materials list. The printed line hides during Guided and Custom. Removing a sling is the bin on its strip card, not a panel button.
 
 ## Elevation & Depth
 
@@ -339,3 +339,12 @@ Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) str
 - **Don't** add hard offset shadows or a second shadow level.
 - **Don't** load fonts or assets from a CDN.
 - **Don't** tell wire from chain by colour alone: the badge always says WIRE or CHAIN.
+
+## Motion and feedback (screen)
+
+- One easing everywhere: `--ease-out`, 150ms (`--dur`) for state changes. Colour, border and fill changes fade; nothing snaps.
+- Press: buttons, the back button, the FW title, the bin and the Same / Different switch scale to 0.96 while pressed; the wide strip cards to 0.98. The big start cards and list rows don't move.
+- The ⋮ menu and dropdown lists grow from their trigger (opacity 0 and scale 0.97 to 1, 150ms); they leave faster (100ms fade). The job details panel settles 4px down from the title as it fades in, and opens only after a 120ms pause, so passing over the title on the way to Save doesn't flash it. "Unsaved changes" / "Saved as version n" fade in.
+- Tag stamps play once, when a spec is first answered (Web Animations, `motion.ts`), never again on switching slings. Reduced motion: stamps don't animate, menus only fade, the details panel doesn't move.
+- Hover rules live in the mouse-only block (`hover: hover` and `pointer: fine`), so taps on a tablet don't leave hover stuck.
+- "Draw in Custom" under Other shape is an Ink 2 hint: green is kept for "Usual" and done.

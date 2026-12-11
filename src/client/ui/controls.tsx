@@ -54,14 +54,16 @@ export function Note({ level, children }: { level: "warn" | "suggest" | "info" |
 }
 
 /** A big selectable card: Guided/Custom, wire/chain, part shapes. */
-export function ChoiceCard({ selected, onSelect, title, description, glyph, hint, disabled }: {
-  selected?: boolean; onSelect: () => void; title: ReactNode; description?: ReactNode; glyph?: ReactNode; hint?: ReactNode; disabled?: boolean;
+export function ChoiceCard({ selected, onSelect, title, description, glyph, hint, plainHint, disabled }: {
+  selected?: boolean; onSelect: () => void; title: ReactNode; description?: ReactNode; glyph?: ReactNode; hint?: ReactNode;
+  /** the hint points elsewhere ("Draw in Custom") rather than marking the usual answer, so it isn't green */
+  plainHint?: boolean; disabled?: boolean;
 }) {
   return (
     <button type="button" className={`ui-choice${selected ? " is-on" : ""}${description ? " ui-choice--big" : ""}`} aria-pressed={selected ?? false} onClick={onSelect} disabled={disabled}>
       {glyph && <span className="ui-choice__glyph" aria-hidden="true">{glyph}</span>}
       <span className="ui-choice__title">{title}</span>
-      {hint && <span className="ui-choice__hint">{hint}</span>}
+      {hint && <span className={`ui-choice__hint${plainHint ? " ui-choice__hint--plain" : ""}`}>{hint}</span>}
       {description && <span className="ui-choice__desc">{description}</span>}
     </button>
   );
@@ -104,7 +106,7 @@ export type Stamp = { key: string; text: string };
 /** The sling ID tag: a card whose head strip shows what the sling is so far. */
 export function SlingTag({ label, showLabel, item, stamps, done, actions, children, className, tagRef }: {
   label: string;
-  /** Name the sling in the strip, when the sling tabs that normally name it are out of sight (full screen). */
+  /** Name the sling in its head strip ("Sling A"): the editor always does, so the sling on screen says which it is. */
   showLabel?: boolean;
   className?: string;
   tagRef?: Ref<HTMLElement>;

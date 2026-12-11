@@ -457,6 +457,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     : spec && !answered.has("item") ? null : spec ? spec.rope.material : null;
 
   let body: React.ReactNode;
+  /** the finished-sling view, whose side panel carries the FW's own fields (the printed line) */
+  let doneView = false;
   if (!drawing && method === null) {
     body = (
       <div className="sling-start">
@@ -532,7 +534,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                   <ChoiceCard key={n} selected={!usual && spec.legs === n} onSelect={() => { const s = withLegs(spec, n); answerAndAdvance(s, { quantity: qtyText(s.qty, s.unit) }); }} title={`${n} ${n === 1 ? "leg" : "legs"}`} glyph={legsGlyph(n)} />
                 ))}
                 {/* anything Guided doesn't ask about: draw it by hand */}
-                <ChoiceCard onSelect={() => void otherShape()} title="Other shape" hint="Draw in Custom"
+                <ChoiceCard onSelect={() => void otherShape()} title="Other shape" hint="Draw in Custom" plainHint
                   glyph={glyphBox(<g><ellipse cx={-14} cy={-14} rx={4} ry={5.5} /><line x1={-14} y1={-8} x2={-24} y2={18} className="pd-rope" /><line x1={-14} y1={-8} x2={14} y2={0} className="pd-rope" /><line x1={14} y1={0} x2={24} y2={18} className="pd-rope" /></g>, "-34 -26 68 52", true)} />
               </Choices>
             </>)}
@@ -697,26 +699,29 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
       </div>
     );
   } else if (drawing) {
+    doneView = true;
     body = (
       <div className={`sling-done${(spec?.legs ?? drawing.graph.legs.length) === 1 ? " sling-done--one" : ""}`}>
         {/* Same frame as Guided, so the drawing and its labels keep their size when the sling is finished. */}
         <div className="sling-done__drawing"><SlingSvg graph={drawing.graph} viewBox={spec ? steadyViewBox(spec.legs) : undefined} /></div>
+        {/* what you do next, then what prints, then what it's made of */}
         <div className="sling-done__side">
+          <div className="row sling-done__actions">
+            {spec && <Button onClick={() => void changeAnswers()}>Change answers</Button>}
+            <Button onClick={editInCustom}>Edit in Custom</Button>
+          </div>
+          {!full && children}
           <MaterialsList graph={drawing.graph} quantity={sling.quantity}
             qtyField={<QtyField spec={drawing.source === "guided" ? spec : null} quantity={sling.quantity}
               onSpec={(s) => setSpec(s, { quantity: qtyText(s.qty, s.unit) })} onText={(q) => onChange({ ...sling, quantity: q })} />} />
           <RuleNotes label="Notes" notes={notes} onFix={applyFix} onGoto={gotoFor} />
-          <div className="row">
-            {spec && <Button onClick={() => void changeAnswers()}>Change answers</Button>}
-            <Button onClick={editInCustom}>Edit in Custom</Button>
-          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} className={full ? "is-full" : undefined} showLabel={full} tagRef={setTagEl}
+    <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} className={full ? "is-full" : undefined} showLabel tagRef={setTagEl}
       actions={<>
         {actions}
         <Button ref={fullBtn} className="no-print ui-tag__full" icon={full ? "exitFullscreen" : "fullscreen"} onClick={() => setFull(!full)}
@@ -725,8 +730,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
         </Button>
       </>}>
       <div className="no-print">{body}</div>
-      {/* The FW's own fields stay on the FW: full screen is for the drawing. */}
-      {!full && children}
+      {/* The FW's own fields stay on the FW: full screen is for the drawing. A drawn sling shows them in its side panel. */}
+      {!full && !doneView && children}
     </SlingTag>
   );
 }
