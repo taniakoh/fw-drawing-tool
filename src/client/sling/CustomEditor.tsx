@@ -3,7 +3,7 @@
 // With the keyboard, pressing a part places it in a sensible spot (or on the selected leg end).
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
+  addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, endAt, endUnder, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
   legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, zoomPercent, zoomTo, zoomView,
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
@@ -364,9 +364,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     edit(next, group);
   };
 
-  const onItemDown = (e: RPointerEvent, target: Target) => {
+  const onItemDown = (e: RPointerEvent, hit: Target) => {
     if (tool) return; // placing: the drawing's own handler takes the click
     e.stopPropagation();
+    // ends crowded at a masterlink overlap: the one nearest the pointer, not the one drawn on top
+    const near = hit.type === "end" && svgRef.current?.getScreenCTM?.() ? endUnder(g, pt(e)) : null;
+    const target: Target = near ? { type: "end", ...near } : hit;
     setSel(target);
     setHolding(true);
     drag.current = { target, moved: false, group: `drag${++drags.current}` };

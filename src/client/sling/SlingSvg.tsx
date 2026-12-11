@@ -492,13 +492,25 @@ function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events, name 
   );
 }
 
-function EndAt({ at, dirDeg, e }: { at: { x: number; y: number }; dirDeg: number; e: End }) {
+function EndAt({ at, dirDeg, e, onDown }: { at: { x: number; y: number }; dirDeg: number; e: End; onDown?: (ev: RPointerEvent) => void }) {
   const f = FIT_LEN[e.fitting];
   return (
     <g transform={`translate(${at.x} ${at.y}) rotate(${dirDeg})`}>
       <g transform={`translate(${-f} 0)`}><TermGlyph kind={e.term} clips={e.clips?.count} /><FittingGlyph kind={e.fitting} shape={fittingShape(e)} /></g>
+      {onDown && <EndHit e={e} onDown={onDown} />}
     </g>
   );
+}
+
+/**
+ * What takes a click on a leg end in Custom: the whole end, its termination and its fitting, with a little to spare,
+ * not just its tip. A hook's bowl hangs to one side (+y), so its area goes further that way.
+ */
+const HOOKS: Shape[] = ["eye", "clevis", "swivel", "grab"];
+function EndHit({ e, onDown }: { e: End; onDown: (ev: RPointerEvent) => void }) {
+  const hook = HOOKS.includes(fittingShape(e) as Shape);
+  const x = -Math.max(endReach(e), 10) - 4, top = -16, bottom = hook ? 30 : 16;
+  return <rect x={x} y={top} width={-x + 8} height={bottom - top} rx={6} className="pd-hit pd-endhit" onPointerDown={onDown} />;
 }
 
 /**
@@ -594,12 +606,12 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
               </>) : <ChainBody x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} />) : <line x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} className="pd-rope" />}
               <line x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} className="pd-hit pd-hit--line" />
             </g>
-            <g className={isSel({ type: "end", id: l.id, which: "a" }) ? "is-sel" : ""}><EndAt at={A} dirDeg={deg + 180} e={l.endA} /></g>
-            <g className={isSel({ type: "end", id: l.id, which: "b" }) ? "is-sel" : ""}><EndAt at={B} dirDeg={deg} e={l.endB} /></g>
-            {onItemDown && (["a", "b"] as const).map((w) => {
-              const p = w === "a" ? A : B;
-              return <circle key={w} cx={p.x} cy={p.y} r={13} className="pd-hit pd-endhit" onPointerDown={(e) => onItemDown(e, { type: "end", id: l.id, which: w })} />;
-            })}
+            {(["a", "b"] as const).map((w) => (
+              <g key={w} className={isSel({ type: "end", id: l.id, which: w }) ? "is-sel" : ""}>
+                <EndAt at={w === "a" ? A : B} dirDeg={w === "a" ? deg + 180 : deg} e={w === "a" ? l.endA : l.endB}
+                  onDown={onItemDown && ((e) => onItemDown(e, { type: "end", id: l.id, which: w }))} />
+              </g>
+            ))}
             {showRope && <text x={mid.x - nx * 18 * side} y={mid.y - ny * 18 * side + 5} textAnchor="middle" className="pd-label pd-label--quiet">{rt}</text>}
             {labB && <EndText x={B.x + ux * 10} y={B.y + uy * 10 + (Math.abs(uy) > 0.5 ? 14 + (graph.legs.length > 2 && li % 2 ? 30 : 0) : 4)} anchor={Math.abs(uy) > 0.5 ? "middle" : "start"} lines={labB} />}
             {labA && !fromNode && <EndText x={A.x - ux * 10} y={A.y - uy * 10 + 4} anchor="end" lines={labA} />}

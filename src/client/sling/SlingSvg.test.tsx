@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Shape } from "../../shared/parts";
-import { end, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
+import { end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
 import { eyeDimensions, FittingGlyph, lengthDimensions, SlingSvg } from "./SlingSvg";
 
 afterEach(cleanup);
@@ -42,6 +42,28 @@ describe("Sling drawing", () => {
         const gap = Math.max(q.l - p.r, p.l - q.r, q.t - p.b, p.t - q.b);
         expect(gap, `${p.text} and ${q.text}`).toBeGreaterThanOrEqual(CLEAR);
       }
+  });
+});
+
+describe("Clicking a leg end in Custom", () => {
+  // the whole end takes the click, not only its tip: a hook's shank and bowl hang well back from the tip, to one side
+  it("covers the whole end, termination and fitting, and a hook's bowl to its side", () => {
+    const g = layout(SAMPLE_SPECS.altechA);
+    const leg = g.legs[0]!;
+    const hooked = { ...g, legs: [{ ...leg, endB: { ...end("thimble-eye"), fitting: "hook" as const } }] };
+    const downs: string[] = [];
+    const { container } = render(<SlingSvg graph={hooked} onItemDown={(_, t) => downs.push(JSON.stringify(t))} />);
+    const hits = [...container.querySelectorAll<SVGRectElement>("rect.pd-endhit")];
+    expect(hits).toHaveLength(2);
+    const b = hits[1]!;
+    const n = (k: string) => Number(b.getAttribute(k));
+    // from past where the leg's body meets the eye, to beyond the tip
+    expect(n("x")).toBeLessThanOrEqual(-endReach(hooked.legs[0]!.endB));
+    expect(n("x") + n("width")).toBeGreaterThan(0);
+    // the hook's bowl reaches 25 to the side
+    expect(n("y") + n("height")).toBeGreaterThanOrEqual(26);
+    b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(downs).toEqual([JSON.stringify({ type: "end", id: leg.id, which: "b" })]);
   });
 });
 

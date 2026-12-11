@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
+import { addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, EMPTY_GRAPH, endAt, endUnder, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
 import { anchorPoint, end, endReach, layout, materials, SAMPLE_SPECS, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
@@ -181,6 +181,22 @@ describe("Custom drawing view", () => {
     expect(z.x + z.w / 2).toBeCloseTo(200);
     // a level past the limits stops at them
     expect(zoomTo(WHOLE, 10, 600).w).toBeCloseTo(outView(WHOLE.w / WHOLE.h).w);
+  });
+});
+
+describe("Clicking a leg end", () => {
+  it("finds the end whose parts pass nearest the point, anywhere along its fitting, not just at its tip", () => {
+    // two legs side by side, 20 apart, each with a 46-long hook at its bottom end
+    let g = addLeg(EMPTY_GRAPH, "wire", { x: 100, y: 100 }, { x: 100, y: 400 }).graph;
+    g = addLeg(g, "wire", { x: 120, y: 100 }, { x: 120, y: 400 }).graph;
+    g = putFitting(putFitting(g, g.legs[0]!.id, "b", "hook"), g.legs[1]!.id, "b", "hook");
+    const [l1, l2] = g.legs;
+    // 30 back from the first leg's tip, along its hook: the first leg's end, though the tip is 30 away
+    expect(endUnder(g, { x: 102, y: 370 })).toEqual({ id: l1!.id, which: "b" });
+    // between the two, nearer the second
+    expect(endUnder(g, { x: 113, y: 380 })).toEqual({ id: l2!.id, which: "b" });
+    // at the top
+    expect(endUnder(g, { x: 100, y: 104 })).toEqual({ id: l1!.id, which: "a" });
   });
 });
 

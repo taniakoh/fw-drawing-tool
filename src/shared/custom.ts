@@ -128,6 +128,27 @@ export function endAt(g: Graph, p: Point, reach = 36): { id: string; which: "a" 
   }
   return best && { id: best.id, which: best.which };
 }
+/**
+ * The leg end a click on the drawing's ends was meant for: the one whose parts (termination and fitting, from its tip
+ * back along the leg) pass nearest the point. Where ends crowd together at a masterlink their clickable areas overlap,
+ * and the nearest wins, not the one drawn last.
+ */
+export function endUnder(g: Graph, p: Point): { id: string; which: "a" | "b" } | null {
+  let best: { id: string; which: "a" | "b"; d: number } | null = null;
+  for (const l of g.legs) {
+    const A = anchorPoint(g, l.a), B = anchorPoint(g, l.b);
+    const len = Math.hypot(B.x - A.x, B.y - A.y) || 1;
+    for (const which of ["a", "b"] as const) {
+      const tip = which === "a" ? A : B, other = which === "a" ? B : A;
+      const ux = (other.x - tip.x) / len, uy = (other.y - tip.y) / len;
+      const reach = Math.min(len, Math.max(10, endReach(which === "a" ? l.endA : l.endB)));
+      const t = Math.max(0, Math.min(reach, (p.x - tip.x) * ux + (p.y - tip.y) * uy));
+      const d = Math.hypot(tip.x + ux * t - p.x, tip.y + uy * t - p.y);
+      if (!best || d < best.d) best = { id: l.id, which, d };
+    }
+  }
+  return best && { id: best.id, which: best.which };
+}
 /** Where a leg end starting at this point attaches: to a masterlink under it, otherwise loose at the point. */
 export const anchorAt = (g: Graph, p: Point): Anchor => {
   const n = nodeAt(g, p);
