@@ -746,10 +746,9 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} className={full ? "is-full" : undefined} showLabel tagRef={setTagEl}
       actions={<>
         {actions}
-        <Button ref={fullBtn} className="no-print ui-tag__full" icon={full ? "exitFullscreen" : "fullscreen"} onClick={() => setFull(!full)}
-          aria-label={full ? `Exit full screen, back to the FW` : `Full screen ${label}`}>
-          {full ? "Exit full screen" : "Full screen"}
-        </Button>
+        {/* icon only: the corners say what it does, the tooltip and the accessible name say it in words */}
+        <Button ref={fullBtn} className="no-print ui-tag__full ui-btn--icon" icon={full ? "exitFullscreen" : "fullscreen"} onClick={() => setFull(!full)}
+          aria-label={full ? `Exit full screen, back to the FW` : `Full screen ${label}`} title={full ? "Exit full screen (Esc)" : "Full screen"} />
       </>}>
       <div className="no-print">{body}</div>
       {/* The FW's own fields stay on the FW: full screen is for the drawing. A drawn sling shows them in its side panel. */}

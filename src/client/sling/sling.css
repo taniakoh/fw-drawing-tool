@@ -29,7 +29,7 @@
   .guided { display: grid; gap: 22px; }
   /* the step row spans the tag, midway between the tag head's line and the question. The 3px padding keeps
      keyboard focus rings inside the scroll box; the margins take it back. Narrow screens scroll it sideways. */
-  .guided > .ui-steps { overflow-x: auto; scrollbar-width: thin; scroll-behavior: smooth; padding: 3px; margin: 3px -3px -7px; }
+  .guided > .ui-steps { overflow-x: auto; scrollbar-width: thin; scroll-behavior: smooth; padding: 3px; margin: 3px -3px 5px; } /* 34px down to the question: the step row is navigation, the question and its parts are the task */
   .guided__body { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.6fr); gap: 28px; align-items: start; }
   .guided__question { min-width: 0; }
   .guided__q { margin: 4px 0 16px; font-size: var(--t-ask); font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
