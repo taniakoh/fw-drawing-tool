@@ -4,6 +4,7 @@
  */
 
 import { PART_LISTS, ropeSizeList, variantTitle, type Shape, type Unit, type VisibleLists, type VisibleVariant } from "./parts.js";
+import { linkText, suggestLink } from "./masterlinks.js";
 
 type RopeSizeList = ReturnType<typeof ropeSizeList>;
 
@@ -420,6 +421,14 @@ export function advice(g: Graph, qtyText: string): Advice[] {
 
   for (const n of g.nodes) {
     if (!n.size.trim()) warn.push({ level: "warn", about: "head", text: `The ${NODE_LABEL[n.kind].toLowerCase()} has no size.` });
+    // the usual link from maker tables, while the size is blank (#63); legs of different ropes get none
+    // a single masterlink on 3 or 4 legs gets no size and no comment: C&C do that on purpose (Ho Lee, #7)
+    const on = g.legs.filter((l) => "node" in l.a && l.a.node === n.id);
+    const rope = on[0]?.rope;
+    if (!n.size.trim() && rope && on.every((l) => l.rope.material === rope.material && l.rope.size === rope.size && l.rope.construction === rope.construction)) {
+      const link = suggestLink(n.kind, on.length, rope);
+      if (link) suggest.push({ level: "suggest", about: "head", text: linkText(link) });
+    }
   }
   // A clipped eye isn't a standard lifting sling termination (EN 13414-1, EN 13411-5, LEEA; see
   // docs/research/clips-and-masterlinks.md, section 1.0): one Check per sling, beside the first end that has one.
