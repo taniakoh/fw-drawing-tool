@@ -8,7 +8,7 @@ import {
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
-  anchorPoint, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, toScale, withFinish, NODE_LABEL, offered, TERM_LABEL, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
+  anchorPoint, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, toScale, withFinish, NODE_LABEL, offered, TERM_LABEL, TERM_LEN, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
   type Clutch, type End, type FittingKind, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
@@ -104,13 +104,20 @@ function PartButton({ armed, onPick, onCarry, carried, label, glyph }: {
   );
 }
 
+/** How much rope shows going into a rope end that stands on its own (in the parts list, or carried). */
+const ROPE_STUB = 20;
+/** A rope end with a short length of rope running right up to it: no gap, however short the end is. */
+const TermWithRope = ({ kind }: { kind: TermKind }) => (
+  <g><line x1={-TERM_LEN[kind] - ROPE_STUB} y1={0} x2={-TERM_LEN[kind]} y2={0} className="pd-rope" /><TermGlyph kind={kind} /></g>
+);
+
 /** A carried part as it will be drawn, at the drawing's scale, its top (or the leg end it goes on) at 0,0. */
 function CarryGlyph({ tool }: { tool: Tool }) {
   switch (tool.t) {
     case "node": return <NodeGlyph node={MASTERLINK(tool.kind)} />;
     case "leg": return <line x1={0} y1={0} x2={0} y2={LEG_DROP} className={tool.material === "wire" ? "pd-rope" : undefined} />;
     // rope ends and fittings point down, as on a bottom end
-    case "term": return <g transform="rotate(90)"><line x1={-60} y1={0} x2={-40} y2={0} className="pd-rope" /><TermGlyph kind={tool.kind} /></g>;
+    case "term": return <g transform="rotate(90)"><TermWithRope kind={tool.kind} /></g>;
     case "fit": return <g transform="rotate(90)"><FittingGlyph kind={tool.kind} /></g>;
     case "clutch": return <g transform="rotate(90)"><ClutchGlyph /></g>;
   }
@@ -737,7 +744,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
         <PartGroup title="Rope ends">
           {PLACE_TERMS.map((k) => {
             const t: Tool = { t: "term", kind: k };
-            return <PartButton key={k} {...partProps(t, TERM_LABEL[k], <g transform="translate(18 0) scale(0.75)"><line x1={-60} y1={0} x2={-40} y2={0} className="pd-rope" /><TermGlyph kind={k} /></g>)} />;
+            return <PartButton key={k} {...partProps(t, TERM_LABEL[k], <g transform={`translate(${((TERM_LEN[k] + ROPE_STUB) / 2) * 0.75} 0) scale(0.75)`}><TermWithRope kind={k} /></g>)} />;
           })}
         </PartGroup>
         <PartGroup title="Fittings">

@@ -238,8 +238,9 @@
   .pd-svg--edit .pd-len__btn:focus-visible { outline: none; }
   .pd-svg--edit .pd-len__btn:focus-visible .pd-hit { stroke: var(--cc-sky); stroke-width: 2px; }
   .pd-len__box { position: relative; display: flex; align-items: center; width: 100px; height: 34px; margin: 0 auto; cursor: text; }
-  .pd-len__box input { width: 100%; height: 30px; box-sizing: border-box; padding: 0 22px 0 8px; font: inherit; font-size: 16px; font-weight: 600; text-align: center; color: var(--cc-ink); background: var(--cc-card); border: 2px solid var(--cc-sky); border-radius: 6px; outline: none; }
-  .pd-len__box input[aria-invalid] { border-color: var(--cc-danger); }
+  /* .pd-svg: outranks the global input rule, whose 40px min-height spilled the input over its box and got clipped */
+  .pd-svg .pd-len__box input { width: 100%; height: 30px; min-height: 0; box-sizing: border-box; padding: 0 22px 0 8px; font: inherit; font-size: 16px; font-weight: 600; text-align: center; color: var(--cc-ink); background: var(--cc-card); border: 2px solid var(--cc-sky); border-radius: 6px; outline: none; }
+  .pd-svg .pd-len__box input[aria-invalid] { border-color: var(--cc-danger); }
   .pd-len__unit { position: absolute; right: 8px; font-size: 14px; color: var(--cc-ink-2); pointer-events: none; }
   .pd-len__err { position: absolute; top: 36px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--cc-danger); background: var(--cc-card); padding: 2px 4px; }
   .pd-svg .pd-ghost { stroke: var(--cc-blue); stroke-dasharray: 5 5; }
