@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, nudgeLength, putFitting, putTerm, remove, setEnd, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView } from "./custom.js";
+import { addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView } from "./custom.js";
 import { anchorPoint, end, layout, materials, SAMPLE_SPECS, withEyeSize, type Graph } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
@@ -201,5 +201,18 @@ describe("Changing a length from the keyboard", () => {
     expect(up.legs.map((l) => l.b)).toEqual(g.legs.map((l) => l.b));
     expect(nudgeLength(g, [ids[0]!], -0.5).legs.map((l) => l.length)).toEqual([1.5, 2, 2, 2]);
     expect(nudgeLength(g, ids, -5).legs.map((l) => l.length)).toEqual([0.5, 0.5, 0.5, 0.5]);
+  });
+});
+
+describe("typing a length (#69)", () => {
+  it("reads metres as people type them", () => {
+    for (const [text, m] of [["2.5", 2.5], ["2,5", 2.5], ["2.5 m", 2.5], ["2.5m", 2.5], [" 4 mtr ", 4], ["6 metres", 6], [".5", 0.5], ["1.234", 1.23]] as const) expect(parseMetres(text)).toBe(m);
+    for (const text of ["", "abc", "0", "0.0", "-2", "2 ft", "2.5.1", "1e3"]) expect(parseMetres(text)).toBeNull();
+  });
+
+  it("sets the length of just the legs named", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechA, lengths: [2, 2, 2, 2] });
+    const ids = g.legs.map((l) => l.id);
+    expect(setLengths(g, [ids[1]!, ids[2]!], 7).legs.map((l) => l.length)).toEqual([2, 7, 7, 2]);
   });
 });

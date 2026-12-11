@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, 
 import { anchorPoint, endReach, FIT_LEN, FITTING_LABEL, fittingName, fittingShape, gradeText, TERM_LEN, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
 import type { Shape } from "../../shared/parts";
 
-import { stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
+import { parseMetres, stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
 export type { Target };
 
 // The part drawings. One look throughout: shapes like the real hardware (the catalogue pictures in
@@ -295,7 +295,61 @@ export type LengthEvents = {
   /** `along`: the way the arrow's end of the leg points, away from its fixed end, as a unit vector. */
   down: (e: RPointerEvent, h: LengthHandle, along: Pt) => void;
   key: (e: React.KeyboardEvent, h: LengthHandle) => void;
+  /** A length typed onto the drawing (#69): the legs it stands for, in metres. */
+  set: (legs: string[], metres: number) => void;
 };
+
+/**
+ * A length's text, and in Custom a button: clicking it (or Enter on it) opens a box in its place to type the length
+ * in, like editing a dimension in a CAD program (#69). Enter or clicking away sets it; Esc leaves it as it was.
+ */
+function LengthText({ at, d, events, name }: { at: Pt; d: LengthDimension; events?: LengthEvents; name: string }) {
+  const [typing, setTyping] = useState<string | null>(null);
+  const [wrong, setWrong] = useState(false);
+  // set once the box is done with, so the blur as it goes away doesn't act a second time
+  const over = useRef(false);
+  const text = <text x={at.x} y={at.y + 5.5} textAnchor="middle" className="pd-len">{d.text}</text>;
+  if (!events) return text;
+  const open = () => { over.current = false; setWrong(false); setTyping(d.text === "? m" ? "" : d.text.replace(/\s*m$/, "")); };
+  const close = () => { over.current = true; setTyping(null); setWrong(false); };
+  const commit = (value: string) => {
+    const m = parseMetres(value);
+    if (m === null) { setWrong(true); return false; }
+    close();
+    events.set(d.legs, m);
+    return true;
+  };
+  if (typing === null) {
+    const tw = d.text.length * 9 + 14;
+    return (
+      <g className="pd-len__btn" role="button" tabIndex={0} aria-label={`${name} ${d.text}: type a length`} style={{ cursor: "text" }}
+        onPointerDown={(e) => e.stopPropagation()} onClick={open}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); open(); } }}>
+        <rect x={at.x - tw / 2} y={at.y - 12} width={tw} height={24} rx={4} className="pd-hit" />
+        {text}
+      </g>
+    );
+  }
+  // room round the box for its border and, under it, the message; only the box itself takes the pointer
+  const W = 260, H = 64;
+  return (
+    <foreignObject x={at.x - W / 2} y={at.y - 17} width={W} height={H} className="pd-len__edit">
+      <div className="pd-len__box" onPointerDown={(e) => e.stopPropagation()}>
+        <input autoFocus aria-label={`${name}, metres`} aria-invalid={wrong || undefined} inputMode="decimal" value={typing}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => { setTyping(e.target.value); setWrong(false); }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") { e.preventDefault(); commit(typing); }
+            else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+            e.stopPropagation(); // Delete and Ctrl+Z here edit the text, not the drawing
+          }}
+          onBlur={() => { if (!over.current && !commit(typing)) close(); }} />
+        <span className="pd-len__unit" aria-hidden="true">m</span>
+        {wrong && <span className="pd-len__err" role="alert">Type a length in metres, e.g. 2.5</span>}
+      </div>
+    </foreignObject>
+  );
+}
 
 /**
  * The arrows of a dimension that change its length. On a masterlink only the free end's arrow: the top stays on the
@@ -314,6 +368,12 @@ function arrowHandles(g: Graph, d: LengthDimension): ArrowHandle[] {
     return [{ at: arrowAt(which), h: { legs: d.legs, which }, label }];
   }
   return (["a", "b"] as const).map((w) => ({ at: arrowAt(w), h: { legs: d.legs, which: w }, label: `Leg ${legNo(drawnOn)} length, ${w === "a" ? "top" : "bottom"} end` }));
+}
+
+/** What a length stands for, in words: "Leg 2 length", "Every leg's length", "Length of legs 1, 3". */
+function lengthName(g: Graph, ids: string[]) {
+  const nos = ids.map((id) => g.legs.findIndex((l) => l.id === id) + 1);
+  return nos.length === 1 ? `Leg ${nos[0]} length` : nos.length === g.legs.length ? "Every leg's length" : `Length of legs ${nos.join(", ")}`;
 }
 
 /** A length arrow's handle as one string: which legs it stretches and from which end. */
@@ -377,7 +437,7 @@ function EyeDim({ d, n }: { d: EyeDimension; n: Pt }) {
  * parallel to them with an arrowhead at each end, and the length kept level in a break in the line. It sits on the
  * side away from the middle of the drawing (above a horizontal leg), clear of the parts.
  */
-function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events }: { d: LengthDimension; cx: number; off?: number; handles?: ArrowHandle[]; value?: number; events?: LengthEvents }) {
+function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events, name = "Length" }: { d: LengthDimension; cx: number; off?: number; handles?: ArrowHandle[]; value?: number; events?: LengthEvents; name?: string }) {
   const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) || 1;
   const ux = (d.to.x - d.from.x) / len, uy = (d.to.y - d.from.y) / len;
   const { x: nx, y: ny } = outward(d.from, d.to, cx);
@@ -400,7 +460,7 @@ function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events }: { d
     const c = { x: d.from.x + (d.to.x - d.from.x) * LABEL_AT + nx * k, y: d.from.y + (d.to.y - d.from.y) * LABEL_AT + ny * k };
     return (
       <g className="pd-dim" role="group" aria-label={`Length ${d.text}`}>
-        <text x={c.x} y={c.y + 5.5} textAnchor="middle" className="pd-len">{d.text}</text>
+        <LengthText at={c} d={d} events={events} name={name} />
       </g>
     );
   }
@@ -425,7 +485,7 @@ function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events }: { d
           </g>
         );
       })}
-      <text x={mid.x} y={mid.y + 5.5} textAnchor="middle" className="pd-len">{d.text}</text>
+      <LengthText at={mid} d={d} events={events} name={name} />
     </g>
   );
 }
@@ -553,7 +613,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
         <Dimension key={d.legs.join()} d={d} cx={graph.nodes[0]?.x ?? 300} events={onLength}
           off={d.legs.some((id) => eyes.some((e) => e.leg === id)) ? LENGTH_OFF_OVER_EYE : LENGTH_OFF}
           handles={onLength && d.kind === "dimension" ? arrowHandles(graph, d) : undefined}
-          value={graph.legs.find((l) => l.id === d.legs[0])?.length} />
+          value={graph.legs.find((l) => l.id === d.legs[0])?.length} name={lengthName(graph, d.legs)} />
       ))}
       {children}
       </g>

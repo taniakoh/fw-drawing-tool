@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
   addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
-  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, UNITS_PER_STEP, updateLeg, WHOLE, ZOOM, zoomView,
+  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, UNITS_PER_STEP, updateLeg, WHOLE, ZOOM, zoomView,
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
@@ -43,7 +43,7 @@ function toolName(t: Tool) {
 
 function hintFor(tool: Tool | null, legStart: boolean) {
   if (legStart) return "Now click where the leg ends.";
-  if (!tool) return "Drag a part onto the drawing, or pick one and click where it goes. Click a part to change it. Drag a length arrow to change the length.";
+  if (!tool) return "Drag a part onto the drawing, or pick one and click where it goes. Click a part to change it. Drag a length arrow, or click a length to type it.";
   switch (tool.t) {
     case "node": return `Click the drawing to place the ${toolName(tool)}. Esc cancels.`;
     case "leg": return "Click where the leg starts (on a masterlink to hang it there), then where it ends. Esc cancels.";
@@ -283,6 +283,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     if (tool.t === "node") setTool(null);
   };
   const onLength: LengthEvents = {
+    set: (legs, metres) => {
+      const nos = legs.map((id) => g.legs.findIndex((l) => l.id === id) + 1);
+      const who = nos.length === 1 ? `Leg ${nos[0]} is` : nos.length === g.legs.length ? "Every leg is" : `Legs ${nos.join(", ")} are`;
+      edit(setLengths(g, legs, metres));
+      setSay(`${who} now ${metres} m.`);
+    },
     down: (e, h, along) => {
       if (tool) return; // placing: the drawing's own handler takes the click
       e.stopPropagation();
