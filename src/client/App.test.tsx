@@ -299,7 +299,7 @@ describe("Esc closes the FW once nothing else uses it", () => {
   it("closes the More menu first, then the FW", async () => {
     const user = userEvent.setup();
     await openSaved(user);
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     expect(await screen.findByRole("dialog", { name: "More actions" })).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "More actions" })).toBeNull();
@@ -460,7 +460,7 @@ describe("Version history", () => {
     start("/fw/1");
     await user.click(await screen.findByRole("button", { name: /09\/0974/, expanded: false }));
     await user.type(screen.getByDisplayValue("Altech"), " Pte");
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     expect(await screen.findByText("Save or discard your changes before going back to an older version.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Revert to this" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -489,7 +489,7 @@ describe("Printing", () => {
     expect(document.querySelector(".fw-print__ver")?.textContent).toMatch(/^FW-1 · version 1 · printed \d+ \w{3}, \d+:\d\d [ap]m$/);
     act(() => { window.dispatchEvent(new Event("afterprint")); });
     expect(printed).toEqual([[1, 1]]);
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     expect(await screen.findByText(/^Printed 25 Nov/)).toBeTruthy();
     // nothing changed yet: no note
     expect(screen.queryByText(/was printed/)).toBeNull();

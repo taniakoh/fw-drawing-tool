@@ -160,7 +160,7 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
         <Button variant="primary" icon="save" disabled={busy || nothingToSave} title={nothingToSave ? "No changes to save" : undefined} onClick={submit}>
           {saved ? "Save" : "Create FW"}
         </Button>
-        <IconPopoverButton label="More actions" text="More" icon="more">{more}</IconPopoverButton>
+        <IconPopoverButton label="More actions" icon="more">{more}</IconPopoverButton>
       </div>
     </header>
   );

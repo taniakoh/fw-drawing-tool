@@ -13,7 +13,7 @@
   :focus-visible { outline: 3px solid var(--cc-blue); outline-offset: 2px; }
   .muted { color: var(--cc-ink-2); }
   h1 { font-size: var(--t-headline); font-weight: 600; letter-spacing: -0.01em; }
-  .ui-icon { flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+  .ui-icon { flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; /* Lucide 24-unit grid: about 1.65px at 18px, beside 500-600 text */ stroke-linecap: round; stroke-linejoin: round; }
 
   /* ---------- buttons ---------- */
   .ui-btn {
