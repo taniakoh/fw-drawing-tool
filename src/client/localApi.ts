@@ -156,4 +156,12 @@ export const localApi = {
     persist();
     return detail(fw);
   },
+  remove: async (id: number): Promise<{ deleted: true }> => {
+    const store = load();
+    const i = store.fws.findIndex((f) => f.id === id);
+    if (i < 0) throw new Error("404 Not found");
+    store.fws.splice(i, 1);
+    persist();
+    return { deleted: true };
+  },
 };

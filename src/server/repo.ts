@@ -152,6 +152,20 @@ export function duplicateFw(db: Db, id: number): FwDetail | null {
   return createFw(db, src.data, `Duplicated from ${src.doNo || `FW ${id}`}`);
 }
 
+/**
+ * Delete an FW for good: the FW, every saved version and its print records (ADR 0003). Asked for in the app
+ * with an "are you sure" that says it can't be undone. Returns false when there was no such FW.
+ */
+export function deleteFw(db: Db, id: number): boolean {
+  return db.transaction((tx) => {
+    if (!tx.select({ id: fws.id }).from(fws).where(eq(fws.id, id)).get()) return false;
+    tx.delete(fwPrints).where(eq(fwPrints.fwId, id)).run();
+    tx.delete(fwVersions).where(eq(fwVersions.fwId, id)).run();
+    tx.delete(fws).where(eq(fws.id, id)).run();
+    return true;
+  });
+}
+
 export function listParts(db: Db): PartListsData {
   return {
     entries: db.select().from(partEntries).orderBy(partEntries.id).all().map(({ parent, shape, unit, ...e }) => ({

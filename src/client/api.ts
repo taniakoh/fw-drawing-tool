@@ -20,6 +20,8 @@ const serverApi = {
   /** Records that version `v` was printed now. */
   print: (id: number, v: number) => call<FwDetail>(`/fws/${id}/print/${v}`, { method: "POST" }),
   duplicate: (id: number) => call<FwDetail>(`/fws/${id}/duplicate`, { method: "POST" }),
+  /** Deletes the FW and every saved version, for good (ADR 0003). */
+  remove: (id: number) => call<{ deleted: true }>(`/fws/${id}`, { method: "DELETE" }),
   parts: () => call<PartListsData>("/parts"),
   /** A refused change (a duplicate, an empty value) comes back as `{ error }` with the reason in words. */
   changeParts: async (c: PartChange): Promise<PartListsData | { error: string }> => {

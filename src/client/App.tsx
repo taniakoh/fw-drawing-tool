@@ -6,7 +6,7 @@ import { Icon } from "./ui/Icon";
 import { SlingEditor } from "./sling/SlingEditor";
 import { FwBar } from "./FwBar";
 import { FwPrint } from "./print/FwPrint";
-import { useConfirm, type ConfirmOpts } from "./ui/aria";
+import { RowMenu, useConfirm, type ConfirmOpts } from "./ui/aria";
 import { useScreenEscape } from "./ui/escape";
 import { UiKit } from "./ui/UiKit";
 import { PartSheet } from "./sling/PartSheet";
@@ -92,6 +92,26 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
   const [rows, setRows] = useState<FwSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  /** What the last Duplicate or Delete from a row's menu failed to do, in words. */
+  const [rowError, setRowError] = useState<string | null>(null);
+  const confirm = useConfirm();
+  /** Duplicate opens the copy, as the copy is what someone goes on to change (its D/O No., customer). */
+  const duplicate = async (r: FwSummary) => {
+    try { const d = await api.duplicate(r.id); setRowError(null); onOpen(d.id); }
+    catch { setRowError(`Couldn't duplicate ${r.doNo || `FW-${r.id}`}. Check the connection and try again.`); }
+  };
+  /** Delete is for good (ADR 0003): the question says so, and names what goes. */
+  const remove = async (r: FwSummary) => {
+    const name = r.doNo ? `D/O ${r.doNo}` : `FW-${r.id}`;
+    const ok = await confirm({
+      title: `Delete ${name}?`,
+      body: `${name}${r.customer ? ` (${r.customer})` : ""} and all its saved versions are deleted for good. This can't be undone.`,
+      confirm: "Delete for good", cancel: "Keep it", danger: true,
+    });
+    if (!ok) return;
+    try { await api.remove(r.id); setRowError(null); setAttempt((n) => n + 1); }
+    catch { setRowError(`Couldn't delete ${name}. Check the connection and try again.`); }
+  };
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => {
@@ -110,6 +130,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
         <span className="ui-label">Find an FW</span>
         <input type="search" className="search" placeholder="D/O No. or customer" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
+      {rowError && <p className="list-row-error" role="alert"><Icon name="warn" size={16} />{rowError}</p>}
       {failed ? (
         <div className="list-failed" role="alert">
           <p>The FWs couldn't be loaded. Check the connection and try again.</p>
@@ -122,7 +143,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
       ) : (
         <table className="list">
           <thead>
-            <tr><th>D/O No.</th><th>Customer</th><th>Version</th><th>Last saved</th></tr>
+            <tr><th>D/O No.</th><th>Customer</th><th>Version</th><th>Last saved</th><th className="list__actions"><span className="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -135,6 +156,13 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
                 <td>{r.customer}</td>
                 <td>v{r.currentVersion}</td>
                 <td>{fmtStamp(r.updatedAt)}</td>
+                {/* the row opens the FW; its ⋮ menu doesn't */}
+                <td className="list__actions" onClick={(e) => e.stopPropagation()}>
+                  <RowMenu label={`Actions for ${r.doNo ? `D/O ${r.doNo}` : `FW-${r.id}`}`} actions={[
+                    { id: "duplicate", label: "Duplicate", icon: "copy", onAction: () => void duplicate(r) },
+                    { id: "delete", label: "Delete", icon: "trash", danger: true, onAction: () => void remove(r) },
+                  ]} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -295,13 +323,9 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     );
   }
 
-  // The More menu: Print and Duplicate, then the version history. Save stays in the bar.
-  const more = (<>
-    {fw && <div className="menu-actions">
-      <Button icon="copy" disabled={busy || dirty} title={dirty ? "Save before duplicating" : undefined}
-        onClick={() => void run(() => api.duplicate(fw.id), "Couldn't duplicate this FW. Check the connection and try again.")}>Duplicate</Button>
-    </div>}
-    {fw && (<>
+  // The History button's panel: every saved version, newest first, each with Revert. (Duplicate is on the FW list.)
+  const history = fw && (<>
+    {(<>
       <p className="menu-label">Version history ({fw.versions.length})</p>
       {dirty && fw.versions.length > 1 && <p className="menu-hint">Save or discard your changes before going back to an older version.</p>}
       <ol className="history-list">
@@ -322,7 +346,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
   return (
     <>
     <FwBar data={data} set={set} isNew={id === undefined} saved={!!fw} meta={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : null}
-      onHome={onBack} unsaved={dirty} more={more} savedAs={savedAs}
+      onHome={onBack} unsaved={dirty} history={history} savedAs={savedAs}
       onPrint={fw ? () => window.print() : undefined} printBlocked={dirty}
       busy={busy} onSave={() => void save()} />
     <main className="page editor">

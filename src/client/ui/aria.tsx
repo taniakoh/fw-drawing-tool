@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Button as AriaButton, Calendar, CalendarCell, CalendarGrid, ComboBox, DateInput, DatePicker, DateSegment, Dialog, DialogTrigger, Group,
-  Heading, I18nProvider, Input, Label, ListBox, ListBoxItem, Modal, ModalOverlay, Popover, TimeField,
+  Heading, I18nProvider, Input, Label, ListBox, ListBoxItem, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover, TimeField,
 } from "react-aria-components";
 import { parseDate, parseTime } from "@internationalized/date";
 import { Icon, type IconName } from "./Icon";
@@ -186,6 +186,29 @@ export function TimeInput({ label, value, onChange, className }: { label: string
 
 /** A button that opens a panel of actions (the editor's More menu). With `text` it shows that word beside the icon;
  *  without, it is icon-only and `label` names it. `label` always names the panel. */
+/** One action in a RowMenu. `danger` paints it red (Delete). */
+export type RowAction = { id: string; label: string; icon: IconName; danger?: boolean; onAction: () => void };
+
+/** A ⋮ button that opens a short menu of actions for one row (arrow keys move, Enter picks, Esc closes). */
+export function RowMenu({ label, actions }: { label: string; actions: RowAction[] }) {
+  return (
+    <MenuTrigger>
+      <AriaButton className="ui-iconbtn ui-rowmenu" aria-label={label}>
+        <Icon name="more" />
+      </AriaButton>
+      <Popover className="ui-popover ui-popover--menu" placement="bottom end" offset={4}>
+        <Menu className="ui-menu" aria-label={label} onAction={(k) => actions.find((a) => a.id === k)?.onAction()}>
+          {actions.map((a) => (
+            <MenuItem key={a.id} id={a.id} className={`ui-menu__item${a.danger ? " ui-menu__item--danger" : ""}`} textValue={a.label}>
+              <Icon name={a.icon} size={16} />{a.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      </Popover>
+    </MenuTrigger>
+  );
+}
+
 export function IconPopoverButton({ label, text, icon, children }: { label: string; text?: string; icon: IconName; children: ReactNode }) {
   return (
     <DialogTrigger>
