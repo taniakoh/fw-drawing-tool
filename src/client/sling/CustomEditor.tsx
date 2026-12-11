@@ -43,6 +43,23 @@ function toolName(t: Tool) {
   }
 }
 
+const CHAIN_NO_TERM = "Chain takes no rope ends. Put a fitting on it instead.";
+/** Why a shortening clutch can't go on this leg, or nothing if it can. */
+function clutchWhyNot(leg: Leg, no: number) {
+  if (leg.rope.material !== "chain") return "A shortening clutch goes on chain legs only.";
+  if (leg.clutch) return no ? `Leg ${no} already has a shortening clutch.` : "This leg already has a shortening clutch.";
+  return null;
+}
+/** Why a rope end, fitting or clutch let go away from any leg didn't go in, and what would let it. */
+function missWhy(g: Graph, t: Tool) {
+  if (t.t === "clutch") {
+    return g.legs.some((l) => l.rope.material === "chain") ? "Drop it on a chain leg." : "Draw a chain leg first: a shortening clutch goes on chain only.";
+  }
+  if (g.legs.length === 0) return `Draw a leg first, then put the ${toolName(t)} on one of its ends.`;
+  if (t.t === "term" && g.legs.every((l) => l.rope.material === "chain")) return "These legs are chain: chain takes no rope ends.";
+  return "Drop it on the end of a leg (the circles).";
+}
+
 function hintFor(tool: Tool | null, legStart: boolean) {
   if (legStart) return "Now click where the leg ends.";
   if (!tool) return "Drag a part onto the drawing, or pick one and click where it goes. Click a part to change it. Drag a length arrow to change the length.";
@@ -57,7 +74,17 @@ function hintFor(tool: Tool | null, legStart: boolean) {
 /** A part being carried from the parts list to the drawing. */
 type Carry = { tool: Tool; label: string; glyph: React.ReactNode; going: boolean };
 /** Where a carried part would land: on a leg end or a leg it can go on, on one it can't, or just on the drawing. */
-type Hot = { t: "end"; at: Point } | { t: "leg"; a: Point; b: Point } | { t: "bad" } | null;
+type Hot =
+  | { t: "end"; id: string; which: "a" | "b"; at: Point }
+  | { t: "leg"; id: string; a: Point; b: Point }
+  /** It can't go here: why, and the leg end or leg it was over, if any. */
+  | { t: "no"; why: string; at?: Point }
+  | null;
+/** While a part is carried, how near a leg end or leg counts as on it: more than for a click, as a part is bigger than a pointer. */
+const CARRY_END_REACH = 52;
+const CARRY_LEG_REACH = 28;
+/** How long a message saying why a part didn't go in stays on screen. */
+const NOTICE_MS = 4500;
 /** How far the pointer moves before a press on a part becomes a drag, not a click. */
 const DRAG_START = 4;
 
@@ -100,12 +127,29 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   onDone: () => void;
   doneLabel: string;
 }) {
-  const g = graph;
+  /**
+   * The drawing as it is mid-drag. A drag (a part, a leg end, a length arrow) changes only this, at most once a frame;
+   * the FW gets the result once, when the drag ends. Otherwise every pointer move would redraw the whole FW page.
+   */
+  const [draft, setDraft] = useState<Graph | null>(null);
+  const draftRef = useRef<Graph | null>(null);
+  const g = draft ?? graph;
   const [tool, setTool] = useState<Tool | null>(null);
   const [sel, setSel] = useState<Target | null>(null);
   const [legStart, setLegStart] = useState<Point | null>(null);
-  const [hover, setHover] = useState<Point | null>(null);
+  /** Where the pointer is, for the line drawn while a leg is drawn. Kept out of state: hovering redraws nothing. */
+  const hover = useRef<Point | null>(null);
+  const legLine = useRef<SVGLineElement>(null);
   const [say, setSay] = useState("");
+  /** Why the last part didn't go in, shown where the hint is, for a few seconds. */
+  const [notice, setNotice] = useState<{ text: string; n: number } | null>(null);
+  const noticeN = useRef(0);
+  const warn = (text: string) => {
+    setSay(text);
+    const n = ++noticeN.current;
+    setNotice({ text, n });
+    window.setTimeout(() => setNotice((x) => (x?.n === n ? null : x)), NOTICE_MS);
+  };
   /** While a part is held, the details panel waits: opening it would narrow the drawing under the pointer. */
   const [holding, setHolding] = useState(false);
   const drag = useRef<{ target: Target; moved: boolean; group: string } | null>(null);
@@ -129,9 +173,10 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
    */
   const hist = useRef<{ past: Graph[]; future: Graph[]; group: string | null }>({ past: [], future: [], group: null });
   const edit = (next: Graph, group: string | null = null) => {
-    if (next === g) return;
+    // against the FW's drawing, not a drag's draft: a whole drag is one step from where it started
+    if (next === graph) return;
     const h = hist.current;
-    if (!group || group !== h.group) h.past = [...h.past.slice(-99), g];
+    if (!group || group !== h.group) h.past = [...h.past.slice(-99), graph];
     h.future = [];
     h.group = group;
     onGraph(next);
@@ -150,7 +195,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
 
   /** The part of the drawing on screen. Fit shows the whole sling; zoom and pan move about it. */
   const [view, setView] = useState<View>(WHOLE);
-  const pan = useRef<{ x: number; y: number; view: View; scale: number; moved: boolean } | null>(null);
+  const pan = useRef<{ x: number; y: number; view: View; scale: number; moved: boolean; to?: View } | null>(null);
   const [panning, setPanning] = useState(false);
   const fit = () => {
     const svg = svgRef.current;
@@ -230,10 +275,11 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     edit(next);
     setSel(select);
     setSay(message);
+    setNotice(null);
   };
   const putOnEnd = (t: Extract<Tool, { t: "term" | "fit" }>, at: { id: string; which: "a" | "b" }) => {
     const leg = g.legs.find((l) => l.id === at.id);
-    if (t.t === "term" && leg?.rope.material === "chain") { setSay("Chain takes no rope ends. Put a fitting on it instead."); return; }
+    if (t.t === "term" && leg?.rope.material === "chain") { warn(CHAIN_NO_TERM); return; }
     const next = t.t === "term" ? putTerm(g, at.id, at.which, t.kind, lists) : putFitting(g, at.id, at.which, t.kind);
     done(next, { type: "end", ...at }, `${toolName(t)} put on leg ${g.legs.findIndex((l) => l.id === at.id) + 1}, ${at.which === "a" ? "top" : "bottom"} end.`);
   };
@@ -242,8 +288,8 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const leg = g.legs.find((l) => l.id === id);
     const no = g.legs.findIndex((l) => l.id === id) + 1;
     if (!leg) return;
-    if (leg.rope.material !== "chain") { setSay("A shortening clutch goes on chain legs only."); return; }
-    if (leg.clutch) { setSay(`Leg ${no} already has a shortening clutch.`); return; }
+    const why = clutchWhyNot(leg, no);
+    if (why) { warn(why); return; }
     done(putClutch(g, id, lists), { type: "leg", id }, `Shortening clutch put on leg ${no}.`);
   };
   /** Place what a tool makes at a point (a leg needs two points). */
@@ -257,11 +303,11 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     } else if (t.t === "clutch") {
       const id = legAt(g, from);
       if (id) putClutchOn(id);
-      else setSay("Drop it on a chain leg.");
+      else warn(missWhy(g, t));
     } else {
       const at = endAt(g, from);
       if (at) putOnEnd(t, at);
-      else setSay("Drop it on a leg end.");
+      else warn(missWhy(g, t));
     }
   };
   /** Pressing a part: with the keyboard it goes straight in; with the pointer it is picked, then placed by a click. */
@@ -274,10 +320,35 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       place(t, s.from, s.to);
     } else if (t.t === "clutch") {
       if (selected?.type === "leg" || selected?.type === "end") putClutchOn(selected.id);
-      else setSay("Select a chain leg first, then press Shortening clutch again.");
+      else warn("Select a chain leg first, then press Shortening clutch again.");
     } else if (selected?.type === "end") putOnEnd(t, selected);
     else if (selected?.type === "leg") putOnEnd(t, { id: selected.id, which: "b" });
-    else setSay(`Select a leg end first, then press ${toolName(t)} again.`);
+    else warn(`Select a leg end first, then press ${toolName(t)} again.`);
+  };
+
+  /** The latest change a drag asked for, applied at the next frame: pointer moves can come faster than frames. */
+  const pending = useRef<{ next: (from: Graph) => Graph; frame: number } | null>(null);
+  const applyPending = () => {
+    const q = pending.current;
+    if (!q) return;
+    pending.current = null;
+    cancelAnimationFrame(q.frame);
+    draftRef.current = q.next(draftRef.current ?? graph);
+    setDraft(draftRef.current);
+  };
+  useEffect(() => () => { if (pending.current) cancelAnimationFrame(pending.current.frame); }, []);
+  const dragTo = (next: (from: Graph) => Graph) => {
+    if (pending.current) { pending.current.next = next; return; }
+    pending.current = { next, frame: requestAnimationFrame(applyPending) };
+  };
+  /** A drag ends: its last move is applied, and the drawing it made becomes one step on the FW. */
+  const endDrag = (group: string, last?: (from: Graph) => Graph) => {
+    applyPending();
+    const base = draftRef.current ?? graph;
+    const next = last ? last(base) : base;
+    draftRef.current = null;
+    setDraft(null);
+    edit(next, group);
   };
 
   const onItemDown = (e: RPointerEvent, target: Target) => {
@@ -350,7 +421,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       const steps = Math.round(distance / UNITS_PER_STEP);
       if (steps === ld.steps) return;
       ld.steps = steps;
-      edit(dragLength(ld.start, ld.h, distance), ld.group);
+      dragTo(() => dragLength(ld.start, ld.h, distance));
       return;
     }
     const p0 = pan.current;
@@ -358,30 +429,62 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       const dx = e.clientX - p0.x, dy = e.clientY - p0.y;
       if (!p0.moved && Math.hypot(dx, dy) < 4) return;
       if (!p0.moved) { p0.moved = true; setPanning(true); }
-      if (p0.scale) setView({ ...p0.view, x: p0.view.x - dx / p0.scale, y: p0.view.y - dy / p0.scale });
+      // the view is written straight onto the drawing while panning, and kept when the pan ends: no redraw per move
+      if (p0.scale) {
+        p0.to = { ...p0.view, x: p0.view.x - dx / p0.scale, y: p0.view.y - dy / p0.scale };
+        svgRef.current?.setAttribute("viewBox", `${p0.to.x} ${p0.to.y} ${p0.to.w} ${p0.to.h}`);
+      }
       return;
     }
     const p = pt(e);
-    setHover(p);
+    hover.current = p;
+    const line = legLine.current;
+    if (line) { line.setAttribute("x2", String(p.x)); line.setAttribute("y2", String(p.y)); line.removeAttribute("visibility"); }
     const d = drag.current;
     if (!d) return;
     d.moved = true;
-    if (d.target.type === "node") edit(moveNode(g, d.target.id, p), d.group);
-    else if (d.target.type === "end") edit(moveEnd(g, d.target.id, d.target.which, p), d.group);
+    const t = d.target;
+    if (t.type === "node") dragTo((from) => moveNode(from, t.id, p));
+    else if (t.type === "end") dragTo((from) => moveEnd(from, t.id, t.which, p));
+  };
+  /** A length arrow let go of, by the pointer or by the browser (the pointer taken away): the length stays where it got to. */
+  const endLength = () => {
+    const ld = lenDrag.current;
+    if (!ld) return false;
+    lenDrag.current = null;
+    endDrag(ld.group);
+    return true;
+  };
+  const endPan = () => {
+    const p0 = pan.current;
+    if (!p0) return false;
+    pan.current = null;
+    setPanning(false);
+    if (p0.to) setView(p0.to);
+    return p0;
   };
   const onUp = (e: RPointerEvent) => {
-    if (lenDrag.current) { lenDrag.current = null; return; }
-    const p0 = pan.current;
+    if (endLength()) return;
+    const p0 = endPan();
     if (p0) {
-      pan.current = null;
-      setPanning(false);
       if (!p0.moved) setSel(null);
       return;
     }
     const d = drag.current;
     drag.current = null;
     setHolding(false);
-    if (d?.moved && d.target.type === "end") edit(dropEnd(g, d.target.id, d.target.which, pt(e)), d.group);
+    if (!d?.moved) return;
+    const t = d.target;
+    if (t.type === "end") endDrag(d.group, (from) => dropEnd(from, t.id, t.which, pt(e)));
+    else endDrag(d.group);
+  };
+  /** The browser took the pointer away mid-drag: whatever was being dragged stays where it got to. */
+  const onCancel = () => {
+    if (endLength() || endPan()) return;
+    const d = drag.current;
+    drag.current = null;
+    setHolding(false);
+    if (d?.moved) endDrag(d.group);
   };
   /** Dropping a part on the drawing. A dropped leg hangs straight down from where it was dropped. */
   const drop = (t: Tool, p: Point) => {
@@ -412,22 +515,36 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const r = svgRef.current?.getBoundingClientRect();
     return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   };
+  /** Where a carried part would go if let go at this point, or why it can't. Masterlinks and legs go anywhere. */
   const hotFor = (t: Tool, p: Point): Hot => {
     if (t.t === "term" || t.t === "fit") {
-      const at = endAt(g, p);
-      if (!at) return null;
+      const at = endAt(g, p, CARRY_END_REACH);
+      if (!at) return { t: "no", why: missWhy(g, t) };
       const leg = g.legs.find((l) => l.id === at.id)!;
-      if (t.t === "term" && leg.rope.material === "chain") return { t: "bad" };
-      return { t: "end", at: anchorPoint(g, at.which === "a" ? leg.a : leg.b) };
+      const point = anchorPoint(g, at.which === "a" ? leg.a : leg.b);
+      if (t.t === "term" && leg.rope.material === "chain") return { t: "no", why: CHAIN_NO_TERM, at: point };
+      return { t: "end", ...at, at: point };
     }
     if (t.t === "clutch") {
-      const id = legAt(g, p);
+      const id = legAt(g, p, CARRY_LEG_REACH);
       const leg = id ? g.legs.find((l) => l.id === id) : undefined;
-      if (!leg) return null;
-      if (leg.rope.material !== "chain" || leg.clutch) return { t: "bad" };
-      return { t: "leg", a: anchorPoint(g, leg.a), b: anchorPoint(g, leg.b) };
+      if (!leg) return { t: "no", why: missWhy(g, t) };
+      const why = clutchWhyNot(leg, g.legs.indexOf(leg) + 1);
+      if (why) return { t: "no", why };
+      return { t: "leg", id: leg.id, a: anchorPoint(g, leg.a), b: anchorPoint(g, leg.b) };
     }
     return null;
+  };
+  /** Every leg end or leg a carried part can go on, lit faintly from the moment it is taken: where it can go, at a glance. */
+  const targetsFor = (t: Tool): { ends: Point[]; legs: { a: Point; b: Point }[] } => {
+    if (t.t === "term" || t.t === "fit") {
+      const legs = g.legs.filter((l) => t.t === "fit" || l.rope.material !== "chain");
+      return { ends: legs.flatMap((l) => [anchorPoint(g, l.a), anchorPoint(g, l.b)]), legs: [] };
+    }
+    if (t.t === "clutch") {
+      return { ends: [], legs: g.legs.filter((l) => !clutchWhyNot(l, 0)).map((l) => ({ a: anchorPoint(g, l.a), b: anchorPoint(g, l.b) })) };
+    }
+    return { ends: [], legs: [] };
   };
   /** Move the ghost to the pointer: 1:1, no easing. */
   const follow = (t: Tool, x: number, y: number) => {
@@ -494,10 +611,16 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       window.setTimeout(() => { noClick.current = false; }, 0);
       if (!going) return;
       if (overDrawing(ev.clientX, ev.clientY)) {
+        const h = hotFor(t, pt(ev));
+        // it can't go here: it goes back to the list, and the reason stays on screen a moment
+        if (h?.t === "no") { back(); warn(h.why); return; }
         // the ghost is already where the part lands: it is swapped for the part, with nothing to animate
         setCarry(null);
         setOver(false);
-        drop(t, pt(ev));
+        setTool(null);
+        if (h?.t === "end" && (t.t === "term" || t.t === "fit")) putOnEnd(t, h);
+        else if (h?.t === "leg") putClutchOn(h.id);
+        else drop(t, pt(ev));
       } else back();
     };
     const cancel = () => { stop(); if (going) back(); };
@@ -602,7 +725,9 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
 
       <div className="cust__canvas">
         <div className="cust__bar">
-          <p className="cust__hint">{hintFor(tool, !!start)}</p>
+          {notice
+            ? <p className="cust__hint is-warn" key={notice.n}>{notice.text}</p>
+            : <p className="cust__hint">{hintFor(tool, !!start)}</p>}
           <div className="cust__tools" role="group" aria-label="Drawing tools">
             <IconButton icon="undo" label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled={!canUndo} onClick={() => step(true)} />
             <IconButton icon="redo" label="Redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y" disabled={!canRedo} onClick={() => step(false)} />
@@ -618,17 +743,29 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           backdrop={<rect x={0} y={0} width={CANVAS.width} height={CANVAS.height} className="cust__area" />}
           svgProps={{
             className: `pd-svg pd-svg--edit${tool ? " is-placing" : ""}${panning ? " is-panning" : ""}`,
-            onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerLeave: () => setHover(null),
-            // a length arrow let go of by the browser (the pointer taken away): the length stays where it got to
-            onPointerCancel: () => { lenDrag.current = null; }, onLostPointerCapture: () => { lenDrag.current = null; },
+            onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp,
+            onPointerLeave: () => { hover.current = null; legLine.current?.setAttribute("visibility", "hidden"); },
+            // a length arrow holds the pointer on the drawing; losing it ends that drag. A part's drag goes on: the
+            // part it was taken from may be redrawn under the pointer.
+            onPointerCancel: onCancel, onLostPointerCapture: () => { endLength(); },
           }}
           empty={<text x={CANVAS.width / 2} y={CANVAS.height / 2} textAnchor="middle" className="cust__empty">Drag a part here, or pick one and click.</text>}>
-          {start && hover && <line x1={start.x} y1={start.y} x2={hover.x} y2={hover.y} className="pd-ghost" />}
+          {start && <line ref={legLine} x1={start.x} y1={start.y} x2={hover.current?.x ?? start.x} y2={hover.current?.y ?? start.y} className="pd-ghost" />}
+          {carry?.going && (() => {
+            const all = targetsFor(carry.tool);
+            return (<>
+              {all.legs.map((l, i) => <line key={`l${i}`} x1={l.a.x} y1={l.a.y} x2={l.b.x} y2={l.b.y} className="pd-can-drop pd-can-drop--leg" />)}
+              {all.ends.map((e, i) => <circle key={`e${i}`} cx={e.x} cy={e.y} r={14} className="pd-can-drop" />)}
+            </>);
+          })()}
           {carry && over && (<>
             {hot?.t === "end" && <circle cx={hot.at.x} cy={hot.at.y} r={24} className="pd-drop-target" />}
             {hot?.t === "leg" && <line x1={hot.a.x} y1={hot.a.y} x2={hot.b.x} y2={hot.b.y} className="pd-drop-target pd-drop-target--leg" />}
-            <g ref={ghostRef} transform={`translate(${carryAt.current.p.x} ${carryAt.current.p.y})`} className={`pd-carry${hot?.t === "bad" ? " is-bad" : ""}`}>
-              <CarryGlyph tool={carry.tool} />
+            {hot?.t === "no" && hot.at && <circle cx={hot.at.x} cy={hot.at.y} r={24} className="pd-drop-target is-no" />}
+            <g ref={ghostRef} transform={`translate(${carryAt.current.p.x} ${carryAt.current.p.y})`} className={`pd-carry${hot?.t === "no" ? " is-no" : ""}`}>
+              <g className="pd-carry__part"><CarryGlyph tool={carry.tool} /></g>
+              {/* why it can't go here, beside the pointer */}
+              {hot?.t === "no" && <text x={30} y={-26} className="pd-carry__why">{hot.why}</text>}
             </g>
           </>)}
         </SlingSvg>

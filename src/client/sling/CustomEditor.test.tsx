@@ -430,7 +430,19 @@ describe("shortening clutches in Custom (#56)", () => {
     await place(user, "Wire rope");
     await place(user, "Shortening clutch");
     expect(latest.drawing!.graph.legs[0]!.clutch).toBeUndefined();
-    expect(screen.getByText("A shortening clutch goes on chain legs only.")).toBeTruthy();
+    // said to screen readers, and shown where the hint is
+    expect(screen.getByRole("status").textContent).toBe("A shortening clutch goes on chain legs only.");
+    expect(document.querySelector(".cust__hint.is-warn")?.textContent).toBe("A shortening clutch goes on chain legs only.");
     expect(within(details()!).queryByRole("group", { name: "Shortening clutch" })).toBeNull();
+  });
+
+  it("says why a fitting placed away from any leg end didn't go in", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    // no legs yet: nothing to put it on
+    await user.click(screen.getByRole("button", { name: "Shackle" }));
+    await user.click(screen.getByRole("img", { name: "Sling drawing" }));
+    expect(document.querySelector(".cust__hint.is-warn")?.textContent).toBe("Draw a leg first, then put the shackle on one of its ends.");
   });
 });

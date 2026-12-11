@@ -225,10 +225,19 @@
   /* let go off the drawing: back to the list, quickly */
   .cust-carry.is-back { transition: transform 0.18s var(--ease-out), opacity 0.18s ease-out; }
   /* over the drawing: the part itself at the drawing's scale, see-through, with where it would go lit up */
-  .pd-svg .pd-carry { opacity: 0.6; pointer-events: none; }
+  .pd-svg .pd-carry { pointer-events: none; }
+  .pd-svg .pd-carry__part { opacity: 0.6; }
   .pd-svg .pd-carry :is(path, ellipse, circle, rect, line) { stroke: var(--cc-blue); }
-  .pd-svg .pd-carry.is-bad { opacity: 0.35; }
-  .pd-svg .pd-carry.is-bad :is(path, ellipse, circle, rect, line) { stroke: var(--cc-ink-2); }
+  .pd-svg .pd-carry.is-no .pd-carry__part { opacity: 0.35; }
+  .pd-svg .pd-carry.is-no :is(path, ellipse, circle, rect, line) { stroke: var(--cc-ink-2); }
+  /* why it can't go here: dark text with a white edge, readable over the drawing */
+  .pd-svg .pd-carry__why { fill: var(--cc-warn-ink); font-size: 14px; font-weight: 600; paint-order: stroke; stroke: var(--cc-card); stroke-width: 5px; stroke-linejoin: round; }
+  /* every place the carried part can go, faintly; the one it is over, strongly */
+  .pd-svg .pd-can-drop { fill: none; stroke: var(--cc-sky); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; vector-effect: non-scaling-stroke; }
+  .pd-svg .pd-can-drop--leg { stroke-opacity: 0.35; stroke-width: 12; stroke-dasharray: none; stroke-linecap: round; vector-effect: none; }
+  .pd-svg .pd-drop-target.is-no { fill: var(--cc-warn-bg); stroke: var(--cc-warn-ink); stroke-dasharray: 4 3; }
+  /* a message saying why a part didn't go in, where the hint is */
+  .cust__hint.is-warn { color: var(--cc-warn-ink); background: var(--cc-warn-bg); padding: 2px 10px; border-radius: var(--r-pill); font-weight: 500; }
   .pd-svg .pd-drop-target { fill: var(--cc-pale); fill-opacity: 0.6; stroke: var(--cc-sky); stroke-width: 2; pointer-events: none; }
   .pd-svg .pd-drop-target--leg { fill: none; stroke: var(--cc-sky); stroke-opacity: 0.25; stroke-width: 18; stroke-linecap: round; }
   @media (prefers-reduced-motion: reduce) { .cust-carry.is-back { transition: opacity 0.12s ease-out; } }
