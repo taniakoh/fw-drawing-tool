@@ -8,7 +8,7 @@ import {
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
-  CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, withFinish, NODE_LABEL, offered, TERM_LABEL, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
+  anchorPoint, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, withFinish, NODE_LABEL, offered, TERM_LABEL, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
   type Clutch, type End, type FittingKind, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
@@ -30,6 +30,8 @@ const FITTINGS: FittingKind[] = ["hammerlock", "link", "shackle", "hook"];
 /** "Plain" is what clearing an end gives, so it isn't a part to place. */
 const PLACE_TERMS = WIRE_TERMS.filter((t) => t !== "plain");
 const MASTERLINK = (kind: NodeKind) => ({ id: "", kind, size: "", code: "", x: 0, y: 0 });
+/** A dropped leg hangs straight down this far from where it was dropped. */
+const LEG_DROP = 220;
 
 function toolName(t: Tool) {
   switch (t.t) {
@@ -52,16 +54,38 @@ function hintFor(tool: Tool | null, legStart: boolean) {
   }
 }
 
-function PartButton({ tool, armed, onPick, label, glyph }: { tool: Tool; armed: boolean; onPick: (keyboard: boolean) => void; label: string; glyph: React.ReactNode }) {
+/** A part being carried from the parts list to the drawing. */
+type Carry = { tool: Tool; label: string; glyph: React.ReactNode; going: boolean };
+/** Where a carried part would land: on a leg end or a leg it can go on, on one it can't, or just on the drawing. */
+type Hot = { t: "end"; at: Point } | { t: "leg"; a: Point; b: Point } | { t: "bad" } | null;
+/** How far the pointer moves before a press on a part becomes a drag, not a click. */
+const DRAG_START = 4;
+
+function PartButton({ armed, onPick, onCarry, carried, label, glyph }: {
+  armed: boolean; onPick: (keyboard: boolean) => void; onCarry: (e: RPointerEvent<HTMLButtonElement>) => void;
+  carried: boolean; label: string; glyph: React.ReactNode;
+}) {
   return (
-    <button type="button" className={`cust-part${armed ? " is-on" : ""}`} aria-pressed={armed}
+    <button type="button" className={`cust-part${armed ? " is-on" : ""}${carried ? " is-carried" : ""}`} aria-pressed={armed}
       // detail 0: pressed with the keyboard, which places the part at once instead of waiting for a click on the drawing
       onClick={(e) => onPick(e.detail === 0)}
-      draggable onDragStart={(e) => { e.dataTransfer.setData("text/x-sling-part", JSON.stringify(tool)); e.dataTransfer.effectAllowed = "copy"; }}>
+      onPointerDown={onCarry}>
       <svg viewBox="-30 -24 60 48" className="cust-part__glyph" aria-hidden="true">{glyph}</svg>
       <span>{label}</span>
     </button>
   );
+}
+
+/** A carried part as it will be drawn, at the drawing's scale, its top (or the leg end it goes on) at 0,0. */
+function CarryGlyph({ tool }: { tool: Tool }) {
+  switch (tool.t) {
+    case "node": return <NodeGlyph node={MASTERLINK(tool.kind)} />;
+    case "leg": return <line x1={0} y1={0} x2={0} y2={LEG_DROP} className={tool.material === "wire" ? "pd-rope" : undefined} />;
+    // rope ends and fittings point down, as on a bottom end
+    case "term": return <g transform="rotate(90)"><line x1={-60} y1={0} x2={-40} y2={0} className="pd-rope" /><TermGlyph kind={tool.kind} /></g>;
+    case "fit": return <g transform="rotate(90)"><FittingGlyph kind={tool.kind} /></g>;
+    case "clutch": return <g transform="rotate(90)"><ClutchGlyph /></g>;
+  }
 }
 
 export function CustomEditor({ graph, onGraph, label, active, full = false, onStartAgain, onDone, doneLabel }: {
@@ -359,17 +383,142 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     setHolding(false);
     if (d?.moved && d.target.type === "end") edit(dropEnd(g, d.target.id, d.target.which, pt(e)), d.group);
   };
-  const onDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    const raw = e.dataTransfer.getData("text/x-sling-part");
-    if (!raw) return;
-    const t = JSON.parse(raw) as Tool;
-    const p = pt(e);
-    // a dropped leg hangs straight down from where it was dropped
-    if (t.t === "leg") place(t, p, { x: p.x, y: Math.min(CANVAS.height - 40, p.y + 220) });
+  /** Dropping a part on the drawing. A dropped leg hangs straight down from where it was dropped. */
+  const drop = (t: Tool, p: Point) => {
+    if (t.t === "leg") place(t, p, { x: p.x, y: Math.min(CANVAS.height - 40, p.y + LEG_DROP) });
     else place(t, p);
     setTool(null);
   };
+
+  /*
+   * Carrying a part from the list to the drawing, as in drawing apps: a copy of the part follows the pointer; over the
+   * drawing it becomes the part itself at the drawing's scale, and the leg end or leg it would go on lights up. Let go
+   * on the drawing to place it; let go anywhere else, or press Esc, and it goes back to the list.
+   * While carried, the ghost is moved by writing its transform directly: no render on every pointer move.
+   * Touch keeps tap a part, then tap the drawing: a drag there scrolls the parts list.
+   */
+  const [carry, setCarry] = useState<Carry | null>(null);
+  const [over, setOver] = useState(false);
+  const [hot, setHot] = useState<Hot>(null);
+  const chipRef = useRef<HTMLDivElement>(null);
+  const ghostRef = useRef<SVGGElement>(null);
+  /** The last pointer position, on screen and in the drawing, so a render puts the ghost where the moves left it. */
+  const carryAt = useRef<{ client: Point; p: Point }>({ client: { x: 0, y: 0 }, p: { x: 0, y: 0 } });
+  /** A drag on a part ends in a click on it when let go over it: that click is not a pick. */
+  const noClick = useRef(false);
+  const hotKey = useRef("");
+
+  const overDrawing = (x: number, y: number) => {
+    const r = svgRef.current?.getBoundingClientRect();
+    return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  };
+  const hotFor = (t: Tool, p: Point): Hot => {
+    if (t.t === "term" || t.t === "fit") {
+      const at = endAt(g, p);
+      if (!at) return null;
+      const leg = g.legs.find((l) => l.id === at.id)!;
+      if (t.t === "term" && leg.rope.material === "chain") return { t: "bad" };
+      return { t: "end", at: anchorPoint(g, at.which === "a" ? leg.a : leg.b) };
+    }
+    if (t.t === "clutch") {
+      const id = legAt(g, p);
+      const leg = id ? g.legs.find((l) => l.id === id) : undefined;
+      if (!leg) return null;
+      if (leg.rope.material !== "chain" || leg.clutch) return { t: "bad" };
+      return { t: "leg", a: anchorPoint(g, leg.a), b: anchorPoint(g, leg.b) };
+    }
+    return null;
+  };
+  /** Move the ghost to the pointer: 1:1, no easing. */
+  const follow = (t: Tool, x: number, y: number) => {
+    const p = pt({ clientX: x, clientY: y });
+    carryAt.current = { client: { x, y }, p };
+    const inside = overDrawing(x, y);
+    const chip = chipRef.current;
+    if (chip) { chip.style.transform = `translate(${x}px, ${y}px)`; chip.style.opacity = inside ? "0" : "1"; }
+    setOver(inside);
+    const h = inside ? hotFor(t, p) : null;
+    // on a leg end it can go on, the part snaps to it: it shows where it will land
+    const to = h?.t === "end" ? h.at : p;
+    carryAt.current.p = to;
+    ghostRef.current?.setAttribute("transform", `translate(${to.x} ${to.y})`);
+    const key = JSON.stringify(h);
+    if (key !== hotKey.current) { hotKey.current = key; setHot(h); }
+  };
+  const onCarry = (t: Tool, label: string, glyph: React.ReactNode) => (e: RPointerEvent<HTMLButtonElement>) => {
+    noClick.current = false;
+    if (e.button !== 0 || e.pointerType === "touch") return;
+    const from = { x: e.clientX, y: e.clientY };
+    const button = e.currentTarget;
+    let going = false;
+    const move = (ev: PointerEvent) => {
+      if (!going) {
+        if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < DRAG_START) return;
+        going = true;
+        noClick.current = true;
+        setTool(null);
+        setLegStart(null);
+        setCarry({ tool: t, label, glyph, going: true });
+        document.body.classList.add("is-carrying");
+        window.getSelection()?.removeAllRanges();
+      }
+      follow(t, ev.clientX, ev.clientY);
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      document.removeEventListener("keydown", key, true);
+      document.body.classList.remove("is-carrying");
+      hotKey.current = "";
+      setHot(null);
+    };
+    /** Not placed: the part goes back to where it was taken from, quickly. */
+    const back = () => {
+      setOver(false);
+      setCarry((c) => c && { ...c, going: false });
+      const chip = chipRef.current, r = button.getBoundingClientRect();
+      if (chip) {
+        chip.style.opacity = "1";
+        // the next frame, so the chip shows at the pointer before it moves off
+        requestAnimationFrame(() => {
+          chip.style.transform = `translate(${r.left + 26}px, ${r.top + r.height / 2}px) scale(0.85)`;
+          chip.style.opacity = "0";
+        });
+      }
+      window.setTimeout(() => setCarry(null), 200);
+    };
+    const up = (ev: PointerEvent) => {
+      stop();
+      // the click that follows a drag let go over its part is not a pick; any later click is
+      window.setTimeout(() => { noClick.current = false; }, 0);
+      if (!going) return;
+      if (overDrawing(ev.clientX, ev.clientY)) {
+        // the ghost is already where the part lands: it is swapped for the part, with nothing to animate
+        setCarry(null);
+        setOver(false);
+        drop(t, pt(ev));
+      } else back();
+    };
+    const cancel = () => { stop(); if (going) back(); };
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      // Esc only puts the part back: it doesn't also let go of the selection or leave full screen
+      ev.preventDefault();
+      ev.stopPropagation();
+      cancel();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    document.addEventListener("keydown", key, true);
+  };
+  const partProps = (t: Tool, label: string, glyph: React.ReactNode) => ({
+    armed: sameTool(tool, t), label, glyph, carried: !!carry && sameTool(carry.tool, t),
+    // a key press is always a pick; a click straight after a drag is not
+    onPick: (kb: boolean) => { if (noClick.current && !kb) { noClick.current = false; return; } pick(t, kb); },
+    onCarry: onCarry(t, label, glyph),
+  });
 
   const removeSel = () => {
     if (!selected) return;
@@ -422,36 +571,31 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
         <PartGroup title="Top">
           {(["masterlink", "assembly"] as const).map((k) => {
             const t: Tool = { t: "node", kind: k };
-            return <PartButton key={k} tool={t} armed={sameTool(tool, t)} onPick={(kb) => pick(t, kb)} label={NODE_LABEL[k]}
-              glyph={<g transform={k === "assembly" ? "scale(0.3) translate(0 -26)" : "scale(0.5)"}><NodeGlyph node={MASTERLINK(k)} /></g>} />;
+            return <PartButton key={k} {...partProps(t, NODE_LABEL[k], <g transform={k === "assembly" ? "scale(0.3) translate(0 -26)" : "scale(0.5)"}><NodeGlyph node={MASTERLINK(k)} /></g>)} />;
           })}
         </PartGroup>
         <PartGroup title="Legs">
           {(["wire", "chain"] as const).map((m) => {
             const t: Tool = { t: "leg", material: m };
-            return <PartButton key={m} tool={t} armed={sameTool(tool, t)} onPick={(kb) => pick(t, kb)} label={m === "wire" ? "Wire rope" : "Chain"}
-              glyph={m === "wire" ? <line x1={-24} y1={0} x2={24} y2={0} className="pd-rope" /> : <g>{[-18, -6, 6, 18].map((x, i) => <ellipse key={x} cx={x} cy={0} rx={7} ry={i % 2 ? 1.6 : 4.5} />)}</g>} />;
+            return <PartButton key={m} {...partProps(t, m === "wire" ? "Wire rope" : "Chain", m === "wire" ? <line x1={-24} y1={0} x2={24} y2={0} className="pd-rope" /> : <g>{[-18, -6, 6, 18].map((x, i) => <ellipse key={x} cx={x} cy={0} rx={7} ry={i % 2 ? 1.6 : 4.5} />)}</g>)} />;
           })}
         </PartGroup>
         <PartGroup title="Rope ends">
           {PLACE_TERMS.map((k) => {
             const t: Tool = { t: "term", kind: k };
-            return <PartButton key={k} tool={t} armed={sameTool(tool, t)} onPick={(kb) => pick(t, kb)} label={TERM_LABEL[k]}
-              glyph={<g transform="translate(18 0) scale(0.75)"><line x1={-60} y1={0} x2={-40} y2={0} className="pd-rope" /><TermGlyph kind={k} /></g>} />;
+            return <PartButton key={k} {...partProps(t, TERM_LABEL[k], <g transform="translate(18 0) scale(0.75)"><line x1={-60} y1={0} x2={-40} y2={0} className="pd-rope" /><TermGlyph kind={k} /></g>)} />;
           })}
         </PartGroup>
         <PartGroup title="Fittings">
           {FITTINGS.map((k) => {
             const t: Tool = { t: "fit", kind: k };
-            return <PartButton key={k} tool={t} armed={sameTool(tool, t)} onPick={(kb) => pick(t, kb)} label={FITTING_LABEL[k]}
-              glyph={<g transform="translate(-18 0) scale(0.75)"><FittingGlyph kind={k} /></g>} />;
+            return <PartButton key={k} {...partProps(t, FITTING_LABEL[k], <g transform="translate(-18 0) scale(0.75)"><FittingGlyph kind={k} /></g>)} />;
           })}
         </PartGroup>
         <PartGroup title="Add-ons">
           {(() => {
             const t: Tool = { t: "clutch" };
-            return <PartButton tool={t} armed={sameTool(tool, t)} onPick={(kb) => pick(t, kb)} label="Shortening clutch"
-              glyph={<g transform="translate(-24 0) scale(0.75)"><ClutchGlyph /><ChainBody x1={CLUTCH_LEN} y1={0} x2={64} y2={0} /></g>} />;
+            return <PartButton {...partProps(t, "Shortening clutch", <g transform="translate(-24 0) scale(0.75)"><ClutchGlyph /><ChainBody x1={CLUTCH_LEN} y1={0} x2={64} y2={0} /></g>)} />;
           })()}
         </PartGroup>
       </nav>
@@ -477,11 +621,25 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
             onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerLeave: () => setHover(null),
             // a length arrow let go of by the browser (the pointer taken away): the length stays where it got to
             onPointerCancel: () => { lenDrag.current = null; }, onLostPointerCapture: () => { lenDrag.current = null; },
-            onDragOver: (e) => e.preventDefault(), onDrop,
           }}
           empty={<text x={CANVAS.width / 2} y={CANVAS.height / 2} textAnchor="middle" className="cust__empty">Drag a part here, or pick one and click.</text>}>
           {start && hover && <line x1={start.x} y1={start.y} x2={hover.x} y2={hover.y} className="pd-ghost" />}
+          {carry && over && (<>
+            {hot?.t === "end" && <circle cx={hot.at.x} cy={hot.at.y} r={24} className="pd-drop-target" />}
+            {hot?.t === "leg" && <line x1={hot.a.x} y1={hot.a.y} x2={hot.b.x} y2={hot.b.y} className="pd-drop-target pd-drop-target--leg" />}
+            <g ref={ghostRef} transform={`translate(${carryAt.current.p.x} ${carryAt.current.p.y})`} className={`pd-carry${hot?.t === "bad" ? " is-bad" : ""}`}>
+              <CarryGlyph tool={carry.tool} />
+            </g>
+          </>)}
         </SlingSvg>
+        {carry && (
+          // the part on its way, outside the drawing; over it, the part is drawn in the drawing instead
+          <div ref={chipRef} className={`cust-carry${carry.going ? "" : " is-back"}`} aria-hidden="true"
+            style={{ transform: `translate(${carryAt.current.client.x}px, ${carryAt.current.client.y}px)`, opacity: over ? 0 : 1 }}>
+            <svg viewBox="-30 -24 60 48" className="cust-part__glyph">{carry.glyph}</svg>
+            <span>{carry.label}</span>
+          </div>
+        )}
         <p className="sr-only" role="status" aria-live="polite">{say}</p>
       </div>
 
