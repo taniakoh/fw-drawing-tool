@@ -77,8 +77,11 @@ const Bowl = ({ from }: { from: number }) => (
     <path d="M21 3 L26.5 13" />
   </g>
 );
-/** A clevis: a U open towards the leg, with a pin across. */
-const Clevis = () => <path d="M0 -7.5 L9 -7.5 L9 7.5 L0 7.5 M2.5 -10.5 L2.5 10.5" />;
+/**
+ * A clevis: square jaws open towards the leg, and a long pin through them with its head, like a shackle's. The pin
+ * stands well clear of the jaws so the cross still shows at print size: that's what tells a clevis from an eye.
+ */
+const Clevis = () => <g><path d="M0 -8 L12 -8 L12 8 L0 8" /><path d="M3.5 -13 L3.5 13" /><circle cx={3.5} cy={-14.5} r={2} /></g>;
 
 /**
  * A fitting, drawn from x = 0 (joins the leg) outwards. A shackle or hook takes its shape from its type (#54): `shape`,
@@ -89,8 +92,9 @@ export function FittingGlyph({ kind, shape }: { kind: FittingKind; shape?: Shape
     case "none":
       return null;
     case "hammerlock":
-      // two halves hinged on a centre pin: a figure 8 pinched at the pin, an eye at each end
-      return <g><path d="M0 0 C0 -7 3 -9.5 6.5 -9.5 C9 -9.5 10 -7 11 -3 C12 -7 13 -9.5 15.5 -9.5 C19 -9.5 22 -7 22 0 C22 7 19 9.5 15.5 9.5 C13 9.5 12 7 11 3 C10 7 9 9.5 6.5 9.5 C3 9.5 0 7 0 0 Z" /><path d="M11 -6.5 L11 6.5" /><circle cx={5.5} cy={0} r={3} /><circle cx={16.5} cy={0} r={3} /></g>;
+      // one solid link (two halves that close on each other) with an eye at each end, and the pin that joins the
+      // halves as a bar right across the middle, standing out past both sides (docs/source/spreadsheet-images/hammerlock.png)
+      return <g><rect x={0} y={-8.5} width={22} height={17} rx={7} /><rect x={2.5} y={-4} width={6} height={8} rx={3} /><rect x={13.5} y={-4} width={6} height={8} rx={3} /><rect x={9.5} y={-12} width={3} height={24} rx={1} /></g>;
     case "link":
       return <rect x={0} y={-5.5} width={18} height={11} rx={5.5} />;
     default:
@@ -101,16 +105,20 @@ export function FittingGlyph({ kind, shape }: { kind: FittingKind; shape?: Shape
 /** A shackle or hook by its shape. SP and B/N shackles look the same: the type's name says which. */
 function ShapeGlyph({ shape }: { shape?: Shape }) {
   switch (shape) {
+    // Hooks differ by what joins them to the leg (an eye, a clevis or a swivel) and the grab hook by its body too, each
+    // in its outline rather than in small inner detail, so the four still differ at print size.
     case "eye":
-      return <g><circle cx={6} cy={0} r={6} /><Bowl from={12} /></g>;
+      // a large round eye, with its hole
+      return <g><circle cx={7} cy={0} r={7} /><circle cx={7} cy={0} r={3} /><Bowl from={14} /></g>;
     case "clevis":
-      return <g><Clevis /><Bowl from={9} /></g>;
+      return <g><Clevis /><Bowl from={12} /></g>;
     case "swivel":
-      // a small eye on a swivel barrel, then the bowl: the eye turns on the barrel
-      return <g><circle cx={4.5} cy={0} r={4.5} /><rect x={9} y={-5} width={9} height={10} rx={2} /><path d="M13.5 -5 L13.5 5" /><Bowl from={18} /></g>;
+      // a small eye, then a swivel barrel much fatter than the shank (the eye turns on it), then the bowl
+      return <g><circle cx={4} cy={0} r={4} /><rect x={8} y={-7} width={13} height={14} rx={3} /><path d="M14.5 -7 L14.5 7" /><Bowl from={21} /></g>;
     case "grab":
-      // a narrow, straight-sided throat that grips one chain link
-      return <g><Clevis /><path d="M9 -3 L22 -3 C33 -3 39 2 39 9 C39 15 35 18 29 18 L20 18 L20 13 L29 13 C32 13 33.5 11.5 33.5 9 C33.5 5 30 3 22 3 L9 3" /></g>;
+      // a clevis, then a squared body with a narrow straight slot that grips one chain link edge-on: no round bowl,
+      // no latch, and shorter than the other hooks
+      return <g><Clevis /><path d="M12 -4 L33 -4 C37.5 -4 40 -1.5 40 3 L40 12 C40 15.5 37.5 18 34 18 L20 18 L20 10 L32 10 C33.5 10 34 9.5 34 8.5 L34 5.5 C34 4.5 33.5 4 32 4 L12 4" /></g>;
     case "bow":
       // the workshop's Ω: a round bow, wider than its pin, on a straight pin
       return <g><path d="M3 -7 L11 -7 C13 -11.5 18 -14 24 -14 C31 -14 34 -7.5 34 0 C34 7.5 31 14 24 14 C18 14 13 11.5 11 7 L3 7" /><path d="M3 -12 L3 12" /><circle cx={3} cy={-13.5} r={2} /></g>;
