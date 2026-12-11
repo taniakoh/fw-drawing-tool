@@ -506,6 +506,12 @@ function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events, name 
   );
 }
 
+/** The resize cursor that points along a leg drawn at `deg`: dragging a wire stretches it along its own line. */
+export function stretchCursor(deg: number): string {
+  const d = ((deg % 180) + 180) % 180;
+  return d < 22.5 || d >= 157.5 ? "ew-resize" : d < 67.5 ? "nwse-resize" : d < 112.5 ? "ns-resize" : "nesw-resize";
+}
+
 function EndAt({ at, dirDeg, e, onDown }: { at: { x: number; y: number }; dirDeg: number; e: End; onDown?: (ev: RPointerEvent) => void }) {
   const f = FIT_LEN[e.fitting];
   return (
@@ -618,7 +624,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
                 <g transform={`translate(${bodyA.x} ${bodyA.y}) rotate(${deg})`} role="img" aria-label={`Shortening clutch, leg ${li + 1}`}><ClutchGlyph /></g>
                 <ChainBody x1={bodyA.x + ux * CLUTCH_LEN} y1={bodyA.y + uy * CLUTCH_LEN} x2={bodyB.x} y2={bodyB.y} />
               </>) : <ChainBody x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} />) : <line x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} className="pd-rope" />}
-              <line x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} className="pd-hit pd-hit--line" />
+              <line x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} className="pd-hit pd-hit--line" style={onItemDown && !("node" in l.a && "node" in l.b) ? { cursor: stretchCursor(deg) } : undefined} />
             </g>
             {(["a", "b"] as const).map((w) => (
               <g key={w} className={isSel({ type: "end", id: l.id, which: w }) ? "is-sel" : ""}>

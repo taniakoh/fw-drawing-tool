@@ -3,7 +3,7 @@
 // With the keyboard, pressing a part places it in a sensible spot (or on the selected leg end).
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  addLeg, addNode, CANVAS, stretchEnd, defaultSpot, dragLength, dropEnd, endAt, endUnder, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
+  addLeg, addNode, CANVAS, stretchEnd, defaultSpot, dragLength, dropEnd, endAt, endUnder, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveNode, pullEnd,
   legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, zoomPercent, zoomTo, zoomView,
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
@@ -63,7 +63,7 @@ function missWhy(g: Graph, t: Tool) {
 
 function hintFor(tool: Tool | null, legStart: boolean) {
   if (legStart) return "Now click where the leg ends.";
-  if (!tool) return "Drag a part onto the drawing, or pick one and click where it goes. Click a part to change it. Drag a wire or its length arrow to change its length, or click a length to type it.";
+  if (!tool) return "Drag a part onto the drawing, or pick one and click where it goes. Click a part to change it. Drag a wire, its end or its length arrow to change its length, or click a length to type it.";
   switch (tool.t) {
     case "node": return `Click the drawing to place the ${toolName(tool)}. Esc cancels.`;
     case "leg": return "Click where the leg starts (on a masterlink to hang it there), then where it ends. Esc cancels.";
@@ -163,7 +163,9 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   };
   /** While a part is held, the details panel waits: opening it would narrow the drawing under the pointer. */
   const [holding, setHolding] = useState(false);
-  const drag = useRef<{ target: Target; moved: boolean; group: string } | null>(null);
+  const drag = useRef<{ target: Target; start: Graph; moved: boolean; group: string } | null>(null);
+  /** The leg end whose length a drag is changing, its length shown beside it as it goes. */
+  const [pulling, setPulling] = useState<{ id: string; which: "a" | "b" } | null>(null);
   const drags = useRef(0);
   /** A length arrow held (#45): the drawing when it was taken hold of, where, and which way along the leg is longer. */
   const lenDrag = useRef<{ h: LengthHandle; start: Graph; from: Point; along: Point; key: string; group: string } | null>(null);
@@ -390,11 +392,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       if (which && r) {
         const h = { legs: [leg.id], which };
         lenDrag.current = { h, start: g, from, along: { x: r.ux, y: r.uy }, key: lengthDragKey(g, h), group: `drag${++drags.current}` };
+        setPulling({ id: leg.id, which });
         svgRef.current?.setPointerCapture?.(e.pointerId);
         return;
       }
     }
-    drag.current = { target, moved: false, group: `drag${++drags.current}` };
+    drag.current = { target, start: g, moved: false, group: `drag${++drags.current}` };
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
   const onDown = (e: RPointerEvent) => {
@@ -428,6 +431,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       const from = at(e);
       if (!from) return;
       lenDrag.current = { h, start: g, from, along, key: lengthDragKey(g, h), group: `drag${++drags.current}` };
+      setPulling({ id: h.legs[0]!, which: h.which });
       // on the drawing, not the arrow: the arrow is redrawn as the length changes
       svgRef.current?.setPointerCapture?.(e.pointerId);
     },
@@ -488,10 +492,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     if (line) { line.setAttribute("x2", String(p.x)); line.setAttribute("y2", String(p.y)); line.removeAttribute("visibility"); }
     const d = drag.current;
     if (!d) return;
-    d.moved = true;
     const t = d.target;
+    if (!d.moved && t.type === "end") setPulling({ id: t.id, which: t.which });
+    d.moved = true;
     if (t.type === "node") dragTo((from) => moveNode(from, t.id, p));
-    else if (t.type === "end") dragTo((from) => moveEnd(from, t.id, t.which, p));
+    // the drawing is to scale: an end dragged changes the leg's length with it
+    else if (t.type === "end") dragTo(() => pullEnd(d.start, t.id, t.which, p));
   };
   /** A length arrow let go of, by the pointer or by the browser (the pointer taken away): the length stays where it got to, the sling redrawn to scale. */
   const endLength = () => {
@@ -499,6 +505,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     if (!ld) return false;
     lenDrag.current = null;
     setHolding(false);
+    setPulling(null);
     // a click, or a drag that changed nothing: no step to undo
     if (ld.key === lengthDragKey(ld.start, ld.h)) { applyPending(); draftRef.current = null; setDraft(null); return true; }
     // let go: the sling rescaled if the drag took a leg off the drawing, or left the longest too short (#70)
@@ -523,9 +530,10 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const d = drag.current;
     drag.current = null;
     setHolding(false);
+    setPulling(null);
     if (!d?.moved) return;
     const t = d.target;
-    if (t.type === "end") endDrag(d.group, (from) => dropEnd(from, t.id, t.which, pt(e)));
+    if (t.type === "end") endDrag(d.group, (from) => endLetGo(d.start, from, t.id, t.which, pt(e)));
     else endDrag(d.group);
   };
   /** The browser took the pointer away mid-drag: whatever was being dragged stays where it got to. */
@@ -534,6 +542,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const d = drag.current;
     drag.current = null;
     setHolding(false);
+    setPulling(null);
     if (d?.moved) endDrag(d.group);
   };
   /** Dropping a part on the drawing. A dropped leg hangs straight down from where it was dropped. */
@@ -808,6 +817,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
             onPointerCancel: onCancel, onLostPointerCapture: () => { endLength(); },
           }}
           empty={<text x={CANVAS.width / 2} y={CANVAS.height / 2} textAnchor="middle" className="cust__empty">Drag a part here, or pick one and click.</text>}>
+          {pulling && <PullLength g={g} {...pulling} />}
           {start && <line ref={legLine} x1={start.x} y1={start.y} x2={hover.current?.x ?? start.x} y2={hover.current?.y ?? start.y} className="pd-ghost" />}
           {carry?.going && (() => {
             const all = targetsFor(carry.tool);
@@ -886,6 +896,25 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       )}
     </div>
   );
+}
+
+/**
+ * A dragged end let go: on a masterlink it hangs there; elsewhere, if the drag changed the leg's length, the sling is
+ * redrawn to scale as after a length arrow's drag (the leg may have outgrown the drawing, #70).
+ */
+function endLetGo(start: Graph, from: Graph, id: string, which: "a" | "b", p: Point): Graph {
+  const dropped = dropEnd(from, id, which, p);
+  if (dropped !== from) return dropped;
+  const was = start.legs.find((l) => l.id === id)?.length, now = from.legs.find((l) => l.id === id)?.length;
+  return was === now ? from : toScale(start, from, which);
+}
+
+/** The length of the leg being dragged, beside its moving end, so the number can be watched as it changes. */
+function PullLength({ g, id, which }: { g: Graph; id: string; which: "a" | "b" }) {
+  const l = g.legs.find((x) => x.id === id);
+  if (!l || !(l.length > 0)) return null;
+  const p = anchorPoint(g, which === "a" ? l.a : l.b);
+  return <text x={p.x + 22} y={p.y - 18} className="pd-pull-len" aria-hidden="true">{l.length} m</text>;
 }
 
 /** What a length drag has changed so far: the lengths and ends of the legs it stretches. */

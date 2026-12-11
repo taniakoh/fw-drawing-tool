@@ -300,7 +300,7 @@ describe("Custom drawing", () => {
     render(<Harness start={finishedGuided()} />);
     expect(screen.queryAllByRole("slider")).toHaveLength(0); // Guided's drawing has no handles
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    expect(screen.getByText(/Drag a wire or its length arrow to change its length, or click a length to type it/)).toBeTruthy();
+    expect(screen.getByText(/Drag a wire, its end or its length arrow to change its length, or click a length to type it/)).toBeTruthy();
     // a free leg: either arrow
     expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length, top end", "Leg 1 length, bottom end"]);
     const arrow = screen.getByRole("slider", { name: "Leg 1 length, bottom end" });
