@@ -3,12 +3,12 @@
 // With the keyboard, pressing a part places it in a sensible spot (or on the selected leg end).
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, endAt, endUnder, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
+  addLeg, addNode, CANVAS, stretchEnd, defaultSpot, dragLength, dropEnd, endAt, endUnder, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
   legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, zoomPercent, zoomTo, zoomView,
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
-  anchorPoint, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, toScale, withFinish, NODE_LABEL, offered, TERM_LABEL, TERM_LEN, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
+  anchorPoint, legReach, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, toScale, withFinish, NODE_LABEL, offered, TERM_LABEL, TERM_LEN, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
   type Clutch, type End, type FittingKind, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
@@ -63,7 +63,7 @@ function missWhy(g: Graph, t: Tool) {
 
 function hintFor(tool: Tool | null, legStart: boolean) {
   if (legStart) return "Now click where the leg ends.";
-  if (!tool) return "Drag a part onto the drawing, or pick one and click where it goes. Click a part to change it. Drag a length arrow, or click a length to type it.";
+  if (!tool) return "Drag a part onto the drawing, or pick one and click where it goes. Click a part to change it. Drag a wire or its length arrow to change its length, or click a length to type it.";
   switch (tool.t) {
     case "node": return `Click the drawing to place the ${toolName(tool)}. Esc cancels.`;
     case "leg": return "Click where the leg starts (on a masterlink to hang it there), then where it ends. Esc cancels.";
@@ -379,6 +379,21 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const target: Target = near ? { type: "end", ...near } : hit;
     setSel(target);
     setHolding(true);
+    // the wire itself pulls the leg longer or shorter along its own line, as its length arrow does
+    const leg = target.type === "leg" ? g.legs.find((l) => l.id === target.id) : undefined;
+    const from = leg && at(e);
+    if (leg && from) {
+      const A = anchorPoint(g, leg.a), B = anchorPoint(g, leg.b);
+      const nearer = Math.hypot(from.x - A.x, from.y - A.y) < Math.hypot(from.x - B.x, from.y - B.y) ? "a" : "b";
+      const which = stretchEnd(leg, nearer);
+      const r = which && legReach(g, leg, which);
+      if (which && r) {
+        const h = { legs: [leg.id], which };
+        lenDrag.current = { h, start: g, from, along: { x: r.ux, y: r.uy }, key: lengthDragKey(g, h), group: `drag${++drags.current}` };
+        svgRef.current?.setPointerCapture?.(e.pointerId);
+        return;
+      }
+    }
     drag.current = { target, moved: false, group: `drag${++drags.current}` };
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
@@ -412,7 +427,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       e.stopPropagation();
       const from = at(e);
       if (!from) return;
-      lenDrag.current = { h, start: g, from, along, key: "", group: `drag${++drags.current}` };
+      lenDrag.current = { h, start: g, from, along, key: lengthDragKey(g, h), group: `drag${++drags.current}` };
       // on the drawing, not the arrow: the arrow is redrawn as the length changes
       svgRef.current?.setPointerCapture?.(e.pointerId);
     },
@@ -449,7 +464,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       const distance = (p.x - ld.from.x) * ld.along.x + (p.y - ld.from.y) * ld.along.y;
       const next = dragLength(ld.start, ld.h, distance);
       // only when the length or the drawing changes: the pointer moves far more often than a step
-      const key = JSON.stringify(next.legs.filter((l) => ld.h.legs.includes(l.id)).map((l) => [l.length, l.a, l.b]));
+      const key = lengthDragKey(next, ld.h);
       if (key === ld.key) return;
       ld.key = key;
       dragTo(() => next);
@@ -483,6 +498,9 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const ld = lenDrag.current;
     if (!ld) return false;
     lenDrag.current = null;
+    setHolding(false);
+    // a click, or a drag that changed nothing: no step to undo
+    if (ld.key === lengthDragKey(ld.start, ld.h)) { applyPending(); draftRef.current = null; setDraft(null); return true; }
     // let go: the sling rescaled if the drag took a leg off the drawing, or left the longest too short (#70)
     endDrag(ld.group, (from) => toScale(ld.start, from, ld.h.which));
     return true;
@@ -869,6 +887,9 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     </div>
   );
 }
+
+/** What a length drag has changed so far: the lengths and ends of the legs it stretches. */
+const lengthDragKey = (g: Graph, h: LengthHandle) => JSON.stringify(g.legs.filter((l) => h.legs.includes(l.id)).map((l) => [l.length, l.a, l.b]));
 
 function PartGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return <div className="cust__group" role="group" aria-label={title}><h3 className="cust__group-title" aria-hidden="true">{title}</h3>{children}</div>;
