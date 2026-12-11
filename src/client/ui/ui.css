@@ -101,27 +101,34 @@
   /* ---------- step rail ---------- */
   /* a progress line, not a row of tags: done steps recede behind a tick, the current one is the only filled pill,
      and a short rule joins each step to the next (blue once it's behind you) */
-  .ui-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 0; font-size: var(--t-label); }
-  .ui-steps li { display: flex; align-items: center; }
-  .ui-steps li + li::before { content: ""; flex-shrink: 0; width: 14px; height: 1.5px; margin: 0 4px; border-radius: 1px; background: var(--cc-line-strong); }
+  /* Step row, as library steppers lay it out (MUI's alternativeLabel, Ant's vertical labels): one equal column per
+     step, its circle centred over its name, a line joining each circle to the next at mid-height. Done: a blue tick,
+     and the line after it turns blue. Current: a filled circle with a soft ring and a bold name. Ahead: outlined, grey. */
+  .ui-steps { list-style: none; margin: 0; padding: 0; display: flex; font-size: var(--t-label); }
+  .ui-steps li { position: relative; flex: 1 1 0; min-width: 72px; display: flex; justify-content: center; }
+  .ui-steps li + li::before {
+    content: ""; position: absolute; top: 17px; left: calc(-50% + 22px); right: calc(50% + 22px);
+    height: 2px; border-radius: 1px; background: var(--cc-line); transition: background var(--dur) var(--ease-out);
+  }
   .ui-steps li.is-done + li::before { background: var(--cc-blue); }
   .ui-steps button {
-    display: inline-flex; align-items: center; gap: 7px; min-height: var(--h-control); padding: 0 12px 0 7px;
-    border: 1.5px solid transparent; border-radius: var(--r-pill); background: none; color: var(--cc-ink-2);
-    font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer;
-    transition: background var(--dur) ease-out, border-color var(--dur) ease-out;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: var(--h-control); max-width: 100%; padding: 4px 8px 5px;
+    border: 0; border-radius: var(--r-card); background: none; color: var(--cc-ink-2);
+    font: inherit; font-weight: 500; line-height: 1.25; text-align: center; text-wrap: balance; cursor: pointer;
+    transition: background var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
   }
+  .ui-steps__name { max-width: 100%; } /* a long name wraps to two lines on a narrow screen, never cut off */
   .ui-steps__n {
-    width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
-    font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+    width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+    transition: background var(--dur) var(--ease-out), color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
   }
-  .ui-steps .is-done button { color: var(--cc-blue); }
-  .ui-steps .is-done button:hover { background: var(--cc-pale); }
+  .ui-steps .is-done button { color: var(--cc-ink); }
   .ui-steps .is-done .ui-steps__n { background: var(--cc-blue); color: #fff; }
-  .ui-steps .is-cur button { background: var(--cc-blue); color: #fff; font-weight: 600; cursor: default; }
-  .ui-steps .is-cur .ui-steps__n { background: #fff; color: var(--cc-blue); }
+  .ui-steps .is-cur button { color: var(--cc-blue); font-weight: 600; cursor: default; }
+  .ui-steps .is-cur .ui-steps__n { background: var(--cc-blue); color: #fff; box-shadow: 0 0 0 4px var(--cc-pale); }
   .ui-steps .is-next button { color: var(--cc-ink-disabled); cursor: default; opacity: 1; }
-  .ui-steps .is-next .ui-steps__n { border: 1.5px solid var(--cc-line-strong); }
+  .ui-steps .is-next .ui-steps__n { background: var(--cc-card); box-shadow: inset 0 0 0 1.5px var(--cc-line-strong); }
 
   /* ---------- sling tag ---------- */
   .ui-tag { position: relative; background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: var(--r-tag); overflow: clip; }
@@ -456,6 +463,7 @@
   .ui-chip:hover { border-color: var(--cc-blue); }
   .ui-choice:hover:not(:disabled) { border-color: var(--cc-blue); }
   .fw-bar__back:hover:not(:disabled), .fw-bar__title:hover { background: var(--cc-pale); }
+  .ui-steps .is-done button:hover { background: var(--cc-pale); color: var(--cc-blue); }
   .menu-actions > .ui-btn:hover:not(:disabled) { background: var(--cc-pale); border-color: transparent; }
   .sling-card:hover { border-color: var(--cc-line-strong); }
   .sling-card--add:hover { background: var(--cc-pale); border-color: var(--cc-blue); }

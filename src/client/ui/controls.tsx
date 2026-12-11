@@ -90,7 +90,7 @@ export function StepRail({ steps, current, reached = current, onJump }: { steps:
         return (
           <li key={s} className={`is-${state}`} aria-current={state === "cur" ? "step" : undefined}>
             <button type="button" disabled={state === "next"} onClick={() => onJump(i)} aria-label={`Step ${i + 1}: ${s}`}>
-              <span className="ui-steps__n" aria-hidden="true">{state === "done" ? <Icon name="check" size={14} /> : i + 1}</span>
+              <span className="ui-steps__n" aria-hidden="true">{state === "done" ? <Icon name="check" size={16} /> : i + 1}</span>
               <span className="ui-steps__name">{s}</span>
             </button>
           </li>
@@ -139,7 +139,7 @@ export function SlingTag({ label, showLabel, item, stamps, done, actions, childr
         {stamps.length === 0
           ? <span className="ui-tag__empty">Not drawn yet</span>
           : <ul ref={specsRef} className="ui-tag__specs" aria-label={`${label} so far`}>{stamps.map((s) => <li key={s.key} data-stamp={s.key} className="ui-tag__stamp">{s.text}</li>)}</ul>}
-        {done && <span ref={doneRef} className="ui-tag__done"><Icon name="check" size={14} />Drawn</span>}
+        {done && <span ref={doneRef} className="ui-tag__done"><Icon name="check" size={16} />Drawn</span>}
         {actions}
       </header>
       <div className="ui-tag__body">{children}</div>
