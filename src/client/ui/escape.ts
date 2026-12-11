@@ -5,8 +5,8 @@
 //   the list is open. Callers can name more things that count as "in use" (claimedBy), read at the same moment.
 import { useEffect, useRef } from "react";
 
-/** An open part list (or anything else showing as expanded) uses Esc to close itself. */
-const OPEN_LIST = '[aria-expanded="true"]';
+/** An open part list or menu (or anything else showing as expanded) uses Esc to close itself. */
+const OPEN_LIST = '[aria-expanded="true"], [role="menu"]';
 
 export function useScreenEscape(onEscape: () => void, opts: { enabled?: boolean; claimedBy?: (target: Element | null) => boolean } = {}) {
   const { enabled = true } = opts;

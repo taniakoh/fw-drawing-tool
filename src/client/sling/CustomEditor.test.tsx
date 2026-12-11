@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SlingDraft } from "../../shared/fw";
-import { anchorPoint, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
+import { anchorPoint, CANVAS, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
 import { ConfirmProvider } from "../ui/aria";
 import { SlingEditor } from "./SlingEditor";
 
@@ -252,19 +252,44 @@ describe("Custom drawing", () => {
     expect((redo as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("zooms with the buttons and Fit, keeping the drawing's coordinates", async () => {
+  it("zooms with the buttons, the zoom menu and the keyboard, no further out than the whole drawing area", async () => {
     const user = userEvent.setup();
     render(<Harness start={finishedGuided()} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
     const svg = screen.getByRole("img", { name: "Sling drawing" });
     const box = () => svg.getAttribute("viewBox")!.split(" ").map(Number);
+    const zoomOut = screen.getByRole("button", { name: "Zoom out" }) as HTMLButtonElement;
+    const level = () => screen.getByRole("button", { name: /^Zoom: / }).textContent;
+    // without layout, Fit shows the whole drawing area and its margin: as far out as it goes
     const [, , w0] = box();
+    expect(zoomOut.disabled).toBe(true);
     await user.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(box()[2]).toBeLessThan(w0!);
-    await user.click(screen.getByRole("button", { name: "Zoom out" }));
-    await user.click(screen.getByRole("button", { name: "Zoom out" }));
-    expect(box()[2]).toBeGreaterThan(w0!);
-    await user.click(screen.getByRole("button", { name: "Fit" }));
+    expect(zoomOut.disabled).toBe(false);
+    await user.click(zoomOut);
+    await user.click(zoomOut);
+    expect(box()[2]).toBeCloseTo(w0!);
+    expect(zoomOut.disabled).toBe(true);
+
+    // the level shows between − and +; its menu zooms to a level, or fits
+    await user.click(screen.getByRole("button", { name: /^Zoom: / }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Fit", "100%", "200%", "400%"]);
+    await user.click(within(menu).getByRole("menuitem", { name: "200%" }));
+    expect(level()).toBe("200%");
+    expect(box()[2]).toBeCloseTo(CANVAS.width / 2);
+    expect(screen.queryByRole("menu")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Zoom: / }));
+    await user.click(screen.getByRole("menuitem", { name: "Fit" }));
+    expect(box()[2]).toBeCloseTo(w0!);
+
+    // Ctrl + / Ctrl − / Ctrl 0, when not typing in a field
+    await user.keyboard("{Control>}={/Control}");
+    expect(box()[2]).toBeLessThan(w0!);
+    await user.keyboard("{Control>}-{/Control}");
+    expect(box()[2]).toBeCloseTo(w0!);
+    await user.keyboard("{Control>}={/Control}{Control>}={/Control}");
+    await user.keyboard("{Control>}0{/Control}");
     expect(box()[2]).toBeCloseTo(w0!);
     // zooming is not an edit
     expect((screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);

@@ -221,3 +221,20 @@ export function IconPopoverButton({ label, text, icon, children }: { label: stri
     </DialogTrigger>
   );
 }
+
+/** A quiet button showing a value (the zoom level) that opens a short menu of choices. `label` names the button and
+ *  the menu; the button reads as "label: text". */
+export function MenuButton({ label, text, items, onAction, className }: {
+  label: string; text: string; items: { id: string; label: string; disabled?: boolean }[]; onAction: (id: string) => void; className?: string;
+}) {
+  return (
+    <MenuTrigger>
+      <AriaButton className={`ui-btn ui-btn--quiet ui-menubtn${className ? ` ${className}` : ""}`} aria-label={`${label}: ${text}`}>{text}</AriaButton>
+      <Popover className="ui-popover ui-menu__pop" placement="bottom" offset={8}>
+        <Menu className="ui-menu" aria-label={label} onAction={(k) => onAction(String(k))} disabledKeys={items.filter((i) => i.disabled).map((i) => i.id)}>
+          {items.map((i) => <MenuItem key={i.id} id={i.id} className="ui-menu__item">{i.label}</MenuItem>)}
+        </Menu>
+      </Popover>
+    </MenuTrigger>
+  );
+}
