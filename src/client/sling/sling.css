@@ -105,6 +105,8 @@
      left part. Fields keep their labels left-aligned over the box; notes read left to right as usual. */
   .guided:not(.guided--one) .guided__question { text-align: center; }
   .guided:not(.guided--one) .guided__fields { justify-content: center; }
+  /* fields keep their own width (no stretching to fill the row), so the row can sit in the middle */
+  .guided:not(.guided--one) .guided__fields > label, .guided:not(.guided--one) .guided__fields > .ui-picker { flex-grow: 0; }
   .guided:not(.guided--one) .guided__seg { margin-inline: auto; }
   .guided:not(.guided--one) .perleg { justify-content: center; }
   .guided:not(.guided--one) .guided__fields label, .guided:not(.guided--one) .perleg, .guided:not(.guided--one) .rule-notes { text-align: left; }
