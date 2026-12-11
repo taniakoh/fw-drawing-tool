@@ -23,7 +23,7 @@
     transition: background var(--dur) ease-out, border-color var(--dur) ease-out, color var(--dur) ease-out, transform var(--dur) ease-out;
   }
   /* icon first: the icon side gets 2px less padding so the pair looks centred */
-  .ui-btn:has(> .ui-icon:first-child) { padding-left: 16px; }
+  .ui-btn:not(.ui-btn--icon):has(> .ui-icon:first-child) { padding-left: 16px; }
   .ui-btn[data-hovered] { border-color: var(--cc-blue); background: var(--cc-pale); }
   .ui-btn[data-pressed], .ui-btn[aria-expanded="true"] { background: var(--cc-pale); border-color: var(--cc-blue); }
   .ui-btn:disabled { color: var(--cc-ink-disabled); border-color: var(--cc-line); background: var(--cc-disabled-fill); cursor: not-allowed; }
@@ -280,7 +280,7 @@
   @media (prefers-reduced-motion: reduce) { .fw-bar__title > .ui-icon { transition: none; } }
 
   /* More menu (IconPopoverButton): Print, Duplicate, then version history */
-  .ui-btn--icon { min-width: var(--h-control); padding: 0; }
+  .ui-btn.ui-btn--icon { width: var(--h-control); min-width: 0; padding: 0; } /* a square: beats the icon-first padding rule */
   .ui-panel--menu { padding: 8px; }
   .menu-actions { display: grid; gap: 2px; }
   .menu-actions > .ui-btn { justify-content: flex-start; padding: 0 10px; border-color: transparent; background: none; }
