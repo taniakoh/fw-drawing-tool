@@ -101,10 +101,10 @@ describe("Sling limit", () => {
     const user = userEvent.setup();
     const blank = { description: "", quantity: "" };
     let added = 0;
-    const { rerender } = render(<SlingStrip slings={[blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} />);
+    const { rerender } = render(<SlingStrip slings={[blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} onRemove={() => {}} />);
     await user.click(screen.getByRole("button", { name: "Add sling" }));
     expect(added).toBe(1);
-    rerender(<SlingStrip slings={[blank, blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} />);
+    rerender(<SlingStrip slings={[blank, blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} onRemove={() => {}} />);
     expect(screen.queryByRole("button", { name: "Add sling" })).toBeNull();
     expect(screen.getByText("An FW holds up to 4 slings. Start a second FW for more.")).toBeTruthy();
   });

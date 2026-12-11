@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyFw, type FwData, type FwDetail } from "../shared/fw";
+import { SAMPLES } from "../shared/samples";
 import { api } from "./api";
 import { App } from "./App";
 import { ConfirmProvider } from "./ui/aria";
@@ -166,11 +167,13 @@ describe("The way out of an FW", () => {
     expect(location.pathname).toBe("/");
   };
 
-  it("a new FW has Cancel next to Create FW, and leaves at once with nothing typed", async () => {
+  it("a new FW goes back with All FWs at once when nothing is typed", async () => {
     const user = userEvent.setup();
     await openNew(user);
-    const cancel = screen.getByRole("button", { name: "Cancel" });
-    expect(cancel.getAttribute("title")).toBe("Cancel (Esc)");
+    const cancel = screen.getByRole("button", { name: "All FWs" });
+    expect(cancel.getAttribute("title")).toBe("Back to all FWs (Esc)");
+    // the bar's right end is the FW's own actions only
+    expect(screen.queryByRole("button", { name: /^(Close|Cancel)$/ })).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
 
     await user.click(cancel);
@@ -178,13 +181,13 @@ describe("The way out of an FW", () => {
     await onList();
   });
 
-  it("a new FW with something typed says it's not created yet, and Cancel then Discard creates nothing", async () => {
+  it("a new FW with something typed says it's not created yet, and All FWs then Discard creates nothing", async () => {
     const user = userEvent.setup();
     await openNew(user);
     await user.type(screen.getByLabelText("Customer"), "Singmar");
     expect(screen.getByRole("status").textContent).toBe("Not created yet");
 
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "All FWs" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Discard this FW?" });
     expect(dialog.textContent).toContain("It hasn't been created yet, so what you've entered is lost.");
     await user.click(screen.getByRole("button", { name: "Discard" }));
@@ -192,11 +195,10 @@ describe("The way out of an FW", () => {
     expect([...fws.keys()]).toEqual([1]);
   });
 
-  it("a saved FW has Close next to Save, and leaves at once with nothing unsaved", async () => {
+  it("a saved FW goes back with All FWs at once when nothing is unsaved", async () => {
     const user = userEvent.setup();
     await openSaved(user);
-    const close = screen.getByRole("button", { name: "Close" });
-    expect(close.getAttribute("title")).toBe("Close (Esc)");
+    const close = screen.getByRole("button", { name: "All FWs" });
 
     await user.click(close);
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -210,14 +212,14 @@ describe("The way out of an FW", () => {
     await user.type(screen.getByDisplayValue("Altech"), " Pte");
     expect(screen.getByRole("status").textContent).toBe("Unsaved changes");
 
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "All FWs" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Discard your changes?" });
     expect(dialog.textContent).toContain("FW-1 stays as version 1. Only the changes since then are lost.");
     await user.click(screen.getByRole("button", { name: "Keep editing" }));
     expect(location.pathname).toBe("/fw/1");
     expect(screen.getByRole("heading", { name: /Altech Pte/ })).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "All FWs" }));
     await user.click(await screen.findByRole("button", { name: "Discard changes" }));
     await onList();
     expect(fws.get(1)!.currentVersion).toBe(1);
@@ -242,7 +244,7 @@ describe("Esc closes the FW once nothing else uses it", () => {
     expect(location.pathname).toBe("/");
   });
 
-  it("with unsaved changes, asks the same question as Close", async () => {
+  it("with unsaved changes, asks the same question as All FWs", async () => {
     const user = userEvent.setup();
     await openSaved(user);
     await user.click(screen.getByRole("button", { name: /09\/0974/, expanded: false }));
@@ -280,7 +282,8 @@ describe("Esc closes the FW once nothing else uses it", () => {
     const user = userEvent.setup();
     await openSaved(user);
     await user.hover(screen.getByRole("button", { name: /09\/0974/ }));
-    expect(screen.getByRole("group", { name: "FW details" })).toBeTruthy();
+    // opens after a short pause, so passing over the title doesn't flash it
+    expect(await screen.findByRole("group", { name: "FW details" })).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("group", { name: "FW details" })).toBeNull();
     expect(location.pathname).toBe("/fw/1");
@@ -291,7 +294,7 @@ describe("Esc closes the FW once nothing else uses it", () => {
     await openSaved(user);
     await user.click(screen.getByRole("button", { name: /09\/0974/, expanded: false }));
     await user.type(screen.getByDisplayValue("Altech"), " Pte");
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "All FWs" }));
     await screen.findByRole("alertdialog", { name: "Discard your changes?" });
     expect(document.activeElement?.textContent).toBe("Keep editing");
   });
@@ -299,7 +302,7 @@ describe("Esc closes the FW once nothing else uses it", () => {
   it("closes the More menu first, then the FW", async () => {
     const user = userEvent.setup();
     await openSaved(user);
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     expect(await screen.findByRole("dialog", { name: "More actions" })).toBeTruthy();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "More actions" })).toBeNull();
@@ -348,7 +351,7 @@ describe("Esc closes the FW once nothing else uses it", () => {
     expect(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).toBeTruthy();
   });
 
-  it("does nothing while the FW is being saved, and Cancel waits too", async () => {
+  it("does nothing while the FW is being saved, and All FWs waits too", async () => {
     const user = userEvent.setup();
     let release!: () => void;
     const create = api.create;
@@ -358,7 +361,7 @@ describe("Esc closes the FW once nothing else uses it", () => {
     await user.type(screen.getByLabelText("D/O No."), "10/0001");
     await user.type(screen.getByLabelText("Customer"), "Singmar");
     await user.click(screen.getByRole("button", { name: "Create FW" }));
-    expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "All FWs" }) as HTMLButtonElement).disabled).toBe(true);
     blur();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -460,7 +463,7 @@ describe("Version history", () => {
     start("/fw/1");
     await user.click(await screen.findByRole("button", { name: /09\/0974/, expanded: false }));
     await user.type(screen.getByDisplayValue("Altech"), " Pte");
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     expect(await screen.findByText("Save or discard your changes before going back to an older version.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Revert to this" }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -489,7 +492,7 @@ describe("Printing", () => {
     expect(document.querySelector(".fw-print__ver")?.textContent).toMatch(/^FW-1 · version 1 · printed \d+ \w{3}, \d+:\d\d [ap]m$/);
     act(() => { window.dispatchEvent(new Event("afterprint")); });
     expect(printed).toEqual([[1, 1]]);
-    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("button", { name: "More actions" }));
     expect(await screen.findByText(/^Printed 25 Nov/)).toBeTruthy();
     // nothing changed yet: no note
     expect(screen.queryByText(/was printed/)).toBeNull();
@@ -512,5 +515,54 @@ describe("Printing", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Version 1 was printed. Print version 2 and replace the paper in the workshop.")).toBeTruthy();
+  });
+});
+
+describe("Each sling's printed line, and removing a sling from the strip", () => {
+  /** FW-2: two drawn slings (wire A, chain B), as in the staging samples. */
+  const openTwo = async (user: ReturnType<typeof userEvent.setup>) => {
+    const altech = SAMPLES.find((x) => x.customer === "Altech")!;
+    fws.set(2, detail(2, { ...emptyFw("2026-11-30"), doNo: "09/1561", customer: "Altech", slings: altech.slings! }));
+    start("/");
+    await user.click(await screen.findByRole("link", { name: "09/1561" }));
+    await screen.findByText(/FW-2 · version 1/);
+  };
+
+  it("a blank sling asks only how to draw it: no printed line, no Qty box, no bin", async () => {
+    start("/fw/1");
+    await screen.findByRole("heading", { name: /D\/O 09\/0974/ });
+    expect(screen.getByRole("button", { name: /^Guided/ })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Printed line" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Qty/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove Sling/ })).toBeNull();
+  });
+
+  it("a drawn sling shows its line as it prints, with the quantity from Materials, and Edit changes it", async () => {
+    const user = userEvent.setup();
+    await openTwo(user);
+    const line = screen.getAllByText(/4-leg 16mm \(6x36 IWRC\) galv/).find((el) => el.classList.contains("printed-line__text"))!;
+    expect(line.textContent).toBe("4-leg 16mm (6x36 IWRC) galv, 25mm masterlink assembly, 4.75T bow shackles, 2 mtr – Qty: 2 sets");
+    expect(screen.queryByRole("textbox", { name: /Qty/ })).toBeNull();
+
+    await user.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    const box = screen.getByRole("textbox", { name: "Printed line" });
+    await user.clear(box);
+    await user.type(box, "Spare bridle");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.getByText("Spare bridle", { exact: false }).textContent).toBe("Spare bridle – Qty: 2 sets");
+    expect(screen.getByRole("status").textContent).toBe("Unsaved changes");
+  });
+
+  it("puts the bin on the selected sling's card only, and asks before removing a drawn sling", async () => {
+    const user = userEvent.setup();
+    await openTwo(user);
+    expect(screen.getByRole("button", { name: "Remove Sling A" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove Sling B" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Remove Sling A" }));
+    await user.click(within(await screen.findByRole("alertdialog", { name: "Remove Sling A?" })).getByRole("button", { name: "Remove" }));
+    // the chain sling is now Sling A, and an FW keeps at least one sling, so no bin
+    expect(screen.getByText("1 of 4")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Remove Sling/ })).toBeNull();
   });
 });

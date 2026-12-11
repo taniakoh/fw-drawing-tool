@@ -8,6 +8,7 @@ import {
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
 import { useConfirm } from "../ui/aria";
+import { Icon } from "../ui/Icon";
 import { useScreenEscape } from "../ui/escape";
 import { Button, ChoiceCard, Note, SlingTag, StepRail, type Stamp } from "../ui/controls";
 import { ChainBody, CLUTCH_LEN, ClutchGlyph, FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./SlingSvg";
@@ -51,7 +52,7 @@ function stepsFor(s: Spec): StepId[] {
 
 /** A grid of answer cards that never leaves one card alone on a row: 4 answers sit 2 x 2, 5 sit 3 + 2. */
 const Choices = ({ count, label, children }: { count: number; label?: string; children: React.ReactNode }) => (
-  <div className="guided__choices" role={label ? "group" : undefined} aria-label={label}
+  <div className="guided__choices" role={label ? "group" : undefined} aria-label={label} data-count={count}
     style={{ "--cols": count === 4 ? 2 : Math.min(count, 3) } as React.CSSProperties}>{children}</div>
 );
 
@@ -456,6 +457,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     : spec && !answered.has("item") ? null : spec ? spec.rope.material : null;
 
   let body: React.ReactNode;
+  /** the finished-sling view, whose side panel carries the FW's own fields (the printed line) */
+  let doneView = false;
   if (!drawing && method === null) {
     body = (
       <div className="sling-start">
@@ -463,10 +466,10 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
         <div className="sling-start__options">
           <ChoiceCard onSelect={() => setMethod("guided")} title="Guided"
             description="Answer a few questions and the drawing builds itself. For 1 to 4 leg slings."
-            glyph={<svg viewBox="0 0 48 48" width="36" height="36" className="sling-icon"><circle cx="12" cy="12" r="5" /><circle cx="12" cy="24" r="5" /><circle cx="12" cy="36" r="5" /><path d="M21 12h18M21 24h18M21 36h18" /></svg>} />
+            glyph={<Icon name="guided" size={36} className="sling-icon" />} />
           <ChoiceCard onSelect={startCustom} title="Custom"
             description="Drag parts onto a blank drawing, for odd shapes."
-            glyph={<svg viewBox="0 0 48 48" width="36" height="36" className="sling-icon"><ellipse cx="24" cy="11" rx="6" ry="8" /><path d="M24 19 12 40M24 19l12 21M8 40h8M32 40h8" /></svg>} />
+            glyph={<Icon name="custom" size={36} className="sling-icon" />} />
         </div>
       </div>
     );
@@ -520,7 +523,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     /** Legs and Wire or chain move on when picked, so they have no Next unless someone came back to them. */
     const canGo = (cur !== "legs" && cur !== "item") || reached > step;
     body = (
-      <div className={`guided${multi && preview ? "" : " guided--one"}`}>
+      <div className={`guided${multi && preview ? "" : " guided--one"}${preview ? "" : " guided--solo"}`}>
         <StepRail steps={steps.map((s) => stepName(s, spec))} current={step} reached={reached} onJump={(i) => setStepId(steps[i]!)} />
         <div className="guided__body">
           <form id={formId} className="guided__question" noValidate onSubmit={(e) => { e.preventDefault(); if (canGo) go(); }}>
@@ -531,8 +534,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                   <ChoiceCard key={n} selected={!usual && spec.legs === n} onSelect={() => { const s = withLegs(spec, n); answerAndAdvance(s, { quantity: qtyText(s.qty, s.unit) }); }} title={`${n} ${n === 1 ? "leg" : "legs"}`} glyph={legsGlyph(n)} />
                 ))}
                 {/* anything Guided doesn't ask about: draw it by hand */}
-                <ChoiceCard onSelect={() => void otherShape()} title="Other shape" hint="Draw in Custom"
-                  glyph={glyphBox(<g><ellipse cx={-14} cy={-14} rx={4} ry={5.5} /><line x1={-14} y1={-8} x2={-24} y2={18} className="pd-rope" /><line x1={-14} y1={-8} x2={14} y2={0} className="pd-rope" /><line x1={14} y1={0} x2={24} y2={18} className="pd-rope" /></g>, "-34 -26 68 52", true)} />
+                <ChoiceCard onSelect={() => void otherShape()} title="Other shape" hint="Draw in Custom" plainHint
+                  glyph={<span className="ui-choice__icon"><Icon name="custom" size={40} className="sling-icon" /></span>} />
               </Choices>
             </>)}
             {cur === "item" && (<>
@@ -696,26 +699,29 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
       </div>
     );
   } else if (drawing) {
+    doneView = true;
     body = (
       <div className={`sling-done${(spec?.legs ?? drawing.graph.legs.length) === 1 ? " sling-done--one" : ""}`}>
         {/* Same frame as Guided, so the drawing and its labels keep their size when the sling is finished. */}
         <div className="sling-done__drawing"><SlingSvg graph={drawing.graph} viewBox={spec ? steadyViewBox(spec.legs) : undefined} /></div>
+        {/* what you do next, then what prints, then what it's made of */}
         <div className="sling-done__side">
+          <div className="row sling-done__actions">
+            {spec && <Button onClick={() => void changeAnswers()}>Change answers</Button>}
+            <Button onClick={editInCustom}>Edit in Custom</Button>
+          </div>
+          {!full && children}
           <MaterialsList graph={drawing.graph} quantity={sling.quantity}
             qtyField={<QtyField spec={drawing.source === "guided" ? spec : null} quantity={sling.quantity}
               onSpec={(s) => setSpec(s, { quantity: qtyText(s.qty, s.unit) })} onText={(q) => onChange({ ...sling, quantity: q })} />} />
           <RuleNotes label="Notes" notes={notes} onFix={applyFix} onGoto={gotoFor} />
-          <div className="row">
-            {spec && <Button onClick={() => void changeAnswers()}>Change answers</Button>}
-            <Button onClick={editInCustom}>Edit in Custom</Button>
-          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} className={full ? "is-full" : undefined} showLabel={full} tagRef={setTagEl}
+    <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} className={full ? "is-full" : undefined} showLabel tagRef={setTagEl}
       actions={<>
         {actions}
         <Button ref={fullBtn} className="no-print ui-tag__full" icon={full ? "exitFullscreen" : "fullscreen"} onClick={() => setFull(!full)}
@@ -724,8 +730,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
         </Button>
       </>}>
       <div className="no-print">{body}</div>
-      {/* The FW's own fields stay on the FW: full screen is for the drawing. */}
-      {!full && children}
+      {/* The FW's own fields stay on the FW: full screen is for the drawing. A drawn sling shows them in its side panel. */}
+      {!full && !doneView && children}
     </SlingTag>
   );
 }

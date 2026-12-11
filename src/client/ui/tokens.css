@@ -53,6 +53,7 @@
   --font: "Poppins", system-ui, "Segoe UI", sans-serif;
   --t-headline: 22px;
   --t-question: 16px;
+  --t-ask: 20px;        /* the Guided question: the one thing to answer on screen */
   --t-tag: 17px;
   --t-stamp: 15px;
   --t-body: 15px;
