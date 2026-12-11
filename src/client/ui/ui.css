@@ -218,9 +218,12 @@
   .topbar__nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .topbar__nav a[aria-current="page"] { color: var(--cc-ink); font-weight: 600; }
   .staging { background: var(--cc-staging); color: var(--cc-staging-ink); font-size: 12.5px; font-weight: 600; padding: 4px 12px; border-radius: var(--r-pill); }
-  .page { max-width: 1560px; padding: 20px 24px 72px; }
+  .page { max-width: var(--page-max); padding: 20px 24px 72px; }
   /* the pinned Guided Back / Next bar lines up with the page above */
   :root { --page-max: 1560px; --page-pad: 24px; --bar-h: 56px; }
+  /* the FW editor grows with a big screen (88% of the window, up to 1920px) so the drawing gets the room;
+     the FW list keeps 1560px, where a wider table would only spread its columns apart */
+  :root:has(.page.editor) { --page-max: clamp(1560px, 88vw, 1920px); }
   /* the bars' side padding: on wide screens their contents line up with the centred page below, not the window edge */
   .topbar, .fw-bar { --gutter: max(var(--page-pad), calc((100% - var(--page-max)) / 2 + var(--page-pad))); }
 
