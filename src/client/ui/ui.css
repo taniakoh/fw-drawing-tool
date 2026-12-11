@@ -170,6 +170,13 @@
   .ui-option { padding: 9px 12px; border-radius: var(--r-inner); /* popover 12 - listbox padding 6 */ cursor: pointer; font-size: var(--t-control); outline: none; }
   .ui-option[data-focused] { background: var(--cc-pale); color: var(--cc-blue); }
   .ui-option[data-selected] { font-weight: 600; }
+  /* a short menu of choices (MenuButton: the zoom level) */
+  .ui-menubtn { font-variant-numeric: tabular-nums; }
+  .ui-menu__pop { min-width: 120px; }
+  .ui-menu { padding: 6px; outline: none; }
+  .ui-menu__item { padding: 9px 12px; border-radius: var(--r-inner); cursor: pointer; font-size: var(--t-control); outline: none; }
+  .ui-menu__item[data-focused] { background: var(--cc-pale); color: var(--cc-blue); }
+  .ui-menu__item[data-disabled] { color: var(--cc-ink-disabled); cursor: default; }
   .ui-option--custom { border-top: 1px solid var(--cc-line); margin-top: 4px; }
   .ui-option__flag { font-size: var(--t-caps); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-warn-ink); margin-left: 6px; }
 

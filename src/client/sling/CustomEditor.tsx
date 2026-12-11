@@ -3,8 +3,8 @@
 // With the keyboard, pressing a part places it in a sensible spot (or on the selected leg end).
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
-  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, ZOOM, zoomView,
+  addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, endAt, endUnder, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveEnd, moveNode,
+  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, zoomPercent, zoomTo, zoomView,
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
@@ -12,6 +12,7 @@ import {
   type Clutch, type End, type FittingKind, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
+import { MenuButton } from "../ui/aria";
 import { PartPicker, usePartLists } from "../parts";
 import { ropeSizeList } from "../../shared/parts";
 import { ClipFields, FittingSizePicker, TypePicker } from "./FittingPickers";
@@ -115,6 +116,9 @@ function CarryGlyph({ tool }: { tool: Tool }) {
   }
 }
 
+/** The zoom levels the zoom menu offers besides Fit. (Out past about 90% the drawing area is already whole on a laptop.) */
+const ZOOM_STEPS = [100, 200, 400];
+
 export function CustomEditor({ graph, onGraph, label, active, full = false, onStartAgain, onDone, doneLabel }: {
   graph: Graph;
   onGraph: (g: Graph) => void;
@@ -197,6 +201,14 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const [view, setView] = useState<View>(WHOLE);
   const pan = useRef<{ x: number; y: number; view: View; scale: number; moved: boolean; to?: View } | null>(null);
   const [panning, setPanning] = useState(false);
+  /** The drawing's width on screen, for the zoom level (100% is a drawing unit to a pixel). Without layout (tests), the drawing's own width. */
+  const [screenW, setScreenW] = useState(0);
+  const pxW = screenW || CANVAS.width;
+  /** Can the view be zoomed to this level, within the zoom's limits? (A level past them is greyed in the menu.) */
+  const canZoomTo = (percent: number) => {
+    const w = (pxW * 100) / percent;
+    return Math.abs(zoomTo(view, percent, pxW).w - w) < 0.5;
+  };
   const fit = () => {
     const svg = svgRef.current;
     const r = svg?.getBoundingClientRect();
@@ -205,7 +217,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const drawn = g.nodes.length > 0 || g.legs.length > 0;
     const b = drawn && typeof content?.getBBox === "function" ? content.getBBox() : null;
     setView(fitView(b && { x: b.x, y: b.y, w: b.width, h: b.height }, aspect));
-    if (r) lastRect.current = r;
+    if (r) { lastRect.current = r; setScreenW(r.width); }
   };
   /** The drawing area's size the view was last set for; a resize scales the view from it. */
   const lastRect = useRef<DOMRect | null>(null);
@@ -241,14 +253,15 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       const last = lastRect.current;
       if (last && last.width && last.height && r.width && r.height && (r.width !== last.width || r.height !== last.height)) {
         const kw = r.width / last.width, kh = r.height / last.height;
-        setView((v) => ({ ...v, w: v.w * kw, h: v.h * kh }));
+        setView((v) => clampView({ ...v, w: v.w * kw, h: v.h * kh }));
       }
       lastRect.current = r;
+      setScreenW(r.width);
     });
     ro.observe(svg);
     return () => ro.disconnect();
   }, []);
-  // Ctrl + wheel zooms about the pointer. A wheel listener must be added by hand to be allowed to stop the page zooming.
+  // Ctrl + wheel (and a trackpad pinch, which the browser sends as one) zooms about the pointer. A wheel listener must be added by hand to be allowed to stop the page zooming.
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -351,9 +364,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     edit(next, group);
   };
 
-  const onItemDown = (e: RPointerEvent, target: Target) => {
+  const onItemDown = (e: RPointerEvent, hit: Target) => {
     if (tool) return; // placing: the drawing's own handler takes the click
     e.stopPropagation();
+    // ends crowded at a masterlink overlap: the one nearest the pointer, not the one drawn on top
+    const near = hit.type === "end" && svgRef.current?.getScreenCTM?.() ? endUnder(g, pt(e)) : null;
+    const target: Target = near ? { type: "end", ...near } : hit;
     setSel(target);
     setHolding(true);
     drag.current = { target, moved: false, group: `drag${++drags.current}` };
@@ -439,7 +455,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       if (!p0.moved) { p0.moved = true; setPanning(true); }
       // the view is written straight onto the drawing while panning, and kept when the pan ends: no redraw per move
       if (p0.scale) {
-        p0.to = { ...p0.view, x: p0.view.x - dx / p0.scale, y: p0.view.y - dy / p0.scale };
+        p0.to = clampView({ ...p0.view, x: p0.view.x - dx / p0.scale, y: p0.view.y - dy / p0.scale });
         svgRef.current?.setAttribute("viewBox", `${p0.to.x} ${p0.to.y} ${p0.to.w} ${p0.to.h}`);
       }
       return;
@@ -676,6 +692,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
         e.preventDefault();
         step(key === "z" && !e.shiftKey);
       }
+      // Ctrl + and Ctrl − zoom about the middle, Ctrl 0 fits, as in other editors (and not the browser's own zoom)
+      if (!typing && (e.ctrlKey || e.metaKey) && !e.altKey) {
+        const zoom = key === "=" || key === "+" ? 1.25 : key === "-" || key === "_" ? 0.8 : 0;
+        if (zoom) { e.preventDefault(); setView((v) => zoomView(v, zoom)); }
+        else if (key === "0") { e.preventDefault(); fit(); }
+      }
     };
     // on the document, so it runs before full screen's own Esc on the window
     document.addEventListener("keydown", onKey);
@@ -741,9 +763,11 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
             <IconButton icon="undo" label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled={!canUndo} onClick={() => step(true)} />
             <IconButton icon="redo" label="Redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y" disabled={!canRedo} onClick={() => step(false)} />
             <span className="cust__sep" aria-hidden="true" />
-            <IconButton icon="zoomOut" label="Zoom out" disabled={view.w >= ZOOM.maxW} onClick={() => setView((v) => zoomView(v, 0.8))} />
-            <IconButton icon="zoomIn" label="Zoom in" disabled={view.w <= ZOOM.minW} onClick={() => setView((v) => zoomView(v, 1.25))} />
-            <Button variant="quiet" onClick={fit}>Fit</Button>
+            <IconButton icon="zoomOut" label="Zoom out" title="Zoom out (Ctrl −)" aria-keyshortcuts="Control+-" disabled={atOut(view)} onClick={() => setView((v) => zoomView(v, 0.8))} />
+            <MenuButton label="Zoom" text={`${zoomPercent(view, pxW)}%`} className="cust__zoom"
+              items={[{ id: "fit", label: "Fit" }, ...ZOOM_STEPS.map((p) => ({ id: String(p), label: `${p}%`, disabled: !canZoomTo(p) }))]}
+              onAction={(id) => (id === "fit" ? fit() : setView((v) => zoomTo(v, Number(id), pxW)))} />
+            <IconButton icon="zoomIn" label="Zoom in" title="Zoom in (Ctrl +)" aria-keyshortcuts="Control+=" disabled={atIn(view)} onClick={() => setView((v) => zoomView(v, 1.25))} />
           </div>
           <Button variant="quiet" onClick={onStartAgain}>Start again</Button>
           <Button variant="primary" onClick={onDone}>{doneLabel}</Button>

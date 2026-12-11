@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, EMPTY_GRAPH, endAt, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView } from "./custom.js";
+import { addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, EMPTY_GRAPH, endAt, endUnder, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
 import { anchorPoint, end, endReach, layout, materials, SAMPLE_SPECS, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
@@ -124,8 +124,8 @@ describe("Custom drawing view", () => {
     expect(v.y).toBeLessThan(50);
     expect(v.x + v.w).toBeGreaterThan(500);
     expect(v.y + v.h).toBeGreaterThan(350);
-    // nothing drawn: the whole drawing area
-    expect(fitView(null, CANVAS.width / CANVAS.height)).toEqual(WHOLE);
+    // nothing drawn: the whole drawing area, with its margin
+    expect(fitView(null, CANVAS.width / CANVAS.height)).toEqual(outView(CANVAS.width / CANVAS.height));
 
     const about = { x: 150, y: 100 };
     const z = zoomView(WHOLE, 2, about);
@@ -135,7 +135,68 @@ describe("Custom drawing view", () => {
     expect((about.y - z.y) / z.h).toBeCloseTo((about.y - WHOLE.y) / WHOLE.h);
     // and zoom stops at its limits
     expect(zoomView(WHOLE, 100).w).toBe(ZOOM.minW);
-    expect(zoomView(WHOLE, 0.01).w).toBe(ZOOM.maxW);
+    expect(atIn(zoomView(WHOLE, 100))).toBe(true);
+    expect(zoomView(WHOLE, 0.01)).toEqual(outView(WHOLE.w / WHOLE.h));
+  });
+
+  it("zooms out no further than the whole drawing area and a margin, kept in the middle of a frame of any shape", () => {
+    const m = ZOOM.margin;
+    // a wide frame: the drawing area's full height and margin, centred across
+    const wide = zoomView({ x: 0, y: 0, w: 400, h: 200 }, 0.01);
+    expect(wide.h).toBeCloseTo(CANVAS.height + 2 * m);
+    expect(wide.y).toBeCloseTo(-m);
+    expect(wide.x + wide.w / 2).toBeCloseTo(CANVAS.width / 2);
+    expect(atOut(wide)).toBe(true);
+    // a tall frame: its full width and margin, centred up and down
+    const tall = zoomView({ x: 0, y: 0, w: 200, h: 400 }, 0.01);
+    expect(tall.w).toBeCloseTo(CANVAS.width + 2 * m);
+    expect(tall.y + tall.h / 2).toBeCloseTo(CANVAS.height / 2);
+    // zooming out about a corner still ends centred
+    const corner = zoomView({ x: 0, y: 0, w: 150, h: 120 }, 0.01, { x: 0, y: 0 });
+    expect(corner.x + corner.w / 2).toBeCloseTo(CANVAS.width / 2);
+    expect(corner.y + corner.h / 2).toBeCloseTo(CANVAS.height / 2);
+  });
+
+  it("can't be panned off the drawing area into empty space", () => {
+    const m = ZOOM.margin;
+    // zoomed in, panned far past each edge: it stops at the margin
+    const v = { x: 0, y: 0, w: 200, h: 170 };
+    expect(clampView({ ...v, x: -1000, y: -1000 })).toEqual({ ...v, x: -m, y: -m });
+    expect(clampView({ ...v, x: 5000, y: 5000 })).toEqual({ ...v, x: CANVAS.width + m - 200, y: CANVAS.height + m - 170 });
+    // a view inside the area is left as it is
+    expect(clampView({ ...v, x: 100, y: 100 })).toEqual({ ...v, x: 100, y: 100 });
+    // fully out: panning does nothing, the area stays in the middle
+    const out = outView(2);
+    expect(clampView({ ...out, x: out.x + 300, y: out.y - 80 })).toEqual(out);
+    // too big a view is brought back to the furthest out
+    expect(clampView({ x: -2000, y: -2000, w: 4800, h: 2400 })).toEqual(outView(2));
+  });
+
+  it("gives the zoom level as a percentage, 100% being a drawing unit to a screen pixel, and zooms to one", () => {
+    expect(zoomPercent({ x: 0, y: 0, w: 400, h: 300 }, 800)).toBe(200);
+    const z = zoomTo({ x: 0, y: 0, w: 400, h: 300 }, 100, 300);
+    expect(z.w).toBeCloseTo(300);
+    expect(zoomPercent(z, 300)).toBe(100);
+    // the middle stays put
+    expect(z.x + z.w / 2).toBeCloseTo(200);
+    // a level past the limits stops at them
+    expect(zoomTo(WHOLE, 10, 600).w).toBeCloseTo(outView(WHOLE.w / WHOLE.h).w);
+  });
+});
+
+describe("Clicking a leg end", () => {
+  it("finds the end whose parts pass nearest the point, anywhere along its fitting, not just at its tip", () => {
+    // two legs side by side, 20 apart, each with a 46-long hook at its bottom end
+    let g = addLeg(EMPTY_GRAPH, "wire", { x: 100, y: 100 }, { x: 100, y: 400 }).graph;
+    g = addLeg(g, "wire", { x: 120, y: 100 }, { x: 120, y: 400 }).graph;
+    g = putFitting(putFitting(g, g.legs[0]!.id, "b", "hook"), g.legs[1]!.id, "b", "hook");
+    const [l1, l2] = g.legs;
+    // 30 back from the first leg's tip, along its hook: the first leg's end, though the tip is 30 away
+    expect(endUnder(g, { x: 102, y: 370 })).toEqual({ id: l1!.id, which: "b" });
+    // between the two, nearer the second
+    expect(endUnder(g, { x: 113, y: 380 })).toEqual({ id: l2!.id, which: "b" });
+    // at the top
+    expect(endUnder(g, { x: 100, y: 104 })).toEqual({ id: l1!.id, which: "a" });
   });
 });
 

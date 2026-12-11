@@ -209,10 +209,12 @@
   .cust__bar > .ui-btn { flex-shrink: 0; white-space: nowrap; }
   .cust__hint { margin: 0 auto 0 0; font-size: var(--t-label); color: var(--cc-ink-2); min-height: 1.4em; }
   /* As tall as the screen allows: the view keeps its shape inside it, so a tall sling and a wide one both fit. */
-  .cust .pd-svg--edit { background: var(--cc-canvas); border: 1px solid var(--cc-line); border-radius: var(--r-card); height: max(360px, calc(100dvh - 276px)); touch-action: none; }
+  .cust .pd-svg--edit { background: var(--cc-ground); border: 1px solid var(--cc-line); border-radius: var(--r-card); height: max(360px, calc(100dvh - 276px)); touch-action: none; }
   .pd-svg--edit { cursor: grab; user-select: none; -webkit-user-select: none; }
   .pd-svg--edit.is-panning, .pd-svg--edit.is-panning * { cursor: grabbing; }
-  .pd-svg .cust__area { fill: none; stroke: var(--cc-line); stroke-width: 1.5; stroke-dasharray: 6 6; pointer-events: none; vector-effect: non-scaling-stroke; }
+  /* the drawing area: a white sheet on the grey surround, so its edge shows at any zoom */
+  .pd-svg .cust__area { fill: var(--cc-card); stroke: var(--cc-line-strong); stroke-width: 1; pointer-events: none; vector-effect: non-scaling-stroke; }
+  .cust__zoom { min-width: 44px; justify-content: center; }
   .cust__tools { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
   .cust__sep { width: 1px; height: 22px; background: var(--cc-line); margin: 0 6px; }
   .cust__tools > .ui-btn--quiet { margin: 0 8px 0 6px; }

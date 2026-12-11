@@ -28,18 +28,47 @@ export function inside(p: Point, kind: "node" | "end"): Point {
 /** A view of the drawing: the part of it on screen, in drawing coordinates. */
 export type View = { x: number; y: number; w: number; h: number };
 export const WHOLE: View = { x: 0, y: 0, w: CANVAS.width, h: CANVAS.height };
-/** How far in and out the view zooms: from a quarter of the drawing to four times it. */
-export const ZOOM = { minW: CANVAS.width / 4, maxW: CANVAS.width * 4 };
+/**
+ * How far in and out the view zooms: in to a quarter of the drawing's width, out to the whole drawing area with a
+ * margin round it (drawing units), and no further: the drawing area is fixed, so past that there is only empty space.
+ */
+export const ZOOM = { minW: CANVAS.width / 4, margin: 40 };
+
+/** The furthest out the view goes, in a frame of the given shape: the whole drawing area and its margin, in the middle. */
+export function outView(aspect: number): View {
+  const m = ZOOM.margin;
+  return frame({ x: -m, y: -m, w: CANVAS.width + m * 2, h: CANVAS.height + m * 2 }, aspect);
+}
+/** Can the view zoom any further out, or in? */
+export const atOut = (v: View) => v.w >= outView(v.w / v.h).w - 0.5;
+export const atIn = (v: View) => v.w <= ZOOM.minW + 0.5;
+
+/**
+ * Keep a view on the drawing area, as an online editor keeps its page on screen: no bigger than the furthest out, no
+ * smaller than the furthest in, and never panned off into empty space. Along a side the view shows whole (with its
+ * margin) the drawing area stays in the middle; along a side it shows part of, it stops at the margin.
+ */
+export function clampView(v: View): View {
+  if (!(v.w > 0 && v.h > 0)) return v;
+  const out = outView(v.w / v.h);
+  const w = Math.min(out.w, Math.max(ZOOM.minW, v.w)), h = (w * v.h) / v.w;
+  const m = ZOOM.margin;
+  const axis = (mid: number, size: number, extent: number) => {
+    const lo = -m, hi = extent + m;
+    return size >= hi - lo ? (lo + hi - size) / 2 : Math.min(hi - size, Math.max(lo, mid - size / 2));
+  };
+  return { x: axis(v.x + v.w / 2, w, CANVAS.width), y: axis(v.y + v.h / 2, h, CANVAS.height), w, h };
+}
 
 /**
  * The view that shows a box (what is drawn) whole, with a margin, in a frame of the given shape (width / height).
- * A small sling isn't blown up past twice its size.
+ * A small sling isn't blown up past twice its size. Nothing drawn: the whole drawing area.
  */
 export function fitView(box: View | null, aspect: number): View {
-  if (!box || !box.w || !box.h) return frame(WHOLE, aspect);
+  if (!box || !box.w || !box.h) return outView(aspect);
   const pad = 28;
   const b = { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 };
-  return frame({ ...b, w: Math.max(b.w, CANVAS.width / 2), h: Math.max(b.h, CANVAS.height / 2), x: b.x - Math.max(0, CANVAS.width / 2 - b.w) / 2, y: b.y - Math.max(0, CANVAS.height / 2 - b.h) / 2 }, aspect);
+  return clampView(frame({ ...b, w: Math.max(b.w, CANVAS.width / 2), h: Math.max(b.h, CANVAS.height / 2), x: b.x - Math.max(0, CANVAS.width / 2 - b.w) / 2, y: b.y - Math.max(0, CANVAS.height / 2 - b.h) / 2 }, aspect));
 }
 /** Widen or heighten a view about its middle to the frame's shape, so it fills the frame with nothing cut off. */
 function frame(v: View, aspect: number): View {
@@ -47,12 +76,19 @@ function frame(v: View, aspect: number): View {
   const w = Math.max(v.w, v.h * aspect), h = w / aspect;
   return { x: v.x + (v.w - w) / 2, y: v.y + (v.h - h) / 2, w, h };
 }
-/** Zoom a view by a factor (above 1 zooms in) about a point that stays where it is on screen. */
+/**
+ * Zoom a view by a factor (above 1 zooms in) about a point that stays where it is on screen, within the zoom's limits.
+ * Near the drawing area's edge the view is kept on it, so the point may move a little there.
+ */
 export function zoomView(v: View, factor: number, about: Point = { x: v.x + v.w / 2, y: v.y + v.h / 2 }): View {
-  const w = Math.min(ZOOM.maxW, Math.max(ZOOM.minW, v.w / factor));
+  const w = Math.min(outView(v.w / v.h).w, Math.max(ZOOM.minW, v.w / factor));
   const k = w / v.w;
-  return { x: about.x - (about.x - v.x) * k, y: about.y - (about.y - v.y) * k, w, h: v.h * k };
+  return clampView({ x: about.x - (about.x - v.x) * k, y: about.y - (about.y - v.y) * k, w, h: v.h * k });
 }
+/** How big the drawing is on screen, as a percentage: 100% is one drawing unit to a screen pixel. */
+export const zoomPercent = (v: View, screenWidth: number) => Math.round((screenWidth / v.w) * 100);
+/** The view zoomed to a percentage about its middle, within the zoom's limits. */
+export const zoomTo = (v: View, percent: number, screenWidth: number) => zoomView(v, v.w / ((screenWidth * 100) / percent));
 
 /** An id not yet used in this drawing: "n3", "l5". Guided's own ids ("n1", "l1"…) are respected. */
 export function nextId(g: Graph, prefix: "n" | "l"): string {
@@ -89,6 +125,27 @@ export function endAt(g: Graph, p: Point, reach = 36): { id: string; which: "a" 
     const q = anchorPoint(g, which === "a" ? l.a : l.b);
     const d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d < reach && (!best || d < best.d)) best = { id: l.id, which, d };
+  }
+  return best && { id: best.id, which: best.which };
+}
+/**
+ * The leg end a click on the drawing's ends was meant for: the one whose parts (termination and fitting, from its tip
+ * back along the leg) pass nearest the point. Where ends crowd together at a masterlink their clickable areas overlap,
+ * and the nearest wins, not the one drawn last.
+ */
+export function endUnder(g: Graph, p: Point): { id: string; which: "a" | "b" } | null {
+  let best: { id: string; which: "a" | "b"; d: number } | null = null;
+  for (const l of g.legs) {
+    const A = anchorPoint(g, l.a), B = anchorPoint(g, l.b);
+    const len = Math.hypot(B.x - A.x, B.y - A.y) || 1;
+    for (const which of ["a", "b"] as const) {
+      const tip = which === "a" ? A : B, other = which === "a" ? B : A;
+      const ux = (other.x - tip.x) / len, uy = (other.y - tip.y) / len;
+      const reach = Math.min(len, Math.max(10, endReach(which === "a" ? l.endA : l.endB)));
+      const t = Math.max(0, Math.min(reach, (p.x - tip.x) * ux + (p.y - tip.y) * uy));
+      const d = Math.hypot(tip.x + ux * t - p.x, tip.y + uy * t - p.y);
+      if (!best || d < best.d) best = { id: l.id, which, d };
+    }
   }
   return best && { id: best.id, which: best.which };
 }
