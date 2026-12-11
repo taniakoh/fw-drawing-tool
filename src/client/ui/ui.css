@@ -99,8 +99,12 @@
   .ui-choice__desc { font-size: var(--t-control); font-weight: 400; color: var(--cc-ink-2); line-height: 1.45; text-wrap: pretty; }
 
   /* ---------- step rail ---------- */
-  .ui-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 6px; font-size: var(--t-label); }
-  .ui-steps li { display: flex; }
+  /* a progress line, not a row of tags: done steps recede behind a tick, the current one is the only filled pill,
+     and a short rule joins each step to the next (blue once it's behind you) */
+  .ui-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 0; font-size: var(--t-label); }
+  .ui-steps li { display: flex; align-items: center; }
+  .ui-steps li + li::before { content: ""; flex-shrink: 0; width: 14px; height: 1.5px; margin: 0 4px; border-radius: 1px; background: var(--cc-line-strong); }
+  .ui-steps li.is-done + li::before { background: var(--cc-blue); }
   .ui-steps button {
     display: inline-flex; align-items: center; gap: 7px; min-height: var(--h-control); padding: 0 12px 0 7px;
     border: 1.5px solid transparent; border-radius: var(--r-pill); background: none; color: var(--cc-ink-2);
@@ -111,12 +115,12 @@
     width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
     font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums;
   }
-  .ui-steps .is-done button { color: var(--cc-blue); background: var(--cc-pale); }
-  .ui-steps .is-done button:hover { border-color: var(--cc-blue); }
+  .ui-steps .is-done button { color: var(--cc-blue); }
+  .ui-steps .is-done button:hover { background: var(--cc-pale); }
   .ui-steps .is-done .ui-steps__n { background: var(--cc-blue); color: #fff; }
   .ui-steps .is-cur button { background: var(--cc-blue); color: #fff; font-weight: 600; cursor: default; }
   .ui-steps .is-cur .ui-steps__n { background: #fff; color: var(--cc-blue); }
-  .ui-steps .is-next button { border-color: var(--cc-line); color: var(--cc-ink-disabled); cursor: default; opacity: 1; }
+  .ui-steps .is-next button { color: var(--cc-ink-disabled); cursor: default; opacity: 1; }
   .ui-steps .is-next .ui-steps__n { border: 1.5px solid var(--cc-line-strong); }
 
   /* ---------- sling tag ---------- */

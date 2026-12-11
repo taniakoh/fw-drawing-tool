@@ -52,7 +52,7 @@ function stepsFor(s: Spec): StepId[] {
 
 /** A grid of answer cards that never leaves one card alone on a row: 4 answers sit 2 x 2, 5 sit 3 + 2. */
 const Choices = ({ count, label, children }: { count: number; label?: string; children: React.ReactNode }) => (
-  <div className="guided__choices" role={label ? "group" : undefined} aria-label={label}
+  <div className="guided__choices" role={label ? "group" : undefined} aria-label={label} data-count={count}
     style={{ "--cols": count === 4 ? 2 : Math.min(count, 3) } as React.CSSProperties}>{children}</div>
 );
 
@@ -523,7 +523,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     /** Legs and Wire or chain move on when picked, so they have no Next unless someone came back to them. */
     const canGo = (cur !== "legs" && cur !== "item") || reached > step;
     body = (
-      <div className={`guided${multi && preview ? "" : " guided--one"}`}>
+      <div className={`guided${multi && preview ? "" : " guided--one"}${preview ? "" : " guided--solo"}`}>
         <StepRail steps={steps.map((s) => stepName(s, spec))} current={step} reached={reached} onJump={(i) => setStepId(steps[i]!)} />
         <div className="guided__body">
           <form id={formId} className="guided__question" noValidate onSubmit={(e) => { e.preventDefault(); if (canGo) go(); }}>
@@ -535,7 +535,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                 ))}
                 {/* anything Guided doesn't ask about: draw it by hand */}
                 <ChoiceCard onSelect={() => void otherShape()} title="Other shape" hint="Draw in Custom" plainHint
-                  glyph={glyphBox(<g><ellipse cx={-14} cy={-14} rx={4} ry={5.5} /><line x1={-14} y1={-8} x2={-24} y2={18} className="pd-rope" /><line x1={-14} y1={-8} x2={14} y2={0} className="pd-rope" /><line x1={14} y1={0} x2={24} y2={18} className="pd-rope" /></g>, "-34 -26 68 52", true)} />
+                  glyph={<span className="ui-choice__icon"><Icon name="custom" size={40} className="sling-icon" /></span>} />
               </Choices>
             </>)}
             {cur === "item" && (<>
