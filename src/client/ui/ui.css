@@ -129,6 +129,9 @@
   .ui-steps .is-cur .ui-steps__n { background: var(--cc-blue); color: #fff; box-shadow: 0 0 0 4px var(--cc-pale); }
   .ui-steps .is-next button { color: var(--cc-ink-disabled); cursor: default; opacity: 1; }
   .ui-steps .is-next .ui-steps__n { background: var(--cc-card); box-shadow: inset 0 0 0 1.5px var(--cc-line-strong); }
+  /* the step after the current one, once it's answered: clickable, so it reads as a link to go on */
+  .ui-steps .is-next button:enabled { color: var(--cc-ink); cursor: pointer; }
+  .ui-steps .is-next button:enabled .ui-steps__n { box-shadow: inset 0 0 0 1.5px var(--cc-blue); color: var(--cc-blue); }
 
   /* ---------- sling tag ---------- */
   .ui-tag { position: relative; background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: var(--r-tag); overflow: clip; }
@@ -366,16 +369,8 @@
   /* workspace: one sling at a time; the strip switches. Print shows every sling. */
   .drawing > .sling:not(.is-active) { display: none; }
   .sling.is-active > .ui-tag { display: flex; flex-direction: column; }
-  /* the sling body is one window tall, so a long Guided question or finished sling scrolls inside it */
-  .sling.is-active .ui-tag__body { flex: 1; min-height: 0; overflow-y: auto; }
-  @media (min-width: 900px) {
-    /* exactly one window under the bar; a long Guided panel scrolls inside itself. Very short windows scroll the page. */
-    .page.editor { height: calc(100dvh - var(--bar-h)); min-height: 560px; display: flex; flex-direction: column; padding-top: 12px; padding-bottom: 12px; }
-    .page.editor > .layout { flex: 1; display: flex; align-items: stretch; min-height: 0; }
-    .page.editor .sheet { flex: 1; grid-template-rows: minmax(380px, 1fr) auto; gap: 10px; }
-    .page.editor .body, .page.editor .drawing, .drawing > .sling.is-active, .sling.is-active > .ui-tag { height: 100%; min-height: 0; }
-    .sling.is-active .sling-ws { height: 100%; }
-  }
+  /* one page: the drawing, then the strip under it; the whole page scrolls (no inner scroll box) */
+  .page.editor .sheet { gap: 10px; }
 
   /* slim strip: label inline, one short card per sling */
   .sling-strip { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; }
@@ -501,7 +496,7 @@
   .ui-chip:hover { border-color: var(--cc-blue); }
   .ui-choice:hover:not(:disabled) { border-color: var(--cc-blue); }
   .fw-bar__back:hover:not(:disabled), .fw-bar__title:hover { background: var(--cc-pale); }
-  .ui-steps .is-done button:hover { background: var(--cc-pale); color: var(--cc-blue); }
+  .ui-steps .is-done button:hover, .ui-steps .is-next button:enabled:hover { background: var(--cc-pale); color: var(--cc-blue); }
   .menu-actions > .ui-btn:hover:not(:disabled) { background: var(--cc-pale); border-color: transparent; }
   .sling-card:hover { border-color: var(--cc-line-strong); }
   .sling-card--add:hover { background: var(--cc-pale); border-color: var(--cc-blue); }
