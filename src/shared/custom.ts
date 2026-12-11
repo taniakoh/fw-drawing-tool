@@ -2,7 +2,7 @@
  * Custom drawing: the edits a requestor makes to a sling's Graph by hand. Pure functions, no UI.
  * A Guided drawing opened in Custom is edited here as it is: nothing is redrawn.
  */
-import { anchorPoint, CANVAS, CHAIN_START, END_MARGIN, end, endReach, legReach, scaleOf, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, clutchFollow, clutchOnLeg, withFitting, withTerm } from "./sling.js";
+import { anchorPoint, CANVAS, CHAIN_START, drawToScale, END_MARGIN, end, endReach, legReach, scaleOf, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, clutchFollow, clutchOnLeg, withFitting, withTerm } from "./sling.js";
 
 /** What can be selected in a drawing. An end is a leg's top ("a") or bottom ("b"). */
 export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
@@ -294,9 +294,18 @@ export function ropeForAll(g: Graph, fromId: string, lists?: FittingLists): Grap
  * and the end it is at. A leg on a masterlink always stretches from its free end, whichever end that is.
  */
 export type LengthHandle = { legs: string[]; which: "a" | "b" };
-/** A drag changes the length one step for so many drawing units along the leg (#45). */
+/** An arrow key's step, and the shortest a leg can be dragged or nudged to (#45). */
 export const LENGTH_STEP = 0.5;
 export const UNITS_PER_STEP = 12;
+/** Past the edge of the drawing, a dragged length doubles for every this many drawing units pulled (about 200px). */
+export const DOUBLE_EVERY = 120;
+/** What a dragged length snaps to: 10 cm on a short leg, half a metre on a longer one, whole metres on a long chain. */
+export const dragStep = (metres: number) => (metres < 5 ? 0.1 : metres < 20 ? 0.5 : 1);
+/** A length on its step's grid, never below LENGTH_STEP. */
+const snapLength = (metres: number) => {
+  const step = dragStep(metres);
+  return Math.max(LENGTH_STEP, Math.round(Math.round(metres / step) * step * 100) / 100);
+};
 /** Shift + an arrow key changes the length by this much at once. */
 export const LENGTH_BIG_STEP = 5;
 
@@ -312,33 +321,43 @@ export function stretchEnd(l: Leg, which: "a" | "b"): "a" | "b" | null {
 
 /**
  * A length drag, from the drawing as it was when the arrow was taken hold of: the pointer has moved `distance`
- * drawing units along the leg, away from its fixed end. The drawing is to scale within the sling (#70): the length
- * changes by the metres the pointer has moved at that scale, in steps of LENGTH_STEP, and the held end follows the
- * pointer along the leg's own line. It stops where the leg's parts would touch, or at the edge of the drawing, and
- * past either only the number changes; letting go rescales the sling if it needs it (`toScale`). Before any leg
- * has a length, a step is UNITS_PER_STEP.
+ * drawing units along the leg, away from its fixed end. The length follows the pointer in proportion: the held end
+ * stays under it, so pulling it to twice the leg's drawn length doubles the metres. Past the edge of the drawing (or
+ * the leg's full reach) there is no room left to show it, so the length keeps growing, doubling every DOUBLE_EVERY
+ * units, and the whole sling is redrawn smaller to keep it to scale. Letting go redraws it to scale (`toScale`), so a
+ * second pull can grow it again: a few pulls take a 2 m leg to a 30 m chain. Lengths snap to `dragStep`, never below
+ * LENGTH_STEP, and the leg stops shrinking on the drawing where its parts would touch.
+ * A leg with no length yet (or a sling with none) grows from 0 by LENGTH_STEP every UNITS_PER_STEP units instead.
  */
 export function dragLength(start: Graph, h: LengthHandle, distance: number): Graph {
   const s = scaleOf(start);
   const reach = (l: Leg) => (stretchEnd(l, h.which) ? legReach(start, l, h.which) : null);
   const legs = start.legs.filter((l) => h.legs.includes(l.id) && reach(l));
-  // drawing units per metre on a leg, and the steps the pointer has moved, read on the leg the arrow is drawn on
-  // (a shared dimension is drawn on its outer left leg)
-  const perMetre = (l: Leg) => (s ? reach(l)!.full * s : UNITS_PER_STEP / LENGTH_STEP);
+  // read on the leg the arrow is drawn on (a shared dimension is drawn on its outer left leg)
   const on = legs.reduce<Leg | null>((a, b) => (!a || reach(b)!.fixed.x + reach(b)!.ux * reach(b)!.drawn < reach(a)!.fixed.x + reach(a)!.ux * reach(a)!.drawn ? b : a), null);
   if (!on) return start;
-  const steps = Math.round(distance / (perMetre(on) * LENGTH_STEP));
+  const ro = reach(on)!;
+  // how much longer than when taken hold of: in proportion up to the edge, then doubling
+  const p = ro.drawn + distance, edge = Math.max(ro.full, ro.drawn);
+  const k = p <= edge ? Math.max(0, p) / ro.drawn : (edge / ro.drawn) * 2 ** ((p - edge) / DOUBLE_EVERY);
+  // a leg with no length to scale from yet: steps from 0
+  const perMetre = UNITS_PER_STEP / LENGTH_STEP;
+  const fromZero = (l: Leg) => !s || !(l.length > 0);
+  const lengthOf = (l: Leg) => (fromZero(l) ? Math.max(LENGTH_STEP, Math.round(distance / UNITS_PER_STEP) * LENGTH_STEP) : snapLength(l.length * k));
+  if (legs.every((l) => lengthOf(l) === l.length)) return start;
   let g = start;
   for (const l of legs) {
     const r = reach(l)!;
-    // never below one step, so a drag never leaves a leg at "? m" (one with no length yet starts from 0)
-    const length = Math.max(LENGTH_STEP, l.length + steps * LENGTH_STEP);
-    // a leg already drawn past its limits stays put on that side
-    const t = Math.min(Math.max(r.full, r.drawn), Math.max(Math.min(r.least, r.drawn), r.drawn + (length - l.length) * perMetre(l)));
+    const length = lengthOf(l);
+    const want = fromZero(l) ? r.drawn + (length - l.length) * perMetre : r.drawn * (length / l.length);
+    // between where its parts would touch and its full reach; a leg already drawn past either stays put on that side
+    const t = Math.min(Math.max(r.full, r.drawn), Math.max(Math.min(r.least, r.drawn), want));
     const to = { x: Math.round(r.fixed.x + r.ux * t), y: Math.round(r.fixed.y + r.uy * t) };
     g = updateLeg(g, l.id, (x) => (r.which === "a" ? { ...x, a: to, length } : { ...x, b: to, length }));
   }
-  return g;
+  // grown past what fits at this scale: the sling redrawn smaller, as it goes, so the drawing stays true
+  const longest = Math.max(0, ...g.legs.filter((l) => l.length > 0 && legReach(g, l)).map((l) => l.length));
+  return s && longest && s * longest > 1.001 ? drawToScale(g, 1 / longest, h.which) : g;
 }
 
 /**

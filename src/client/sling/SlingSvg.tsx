@@ -290,6 +290,9 @@ export function eyeDimensions(g: Graph): EyeDimension[] {
   return out;
 }
 
+/** The typing box's size (as .pd-len__box in sling.css), and the room it keeps from the leg's parts. */
+const BOX_W = 100, BOX_H = 34, BOX_CLEAR = 16;
+
 /** A length arrow that can be taken hold of in Custom (#45): which end of the dimension, what it stretches, its name. */
 type ArrowHandle = { at: "from" | "to"; h: LengthHandle; label: string };
 /** Taking hold of a length arrow, with the pointer or the keyboard. */
@@ -305,7 +308,11 @@ export type LengthEvents = {
  * A length's text, and in Custom a button: clicking it (or Enter on it) opens a box in its place to type the length
  * in, like editing a dimension in a CAD program (#69). Enter or clicking away sets it; Esc leaves it as it was.
  */
-function LengthText({ at, d, events, name }: { at: Pt; d: LengthDimension; events?: LengthEvents; name: string }) {
+function LengthText({ at, d, events, name, n, clear }: {
+  at: Pt; d: LengthDimension; events?: LengthEvents; name: string;
+  /** The side away from the leg, as a unit normal, and how far `at` is from the leg: the box moves out past the leg. */
+  n: Pt; clear: number;
+}) {
   const [typing, setTyping] = useState<string | null>(null);
   const [wrong, setWrong] = useState(false);
   // set once the box is done with, so the blur as it goes away doesn't act a second time
@@ -334,8 +341,12 @@ function LengthText({ at, d, events, name }: { at: Pt; d: LengthDimension; event
   }
   // room round the box for its border and, under it, the message; only the box itself takes the pointer
   const W = 260, H = 64;
+  // the box (BOX_W by BOX_H, wider than the text) is pushed out along the normal until it stands clear of the leg
+  const reach = Math.abs(n.x) * BOX_W / 2 + Math.abs(n.y) * BOX_H / 2;
+  const push = Math.max(0, reach + BOX_CLEAR - clear);
+  const c = { x: at.x + n.x * push, y: at.y + n.y * push };
   return (
-    <foreignObject x={at.x - W / 2} y={at.y - 17} width={W} height={H} className="pd-len__edit">
+    <foreignObject x={c.x - W / 2} y={c.y - 17} width={W} height={H} className="pd-len__edit">
       <div className="pd-len__box" onPointerDown={(e) => e.stopPropagation()}>
         <input autoFocus aria-label={`${name}, metres`} aria-invalid={wrong || undefined} inputMode="decimal" value={typing}
           onFocus={(e) => e.currentTarget.select()}
@@ -462,7 +473,7 @@ function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events, name 
     const c = { x: d.from.x + (d.to.x - d.from.x) * LABEL_AT + nx * k, y: d.from.y + (d.to.y - d.from.y) * LABEL_AT + ny * k };
     return (
       <g className="pd-dim" role="group" aria-label={`Length ${d.text}`}>
-        <LengthText at={c} d={d} events={events} name={name} />
+        <LengthText at={c} d={d} events={events} name={name} n={{ x: nx, y: ny }} clear={k} />
       </g>
     );
   }
@@ -487,7 +498,7 @@ function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events, name 
           </g>
         );
       })}
-      <LengthText at={mid} d={d} events={events} name={name} />
+      <LengthText at={mid} d={d} events={events} name={name} n={{ x: nx, y: ny }} clear={off} />
     </g>
   );
 }

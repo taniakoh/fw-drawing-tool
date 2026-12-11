@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, dragLength, dropEnd, EMPTY_GRAPH, endAt, endUnder, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
-import { anchorPoint, end, endReach, layout, materials, SAMPLE_SPECS, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
+import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, dropEnd, EMPTY_GRAPH, endAt, endUnder, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
+import { anchorPoint, end, endReach, layout, legReach, materials, SAMPLE_SPECS, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
 function handDrawnSingmar(): Graph {
@@ -202,13 +202,41 @@ describe("Clicking a leg end", () => {
 
 describe("Dragging a length arrow", () => {
   // the drawing is to scale within the sling (#70): Singmar's one 4 m leg fills its 460 units, 115 to the metre
-  it("changes a free leg's length by the metres the pointer moves at the sling's scale, its held end following", () => {
+  it("changes a free leg's length in proportion to how far its held end is pulled, the end staying under the pointer", () => {
     const g = handDrawnSingmar(); // 4 m, from (70,150) to (530,150)
-    const shorter = dragLength(g, { legs: ["l1"], which: "b" }, -120); // 1.04 m, so two steps
+    const shorter = dragLength(g, { legs: ["l1"], which: "b" }, -120); // to 340 of its 460 units: 2.96 m, snapped to 3
     expect(shorter.legs[0]).toMatchObject({ length: 3, a: { x: 70, y: 150 }, b: { x: 415, y: 150 } });
     // the top end can be held instead: it moves, the bottom stays
     const fromTop = dragLength(g, { legs: ["l1"], which: "a" }, -115);
     expect(fromTop.legs[0]).toMatchObject({ length: 3, a: { x: 185, y: 150 }, b: { x: 530, y: 150 } });
+    // a short pull already shows: 0.1 m on a leg under 5 m
+    expect(dragLength(g, { legs: ["l1"], which: "b" }, -12).legs[0]).toMatchObject({ length: 3.9, b: { x: 519, y: 150 } });
+    // less than half a step: nothing yet
+    expect(dragLength(g, { legs: ["l1"], which: "b" }, -2)).toBe(g);
+  });
+
+  it("past the edge of the drawing, keeps growing, doubling every DOUBLE_EVERY units, so a long chain is a pull or two away", () => {
+    const g = handDrawnSingmar(); // 4 m already fills its space
+    const held = { legs: ["l1"], which: "b" as const };
+    expect(dragLength(g, held, DOUBLE_EVERY).legs[0]).toMatchObject({ length: 8, b: { x: 530, y: 150 } });
+    // 2⁴ × 4 m: 64 m, in whole metres once past 20
+    expect(dragLength(g, held, DOUBLE_EVERY * 4).legs[0]!.length).toBe(64);
+    expect(dragLength(g, held, DOUBLE_EVERY * 2.2).legs[0]!.length).toBe(18.5); // 18.38 m, in half metres from 5 to 20
+  });
+
+  it("redraws the rest of the sling smaller, as it goes, when the leg pulled outgrows the drawing", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechA }); // 4 legs at 2 m on a masterlink, each with its own dimension once they differ
+    const lone = g.legs[0]!.id;
+    const r = dragLength(g, { legs: [lone], which: "b" }, DOUBLE_EVERY); // past its full reach: 4 m
+    const reachOf = (x: typeof g, id: string) => legReach(x, x.legs.find((l) => l.id === id)!)!;
+    expect(r.legs[0]!.length).toBe(4);
+    // the pulled leg fills its reach; the others, still 2 m, now take about half theirs
+    expect(reachOf(r, lone).drawn).toBeCloseTo(reachOf(r, lone).full, -1);
+    const other = r.legs[1]!.id;
+    // about half: never shorter than its own parts allow
+    const share = reachOf(r, other).drawn / reachOf(r, other).full;
+    expect(share).toBeGreaterThan(0.45);
+    expect(share).toBeLessThan(0.6);
   });
 
   it("stretches every leg on a masterlink together when they share one dimension, from their free ends, still level (Altech A)", () => {
@@ -235,8 +263,8 @@ describe("Dragging a length arrow", () => {
   it("never goes below 0.5 m, and the drawn leg stops at its full reach or where its ends would touch", () => {
     const g = handDrawnSingmar(); // thimble eyes both ends: 40 units each
     const held = { legs: ["l1"], which: "b" as const };
-    // the longest leg already fills its space: the number keeps growing, the end stays (letting go rescales)
-    expect(dragLength(g, held, 1000).legs[0]).toMatchObject({ length: 12.5, b: { x: 530, y: 150 } });
+    // the longest leg already fills its space: the number keeps growing, the end stays at the edge
+    expect(dragLength(g, held, 240).legs[0]).toMatchObject({ length: 16, b: { x: 530, y: 150 } });
     // far back: 0.5 m at the least, and the leg no shorter than its two eyes and a small gap
     expect(dragLength(g, held, -1000).legs[0]).toMatchObject({ length: 0.5, b: { x: 70 + 80 + 10, y: 150 } });
   });
