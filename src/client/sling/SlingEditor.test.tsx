@@ -149,7 +149,7 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     expect(screen.getByText("4 × 16mm alloy chain")).toBeTruthy();
     expect(materialRows()).toEqual([
       "Chain, 16mm thick (alloy)4 legs × 6 m, measured end to end24 m total",
-      "Masterlink assembly 38mmNot stock1",
+      "Masterlink assembly 38mmNot on list1",
       "Hammerlock 16mm + 3 link4",
       "Clevis grab hook 16mm (LHS)2",
       "Safety clevis Bk hook 16mm2",
@@ -474,23 +474,23 @@ describe("Part list pickers", () => {
     // a size has to be a number: other text isn't offered, and leaving the field puts the size back
     await user.clear(size);
     await user.type(size, "abc");
-    expect(screen.queryByRole("option", { name: /not stock/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /not on list/ })).toBeNull();
     await user.click(document.body);
     expect((size as HTMLInputElement).value).toBe("20mm");
     await user.clear(size);
     await user.type(size, "3");
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["32mm", "36mm", "38mm", "Use “3mm” not stock"]);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["32mm", "36mm", "38mm", "Use “3mm” not on list"]);
     await user.type(size, "0");
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Use “30mm” not stock"]);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Use “30mm” not on list"]);
     await user.click(screen.getByRole("option", { name: /Use “30mm”/ }));
     expect((size as HTMLInputElement).value).toBe("30mm");
-    expect(screen.getByText("Not stock")).toBeTruthy();
+    expect(screen.getByText("Not on list")).toBeTruthy();
 
     // a construction not on the list is not stock too, until a listed one is picked
     await pick(user, "Construction", "6x24");
-    expect(screen.getAllByText("Not stock")).toHaveLength(2);
+    expect(screen.getAllByText("Not on list")).toHaveLength(2);
     await pick(user, "Construction", "6x24 FC");
-    expect(screen.getAllByText("Not stock")).toHaveLength(1);
+    expect(screen.getAllByText("Not on list")).toHaveLength(1);
 
     await nextUntil(user, "Finished length");
     await user.type(screen.getByLabelText("Finished length in metres"), "4");
@@ -498,8 +498,8 @@ describe("Part list pickers", () => {
     await user.type(screen.getByLabelText("Quantity"), "2");
     await user.click(screen.getByRole("button", { name: "Finish drawing" }));
     const rope = materialRows().find((r) => r?.startsWith("Wire rope, 30mm thick (6x24 FC galv)"));
-    expect(rope).toContain("Not stock");
-    expect(materialRows().filter((r) => r?.includes("Not stock"))).toHaveLength(1);
+    expect(rope).toContain("Not on list");
+    expect(materialRows().filter((r) => r?.includes("Not on list"))).toHaveLength(1);
   });
 });
 

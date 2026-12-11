@@ -85,8 +85,9 @@ A part dropped in freehand drawing whose item or size was not chosen. The FW sti
 The sizes, codes and Variants staff pick from: wire rope sizes (one list per finish: galv and ungalv share the GALVD list, S/S 304 has its own), constructions and finishes, chain sizes, masterlink sizes, masterlink assembly sizes, hammerlock sizes, and one size list per Variant of shackle, hook and wire rope clip, plus shortening clutch sizes. Sizes in tonnes are written "0.5T". Anyone can add, rename or hide an entry; part types themselves are fixed.
 _Avoid_: catalogue (for these lists), stock list
 
-**Not-stock item**:
-An item the requestor typed in because it is not in the part lists ("*Others"). Flagged on the materials list.
+**Not-on-list item**:
+An item the requestor typed in because it is not in the part lists ("*Others"). Flagged "Not on list" on the materials list and "*not on list" on the printed FW.
+_Avoid_: not stock (staff read it as "out of stock")
 
 ## Relationships
 

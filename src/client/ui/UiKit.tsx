@@ -46,7 +46,7 @@ export function UiKit() {
         <ToggleChip label="Tag Only" checked={!chip} onChange={(v) => setChip(!v)} />
       </Section>
 
-      <Section title="Picker (type to filter, not stock)">
+      <Section title="Picker (type to filter, not on list)">
         <Picker label="Rope size" options={WIRE_SIZES} value={rope} onChange={setRope} unit="mm" placeholder="e.g. 16mm" />
         <Picker label="Masterlink" options={MASTERLINKS} value={link} onChange={setLink} placeholder="e.g. 25B7" />
         <p className="muted">Picked: {rope ? `${rope.value}${rope.notStock ? " (not stock)" : ""}` : "nothing"} · {link ? `${link.value}${link.notStock ? " (not stock)" : ""}` : "nothing"}</p>

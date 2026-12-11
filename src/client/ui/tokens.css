@@ -36,7 +36,7 @@
   --cc-staging-ink: #3d2a00;
 
   /* shape */
-  --r-mark: 4px;   /* tiny marks inside a control: date segments, the NOT STOCK flag */
+  --r-mark: 4px;   /* tiny marks inside a control: date segments, the NOT ON LIST flag */
   --r-inner: 6px;  /* a control nested inside an 8px input or a 12px popover (outer radius minus padding) */
   --r-input: 8px;
   --r-note: 10px;
