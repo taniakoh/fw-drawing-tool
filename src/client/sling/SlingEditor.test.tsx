@@ -18,6 +18,7 @@ function Harness({ start = { description: "", quantity: "" } }: { start?: SlingD
     <ConfirmProvider>
       <SlingEditor label="Sling A" sling={sling} onChange={setSling}>
         <p data-testid="description">{sling.description}</p>
+        <p data-testid="finished">{sling.drawing?.finished ? "finished" : "not finished"}</p>
       </SlingEditor>
     </ConfirmProvider>
   );
@@ -323,6 +324,36 @@ describe("Change answers", () => {
     await user.click(screen.getByRole("button", { name: "Step 8: Quantity" }));
     await user.click(screen.getByRole("button", { name: "Finish drawing" }));
     expect(stampsOf()).toEqual(["20mm 6x24 FC", "1 leg", "5 m", "Qty 2 lengths"]);
+  });
+
+  // Saving or printing mid-change must not lose the drawing: the printed FW leaves out an unfinished Guided drawing.
+  it("keeps the sling finished while answers change, with a description Guided wrote kept up to date", async () => {
+    const user = userEvent.setup();
+    const singmar = SAMPLE_SPECS.singmar;
+    render(<Harness start={{ description: description(singmar), quantity: "2 lengths", drawing: { source: "guided", spec: singmar, graph: layout(singmar), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    expect(screen.getByTestId("finished").textContent).toBe("finished");
+    await user.click(screen.getByRole("button", { name: "Step 7: Length" }));
+    await user.clear(screen.getByLabelText("Finished length in metres"));
+    await user.type(screen.getByLabelText("Finished length in metres"), "5");
+    // not finished again yet, but what would save and print already matches the answers
+    expect(screen.getByRole("button", { name: /^Next/ })).toBeTruthy();
+    expect(screen.getByTestId("finished").textContent).toBe("finished");
+    expect(screen.getByTestId("description").textContent).toBe(description({ ...singmar, lengths: singmar.lengths.map(() => 5) }));
+  });
+
+  it("keeps a hand-written description while answers change", async () => {
+    const user = userEvent.setup();
+    const singmar = SAMPLE_SPECS.singmar;
+    render(<Harness start={{ description: "Spare for Jurong yard", quantity: "2 lengths", drawing: { source: "guided", spec: singmar, graph: layout(singmar), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(screen.getByRole("button", { name: "Step 7: Length" }));
+    await user.clear(screen.getByLabelText("Finished length in metres"));
+    await user.type(screen.getByLabelText("Finished length in metres"), "5");
+    expect(screen.getByTestId("description").textContent).toBe("Spare for Jurong yard");
+    await user.click(screen.getByRole("button", { name: "Step 8: Quantity" }));
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+    expect(screen.getByTestId("description").textContent).toBe("Spare for Jurong yard");
   });
 
   it("doesn't ask for a sling drawn only in Guided", async () => {

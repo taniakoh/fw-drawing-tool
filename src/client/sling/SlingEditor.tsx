@@ -332,6 +332,9 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const [method, setMethod] = useState<"guided" | null>(null);
   /** Custom is open on a finished drawing ("Edit in Custom"). An unfinished Custom drawing is always open. */
   const [editing, setEditing] = useState(false);
+  /** Guided is open on a finished sling ("Change answers"). The sling stays finished meanwhile, each answer saved straight
+   *  into it, so a Save or Print before "Finish drawing" still has the drawing (the printed FW leaves out an unfinished one). */
+  const [changing, setChanging] = useState(false);
   const spec = drawing ? drawing.spec ?? null : startSpec(sling.quantity);
   const steps = spec ? stepsFor(spec) : [];
   const step = Math.max(0, steps.indexOf(stepId));
@@ -346,7 +349,9 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const { lists } = usePartLists();
   const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) => {
     if (cur && !picked.has(cur)) setPicked(new Set(picked).add(cur));
-    save(s, drawing?.finished ?? false, extra);
+    // While changing a finished sling, a description Guided wrote follows the answers, as Finish would leave it
+    const desc = changing && autoDesc.current && !("description" in extra) ? { description: description(s) } : {};
+    save(s, drawing?.finished ?? false, { ...desc, ...extra });
   };
   const goTo = (id: StepId, s: Spec) => {
     setStepId(id);
@@ -370,7 +375,11 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const autoText = drawing.finished && sling.description === description(spec);
     setSpec(fixed, autoText ? { description: description(fixed) } : {});
   };
-  const finish = () => spec && save(spec, true, autoDesc.current || !sling.description.trim() ? { description: description(spec) } : {});
+  const finish = () => {
+    if (!spec) return;
+    save(spec, true, autoDesc.current || !sling.description.trim() ? { description: description(spec) } : {});
+    setChanging(false);
+  };
   /** Reopen Guided without starting over: every step stays ticked and clickable. Lands on `at`, else the first open Check's step, else Legs. */
   const changeAnswers = async (at?: StepId) => {
     if (!spec || !drawing) return;
@@ -390,7 +399,9 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     setPicked(new Set(stepsFor(spec)));
     setStepId(at ?? (check ? stepOf(check, chain) : "legs"));
     setReached(stepsFor(spec).length - 1);
-    save(spec, false);
+    // Custom changes are given up for the answers' drawing; the sling stays finished (see `changing`)
+    if (drawing.source === "custom") save(spec, true);
+    setChanging(true);
   };
   /** A finished sling's Check links to its question; quantity is edited right on the Materials list instead. */
   const gotoFor = (a: Advice) => {
@@ -403,6 +414,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const startCustom = () => {
     onChange({ ...sling, drawing: { source: "custom", spec: null, graph: EMPTY_GRAPH, finished: false } });
     setEditing(true);
+    setChanging(false);
   };
   /** Guided's "Other shape": answers past Legs would be lost, so it asks first. */
   const otherShape = async () => {
@@ -421,6 +433,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     onChange({ ...sling, drawing: null });
     setMethod(null);
     setEditing(false);
+    setChanging(false);
   };
 
   // Stamp only what has been answered: size once past the Size step, legs once past Legs; going back keeps them.
@@ -465,7 +478,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
         onDone={() => { onChange({ ...sling, drawing: { ...drawing, finished: true } }); setEditing(false); }}
         doneLabel="Done" />
     );
-  } else if ((!drawing || (drawing.source === "guided" && !drawing.finished)) && spec) {
+  } else if ((!drawing || (drawing.source === "guided" && (!drawing.finished || changing))) && spec) {
     const cur = steps[step]!;
     /** A question seen for the first time: its answer is only the usual one, so it shows as "Usual", not as picked. */
     const usual = step === reachedIdx && !picked.has(cur);
