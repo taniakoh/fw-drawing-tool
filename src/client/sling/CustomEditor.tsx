@@ -822,6 +822,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
 
       {details && (
         <aside className="cust__details" aria-label="Details">
+          <IconButton icon="close" label="Close" title="Close (Esc)" className="ui-iconbtn cust__close" onClick={() => setSel(null)} />
           {node && (<>
             <h3 className="cust__title">{NODE_LABEL[node.kind]}</h3>
             <label>Kind

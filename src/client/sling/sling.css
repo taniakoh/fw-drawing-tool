@@ -289,7 +289,9 @@
   .cust__empty { fill: var(--cc-ink-2); font-size: 15px; }
 
   .cust__details { display: grid; gap: 12px; align-content: start; padding: 16px; border: 1px solid var(--cc-line); border-radius: var(--r-card); background: var(--cc-card); }
-  .cust__title { margin: 0; font-size: var(--t-body); font-weight: 600; }
+  .cust__title { margin: 0; padding-right: 36px; font-size: var(--t-body); font-weight: 600; }
+  .cust__details { position: relative; }
+  .cust__close { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-color: transparent; background: none; color: var(--cc-ink-2); }
   .cust__details label { display: grid; gap: 6px; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .cust__details input, .cust__details select { width: 100%; min-width: 0; font-weight: 400; color: var(--cc-ink); }
   .cust__end { display: grid; gap: 10px; margin: 4px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--cc-line); }
