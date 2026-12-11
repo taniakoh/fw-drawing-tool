@@ -886,6 +886,39 @@ function clutchTexts(s: Spec): string[] {
 }
 const mtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
 
+/**
+ * A Guided sling's lengths after Custom changed its drawing's (dragging or typing a length): Guided leg i is drawn as
+ * leg `l{i+1}`. Null when no length changed, or when the drawing no longer has the sling's legs (one added or removed).
+ */
+export function lengthsFromGraph(s: Spec, g: Graph): Spec | null {
+  const drawn = Array.from({ length: s.legs }, (_, i) => g.legs.find((l) => l.id === `l${i + 1}`)?.length);
+  if (g.legs.length !== s.legs || drawn.some((m) => m === undefined)) return null;
+  const lens = drawn as number[];
+  if (lens.every((m, i) => m === (s.lengthsPerLeg ? s.lengths[i] : s.lengths[0]))) return null;
+  const perLeg = lens.some((m) => m !== lens[0]);
+  return { ...s, lengths: [...lens, ...s.lengths.slice(s.legs)], lengthsPerLeg: perLeg || undefined };
+}
+
+/**
+ * The printed line once Custom changed a Guided sling's lengths (`from` to `to`). Text Guided wrote is written again.
+ * A typed line is kept as typed, except that its one mention of the old length ("6 mtr") becomes the new one, when
+ * every leg had one length and still has; a line that says it twice, or not at all, is left for the requestor.
+ */
+export function lineAfterLengths(text: string, from: Spec, to: Spec): string {
+  if (text === description(from)) return description(to);
+  const one = (x: Spec) => {
+    const lens = x.lengths.slice(0, x.lengthsPerLeg ? x.legs : 1);
+    return lens.length && lens.every((m) => m === lens[0]) && lens[0]! > 0 ? lens[0]! : null;
+  };
+  const was = one(from), now = one(to);
+  if (was === null || now === null) return text;
+  const old = mtr(was);
+  const at = text.indexOf(old);
+  // just once, and as a whole number: "16 mtr" isn't "6 mtr"
+  if (at < 0 || text.indexOf(old, at + 1) >= 0 || /[\d.]/.test(text[at - 1] ?? "")) return text;
+  return text.slice(0, at) + mtr(now) + text.slice(at + old.length);
+}
+
 /** The FW description line from the Guided answers, in the words requestors write on the paper form. */
 export function description(s: Spec): string {
   const isWire = s.rope.material === "wire";

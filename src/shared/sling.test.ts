@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { description, end, parseEyeSize, layout, materials, newSpec, SAMPLE_SPECS, withEyeSize, withLegs, withMaterial, withRopeSize, withTerm, type Spec } from "./sling.js";
+import { description, end, lengthsFromGraph, lineAfterLengths, parseEyeSize, layout, materials, newSpec, SAMPLE_SPECS, withEyeSize, withLegs, withMaterial, withRopeSize, withTerm, type Spec } from "./sling.js";
 
 const singmar: Spec = {
   legs: 1,
@@ -236,5 +236,37 @@ describe("eye sizes on soft eyes (#51)", () => {
     const s: Spec = { ...holeeB, legs: 2, head: "masterlink", headSize: "32", top: soft(500), bottoms: [soft(500), soft()], lengths: [6, 6], bottomsPerLeg: true };
     expect(materials(layout(s), "1 set")[0]!.note).toBe("2 legs × 6 m, measured end to end, leg 1 500mm soft eye both ends, leg 2 500mm soft eye top");
     expect(materials(layout({ ...holeeB, top: soft(), bottoms: [soft()] }), "4")[0]!.note).toBe("1 leg × 6 m, × 4, measured end to end");
+  });
+});
+
+describe("a Guided sling's lengths changed in Custom", () => {
+  const altech = SAMPLE_SPECS.altechB;
+  const stretched = (g: ReturnType<typeof layout>, m: number, only?: string) =>
+    ({ ...g, legs: g.legs.map((l) => (!only || l.id === only ? { ...l, length: m } : l)) });
+
+  it("follows the drawing's lengths, per leg once they differ", () => {
+    const g = layout(altech);
+    expect(lengthsFromGraph(altech, g)).toBeNull();
+    const all = lengthsFromGraph(altech, stretched(g, 10.5))!;
+    expect(all.lengths.slice(0, 4)).toEqual([10.5, 10.5, 10.5, 10.5]);
+    expect(all.lengthsPerLeg).toBeFalsy();
+    const one = lengthsFromGraph(altech, stretched(g, 8, "l2"))!;
+    expect(one.lengths.slice(0, 4)).toEqual([6, 8, 6, 6]);
+    expect(one.lengthsPerLeg).toBe(true);
+  });
+
+  it("leaves the lengths alone once a leg was added or removed", () => {
+    const g = layout(altech);
+    expect(lengthsFromGraph(altech, { ...g, legs: g.legs.slice(0, 3) })).toBeNull();
+  });
+
+  it("rewrites the printed line Guided wrote, and swaps the length in a typed one", () => {
+    const to = lengthsFromGraph(altech, stretched(layout(altech), 10.5))!;
+    expect(lineAfterLengths(description(altech), altech, to)).toBe(description(to));
+    expect(lineAfterLengths("4-leg 16mm alloy chain, clevis hook, 6 mtr", altech, to)).toBe("4-leg 16mm alloy chain, clevis hook, 10.5 mtr");
+    // said twice, not at all, or only inside another number: left to the requestor
+    expect(lineAfterLengths("6 mtr, cut to 6 mtr", altech, to)).toBe("6 mtr, cut to 6 mtr");
+    expect(lineAfterLengths("4-leg chain sling", altech, to)).toBe("4-leg chain sling");
+    expect(lineAfterLengths("4-leg chain, 16 mtr", altech, to)).toBe("4-leg chain, 16 mtr");
   });
 });
