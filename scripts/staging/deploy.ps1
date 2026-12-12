@@ -58,7 +58,8 @@ Remove-Item -ErrorAction SilentlyContinue (Join-Path $Root "run-tunnel.cmd")
 
 $Trigger  = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0 -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-$Action   = New-ScheduledTaskAction -Execute "cmd.exe" -Argument "/c `"$AppCmd`""
+# Headless: with a visible console window, closing it would stop staging.
+$Action   = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument "--headless cmd.exe /c `"$AppCmd`""
 Register-ScheduledTask -TaskName "FW Staging App" -Action $Action -Trigger $Trigger -Settings $Settings -Force | Out-Null
 Start-ScheduledTask -TaskName "FW Staging App"
 
