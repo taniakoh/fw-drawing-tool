@@ -54,7 +54,8 @@
   .guided__choices:has(.ui-choice__glyph) .ui-choice:not(:has(.ui-choice__glyph))::before { content: ""; height: var(--glyph-h, 72px); }
   .guided__more { margin-top: 8px; }
   .guided__choices + .guided__fields { margin-top: 16px; }
-  .guided__fields { display: flex; flex-wrap: wrap; gap: 14px; }
+  /* top-aligned, so a "Not on list" tag under one field doesn't stretch the others and push their boxes down */
+  .guided__fields { display: flex; flex-wrap: wrap; align-items: start; gap: 14px; }
   .guided__fields label { display: grid; gap: 6px; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .guided__big { display: inline-flex; align-items: center; gap: 10px; font-size: var(--t-title); font-weight: 500; color: var(--cc-ink-2); }
   .guided__big input { font-size: var(--t-headline); min-height: 58px; width: 4.5em; font-weight: 600; color: var(--cc-ink); font-variant-numeric: tabular-nums; }
