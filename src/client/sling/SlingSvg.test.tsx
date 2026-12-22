@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Shape } from "../../shared/parts";
 import { end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
 import { eyeDimensions, FittingGlyph, lengthDimensions, SlingSvg } from "./SlingSvg";
@@ -230,6 +230,26 @@ describe("Cropping a read-only drawing to what is drawn (#93)", () => {
       expect(screen.getByRole("img", { name: "Sling drawing" }).getAttribute("viewBox")).toBe("-20 -16 440 232");
     } finally {
       delete (document as unknown as { fonts?: unknown }).fonts;
+    }
+  });
+
+  it("crops a drawing that was hidden once it is shown, and then stops measuring", () => {
+    // A sling off screen is display: none, so it measures 0 x 0; the browser reports its size when it is shown.
+    let hidden = true, n = 0, watching = 0, resized = () => {};
+    proto.getBBox = () => (hidden ? { x: 0, y: 0, width: 0, height: 0 } : { x: 0, y: 0, width: n++ % 2 ? 301 : 300, height: 200 });
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(cb: () => void) { resized = cb; }
+      observe() { watching++; }
+      disconnect() { watching--; }
+    });
+    try {
+      render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
+      hidden = false;
+      act(() => resized());
+      expect(screen.getByRole("img", { name: "Sling drawing" }).getAttribute("viewBox")).toBe("-20 -16 340 232");
+      expect(watching).toBe(0); // cropping resizes the drawing: still watching could loop
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

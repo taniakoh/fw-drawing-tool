@@ -648,10 +648,26 @@ describe("When a drawing can't be shown (#93)", () => {
     broken = true;
     await user.type(screen.getByDisplayValue("Altech Pt"), "e");
     expect(screen.getByRole("alert").textContent).toContain("your changes are still here");
+    expect(screen.getByRole("alert").closest(".no-print")).toBeTruthy(); // Ctrl+P here must not put it on paper
 
     broken = false; // saving copies the FW, which reads the rope again
     await user.click(screen.getByRole("button", { name: "Save" }));
     await vi.waitFor(() => expect(fws.get(1)!.data.customer).toBe("Altech Pte"));
+  });
+
+  it("removing the sling that can't be shown shows the next one, not its message", async () => {
+    const user = userEvent.setup();
+    const [a, b] = SAMPLES.find((x) => x.customer === "Altech")!.slings!;
+    // only the Custom sling measures itself on screen; Guided ones have a fixed frame
+    const custom = { ...a!, drawing: { source: "custom" as const, spec: null, graph: a!.drawing!.graph, finished: true } };
+    fws.set(1, detail(1, { ...emptyFw("2026-11-30"), doNo: "09/0974", customer: "Altech", slings: [custom, b!] }));
+    broken = true;
+    start("/fw/1");
+    expect((await screen.findByRole("alert")).textContent).toContain("Sling A can't be shown");
+    await user.click(screen.getByRole("button", { name: "Remove Sling A" }));
+    await user.click(within(await screen.findByRole("alertdialog", { name: "Remove Sling A?" })).getByRole("button", { name: "Remove" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit in Custom" })).toBeTruthy();
   });
 
   it("Try again shows the drawing once it can be", async () => {
