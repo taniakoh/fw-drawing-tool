@@ -229,7 +229,8 @@ export function legGeometry(g: Graph, l: Leg) {
 type Pt = { x: number; y: number };
 /** One length dimension on the drawing: the legs it stands for, its text, and the two points it measures between. */
 /** An inner leg among mixed lengths gets a label instead: its dimension would cross the outer leg near the masterlink. */
-export type LengthDimension = { legs: string[]; text: string; kind: "dimension" | "label"; from: Pt; to: Pt };
+/** `beside`: the point on the leg a label sits next to. */
+export type LengthDimension = { legs: string[]; text: string; from: Pt; to: Pt } & ({ kind: "dimension" } | { kind: "label"; beside: Pt });
 
 /**
  * The finished-length dimensions a sling gets (CONTEXT.md "Finished length", #44). `apart`, in Custom: every leg keeps
@@ -248,7 +249,7 @@ export function lengthDimensions(g: Graph, apart = false): LengthDimension[] {
     if (shared) out.push({ ...measure(g, outerLeft(g, set)), legs: set.map((s) => s.id), kind: "dimension" });
     else {
       const outer = set.length > 2 ? [outerLeft(g, set), outerRight(g, set)] : set;
-      for (const m of set) out.push({ ...measure(g, m), legs: [m.id], kind: outer.includes(m) ? "dimension" : "label" });
+      for (const m of set) out.push({ ...measure(g, m), legs: [m.id], ...(outer.includes(m) ? { kind: "dimension" } : { kind: "label", beside: labelPoint(g, m) }) });
     }
     set.forEach((m) => done.add(m.id));
   }
@@ -263,12 +264,24 @@ const outerRight = (g: Graph, legs: Leg[]) => legs.reduce((a, b) => (farX(g, b) 
 function measure(g: Graph, l: Leg): Omit<LengthDimension, "legs" | "kind"> {
   const { A, B, ux, uy } = legGeometry(g, l);
   // Wire rope is measured eye tip to eye tip: a fitting beyond the termination is left out.
-  // Chain is measured with its fittings, to the tip of the hook.
-  const wire = l.rope.material === "wire";
-  const inA = wire ? FIT_LEN[l.endA.fitting] : 0, inB = wire ? FIT_LEN[l.endB.fitting] : 0;
+  // Chain is measured over the chain only, first link to last (#98), so below a shortening clutch too.
+  const chain = l.rope.material === "chain";
+  const inA = chain ? endReach(l.endA) + (l.clutch ? CLUTCH_LEN : 0) : FIT_LEN[l.endA.fitting];
+  const inB = chain ? endReach(l.endB) : FIT_LEN[l.endB.fitting];
   const from = { x: A.x + ux * inA, y: A.y + uy * inA };
   const to = { x: B.x - ux * inB, y: B.y - uy * inB };
   return { text: l.length ? `${l.length} m` : "? m", from, to };
+}
+
+/**
+ * Two-thirds of the way down a leg: at the middle its label would sit next to the outer leg's dimension text, and the
+ * two would read as one pair. A chain leg counts its fittings here, though its length doesn't: any higher and the
+ * label would run into the outer leg, near the masterlink.
+ */
+function labelPoint(g: Graph, l: Leg): Pt {
+  const { A, B } = legGeometry(g, l);
+  const { from, to } = l.rope.material === "chain" ? { from: A, to: B } : measure(g, l);
+  return { x: from.x + (to.x - from.x) * (2 / 3), y: from.y + (to.y - from.y) * (2 / 3) };
 }
 
 /** A soft eye's size on the drawing (#51): from the eye's tip to where its ferrule starts. `which`: the leg's top ("a") or bottom ("b") end. */
@@ -469,11 +482,9 @@ function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events, name 
   const ext = (q: Pt) => { const s = at(q, GAP), e = at(q, off + PAST); return <line className="pd-dim__ext" x1={s.x} y1={s.y} x2={e.x} y2={e.y} />; };
   const [l1, l2] = [p(-half), p(half)];
   if (d.kind === "label") {
-    // beside the leg on its outer side, like the hand-drawn FWs, two-thirds of the way down: at the middle
-    // it would sit next to the outer leg's dimension text, and the two would read as one pair
+    // beside the leg on its outer side, like the hand-drawn FWs
     const k = 8 + Math.abs(nx) * tw / 2 + Math.abs(ny) * th / 2; // the level text's box clears the leg
-    const LABEL_AT = 2 / 3;
-    const c = { x: d.from.x + (d.to.x - d.from.x) * LABEL_AT + nx * k, y: d.from.y + (d.to.y - d.from.y) * LABEL_AT + ny * k };
+    const c = at(d.beside, k);
     return (
       <g className="pd-dim" role="group" aria-label={`Length ${d.text}`}>
         <LengthText at={c} d={d} events={events} name={name} n={{ x: nx, y: ny }} clear={k} />

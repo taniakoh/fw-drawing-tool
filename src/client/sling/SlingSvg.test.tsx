@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Shape } from "../../shared/parts";
-import { end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
+import { anchorPoint, end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
 import { eyeDimensions, FittingGlyph, lengthDimensions, SlingSvg } from "./SlingSvg";
 
 afterEach(cleanup);
@@ -45,6 +45,19 @@ describe("Sling drawing", () => {
   });
 });
 
+describe("An inner chain leg's length", () => {
+  it("stays clear of the outer leg, with fittings left out of the length (#98)", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechB, lengths: [6, 5, 4, 6], lengthsPerLeg: true });
+    const { container } = render(<SlingSvg graph={g} />);
+    const text = [...container.querySelectorAll(".pd-len")].find((t) => t.textContent === "4 m")!;
+    // leg 3's length sits between it and leg 4, which slants away to the right: tightest at the text's top right corner
+    const right = Number(text.getAttribute("x")) + (3 * 9) / 2, top = Number(text.getAttribute("y")) - 5.5 - 9;
+    const A = anchorPoint(g, g.legs[3]!.a), B = anchorPoint(g, g.legs[3]!.b);
+    const outerX = A.x + ((B.x - A.x) * (top - A.y)) / (B.y - A.y);
+    expect(right).toBeLessThan(outerX);
+  });
+});
+
 describe("Clicking a leg end in Custom", () => {
   // the whole end takes the click, not only its tip: a hook's shank and bowl hang well back from the tip, to one side
   it("covers the whole end, termination and fitting, and a hook's bowl to its side", () => {
@@ -80,9 +93,22 @@ describe("lengthDimensions", () => {
     expect(lengthDimensions(g)[0]).toMatchObject({ from: { x: 70, y: 150 }, to: { x: 496, y: 150 } });
   });
 
-  it("measures a chain leg with its fittings, to the tip of the hook", () => {
-    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", bottoms: [end("none", "grab-hook", "16")], lengths: [3] });
-    expect(lengthDimensions(g)).toEqual([{ legs: ["l1"], text: "3 m", kind: "dimension", from: { x: 70, y: 150 }, to: { x: 530, y: 150 } }]);
+  it("measures a chain leg over the chain only, from below the hammerlock to the hook's clevis (#98)", () => {
+    const hook: End = { ...end("none", "hook", "10"), variant: { name: "Safety clevis Bk", shape: "clevis", unit: "mm" } };
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [hook], lengths: [2.4] });
+    // the leg is drawn from x 70 to 530; the hammerlock reaches 22 in from the top, the hook 46 in from the bottom
+    expect(lengthDimensions(g)).toEqual([{ legs: ["l1"], text: "2.4 m", kind: "dimension", from: { x: 92, y: 150 }, to: { x: 484, y: 150 } }]);
+  });
+
+  it("leaves a shortening clutch out of a chain leg's length (#98)", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [end("none", "hook", "10")], lengths: [2.4], clutches: [{ size: "10" }] });
+    // the clutch takes the 26 below the hammerlock, so the first chain link is at x 118
+    expect(lengthDimensions(g)[0]).toMatchObject({ from: { x: 118, y: 150 }, to: { x: 484, y: 150 } });
+  });
+
+  it("measures a chain leg with no fittings from end to end", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none"), bottoms: [end("none")], lengths: [3] });
+    expect(lengthDimensions(g)[0]).toMatchObject({ from: { x: 70, y: 150 }, to: { x: 530, y: 150 } });
   });
 
   it("gives legs of one length on a masterlink one shared dimension, on the outer left leg (Altech A)", () => {
