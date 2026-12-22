@@ -2,50 +2,66 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Shape } from "../../shared/parts";
-import { end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
+import { CANVAS, end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
 import { eyeDimensions, FittingGlyph, lengthDimensions, SlingSvg } from "./SlingSvg";
 
 afterEach(cleanup);
+/** A label's lines. */
+const words = (text: Element) => [...text.querySelectorAll("tspan")].map((t) => t.textContent);
 
 describe("Sling drawing", () => {
-  it("draws a length as a dimension: two extension lines, a line with an arrowhead at each end, and the length", () => {
+  it("draws a length as a dimension: two extension lines, a line with an arrowhead at each end, and the rope's size, length and material on it", () => {
     const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
     const dims = screen.getAllByRole("group", { name: /^Length/ });
     expect(dims.map((d) => d.getAttribute("aria-label"))).toEqual(["Length 2 m, all legs"]);
     const dim = dims[0]!;
     expect(dim.querySelectorAll(".pd-dim__ext")).toHaveLength(2);
-    expect(dim.querySelectorAll(".pd-dim__line")).toHaveLength(2); // either side of the break for the text
+    expect(dim.querySelectorAll(".pd-dim__line")).toHaveLength(1);
     expect(dim.querySelectorAll(".pd-dim__arrow")).toHaveLength(2);
-    expect(within(dim).getByText("2 m")).toBeTruthy();
-    // the shared dimension replaces the old length beside every leg
-    expect(container.querySelectorAll(".pd-len")).toHaveLength(1);
+    expect(words(dim.querySelector("text")!)).toEqual(["16mm × 2 mtr", "6x36 IWRC galv"]);
+    // the length is written once
+    expect(container.textContent!.match(/2 mtr|2 m\b/g)).toHaveLength(1);
   });
 
-  it("writes an inner leg's length beside it, without dimension lines (Ho Lee A)", () => {
+  it("labels an inner leg's length without a dimension line (Ho Lee A)", () => {
     render(<SlingSvg graph={layout(SAMPLE_SPECS.holeeA)} />);
     const lengths = screen.getAllByRole("group", { name: /^Length/ });
-    expect(lengths.map((d) => [d.getAttribute("aria-label"), d.querySelectorAll(".pd-dim__arrow").length])).toEqual([
-      ["Length 6 m", 2], ["Length 6 m", 0], ["Length 8.5 m", 0], ["Length 8.5 m", 2],
+    expect(lengths.map((d) => [d.getAttribute("aria-label"), d.querySelectorAll(".pd-dim__line").length])).toEqual([
+      ["Length 6 m", 1], ["Length 6 m", 0], ["Length 8.5 m", 0], ["Length 8.5 m", 1],
     ]);
   });
 
-  it("keeps every length's text clear of the others, so each reads as its own leg's (Ho Lee A)", () => {
-    const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.holeeA)} />);
-    // the text's box at drawing scale: about 9 per character plus padding, 18 high, baseline 5.5 below centre
-    const boxes = [...container.querySelectorAll(".pd-len")].map((t) => {
-      const x = Number(t.getAttribute("x")), y = Number(t.getAttribute("y")) - 5.5, w = t.textContent!.length * 9 + 10;
-      return { text: t.textContent, l: x - w / 2, r: x + w / 2, t: y - 9, b: y + 9 };
-    });
-    const CLEAR = 12;
-    for (const [i, p] of boxes.entries())
-      for (const q of boxes.slice(i + 1)) {
-        const gap = Math.max(q.l - p.r, p.l - q.r, q.t - p.b, p.t - q.b);
-        expect(gap, `${p.text} and ${q.text}`).toBeGreaterThanOrEqual(CLEAR);
-      }
+  it("labels each part with its own arrow: a line and an arrowhead (#96)", () => {
+    const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechB)} />);
+    const labels = [...container.querySelectorAll(".pd-callout")].map((c) => [words(c.querySelector("text")!).join(" "), c.querySelectorAll("line").length, c.querySelectorAll(".pd-dim__arrow").length]);
+    expect(labels).toEqual([
+      ["38mm masterlink assembly", 1, 1], ["16mm hammerlock + 3 link", 1, 1],
+      ["16mm grab hook (LHS)", 2, 2], ["16mm clevis hook Bk", 2, 2], // only some legs have these: an arrow to each
+    ]);
+  });
+
+  it("settles when text measures a little differently at each zoom, instead of re-cropping for ever", () => {
+    let n = 0;
+    const proto = SVGElement.prototype as unknown as { getBBox?: () => unknown };
+    proto.getBBox = () => ({ x: 0, y: 0, width: 500 + (n++ % 2), height: 300 });
+    try {
+      const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
+      expect(container.querySelector("svg")!.getAttribute("viewBox")).toBe("-20 -16 540 332");
+      expect(n).toBeLessThan(10);
+    } finally { delete proto.getBBox; }
   });
 });
 
 describe("Clicking a leg end in Custom", () => {
+  it("keeps a guided sling's labels on the drawing area (#96)", () => {
+    const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} onItemDown={() => {}} onLength={{ down() {}, key() {}, set() {} }} />);
+    const shackle = [...container.querySelectorAll<SVGTextElement>("text.pd-label")].find((t) => t.textContent!.includes("shackle"))!;
+    const x = Number(shackle.querySelector("tspan")!.getAttribute("x")), w = 13 * 13.5 * 0.6; // "4.75T shackle"
+    const left = { start: x, middle: x - w / 2, end: x - w }[shackle.getAttribute("text-anchor") as "start" | "middle" | "end"];
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(left + w).toBeLessThanOrEqual(CANVAS.width);
+  });
+
   // the whole end takes the click, not only its tip: a hook's shank and bowl hang well back from the tip, to one side
   it("covers the whole end, termination and fitting, and a hook's bowl to its side", () => {
     const g = layout(SAMPLE_SPECS.altechA);
@@ -159,14 +175,14 @@ describe("eye dimensions (#51)", () => {
       const x = Number(t.getAttribute("x")), y = Number(t.getAttribute("y")) - 5.5, w = t.textContent!.length * 9 + 10;
       return { text: t.textContent, l: x - w / 2, r: x + w / 2, t: y - 9, b: y + 9 };
     });
-    expect(boxes.map((b) => b.text)).toEqual(["500mm", "500mm", "6 m"]);
+    expect(boxes.map((b) => b.text)).toEqual(["500mm", "500mm"]);
     // above the leg (y 150), like the length, and clear of the rope
     for (const b of boxes) expect(b.b).toBeLessThan(150 - 6);
     // and clear of the length's own dimension line
     const lengthLine = Number(container.querySelector('[aria-label="Length 6 m"] .pd-dim__line')!.getAttribute("y1"));
-    for (const b of boxes.slice(0, 2)) expect(b.t).toBeGreaterThan(lengthLine + 2);
+    for (const b of boxes) expect(b.t).toBeGreaterThan(lengthLine + 2);
     // and of the length's extension lines at the eye tips (x 70 and 530)
-    for (const b of boxes.slice(0, 2)) expect(b.l > 70 && b.r < 530).toBe(true);
+    for (const b of boxes) expect(b.l > 70 && b.r < 530).toBe(true);
   });
 });
 
