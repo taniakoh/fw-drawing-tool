@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyFw, type FwData, type FwDetail } from "../shared/fw";
@@ -80,7 +80,7 @@ describe("Every FW has its own address", () => {
   it("opens the FW named in the address", async () => {
     start("/fw/1");
     expect(await screen.findByRole("heading", { name: /D\/O 09\/0974/ })).toBeTruthy();
-    expect(document.title).toBe("D/O 09/0974 · Fabrication Worksheets");
+    await waitFor(() => expect(document.title).toBe("D/O 09/0974 · Fabrication Worksheets"));
   });
 
   it("links each FW in the list to its address, and Back returns to the list", async () => {
