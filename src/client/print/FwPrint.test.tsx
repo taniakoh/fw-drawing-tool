@@ -36,7 +36,7 @@ describe("Printed FW", () => {
     expect(b!.querySelector(".fw-print__materials")!.textContent).toContain("500mm soft eye both ends");
   });
 
-  it("prints a separate arrowed label for each part, lettered larger the smaller the drawing prints (#96)", () => {
+  it("prints a separate arrowed label for each part, lettered largest with three or four slings (#96)", () => {
     const labels = (sheet: Element) => [...parts(sheet)[0]!.querySelectorAll<SVGTextElement>("svg .pd-label")];
     const one = labels(printed(fwWith([drawn(SAMPLE_SPECS.altechB, "1 set")])));
     expect(one.map((t) => [...t.querySelectorAll("tspan")].map((l) => l.textContent).join(" "))).toEqual([

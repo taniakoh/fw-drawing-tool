@@ -1,5 +1,5 @@
 // Where a sling's legs and dimensions lie on the drawing, in drawing units. SlingSvg.tsx draws them; labels.ts keeps off them.
-import { anchorPoint, endReach, FIT_LEN, TERM_LEN, type Graph, type Leg } from "../../shared/sling";
+import { anchorPoint, endReach, FIT_LEN, TERM_LEN, type GNode, type Graph, type Leg } from "../../shared/sling";
 
 /** How long the pressed sleeve that closes an eye is drawn. */
 export const FERRULE_LEN = 12;
@@ -19,8 +19,17 @@ export function legGeometry(g: Graph, l: Leg) {
 }
 
 export type Pt = { x: number; y: number };
+
+/** A masterlink's top ring, and an assembly's, as drawn about the node's point. */
+export const RING = { masterlink: { w: 40, h: 72 }, assembly: { w: 36, h: 60 } };
+/** The space a masterlink takes, down to where its legs hang: an assembly's sub-links reach further. */
+export function nodeBox(n: GNode) {
+  const { w, h } = RING[n.kind];
+  return { l: n.x - w / 2, r: n.x + w / 2, t: n.y - h / 2, b: n.y + (n.kind === "assembly" ? 72 : h / 2) };
+}
+
 /** One length dimension on the drawing: the legs it stands for, its text, and the two points it measures between. */
-/** An inner leg among mixed lengths gets a label instead: its dimension would cross the outer leg near the masterlink. */
+/** An inner leg among mixed lengths or ropes gets a label instead: its dimension would cross the outer leg near the masterlink. */
 export type LengthDimension = { legs: string[]; text: string; kind: "dimension" | "label"; from: Pt; to: Pt };
 
 /**
@@ -28,6 +37,7 @@ export type LengthDimension = { legs: string[]; text: string; kind: "dimension" 
  * its own dimension even when the legs are one length, so each can be dragged on its own.
  */
 export function lengthDimensions(g: Graph, apart = false): LengthDimension[] {
+  const sameRope = (m: Leg, l: Leg) => (["material", "size", "construction", "finish", "grade"] as const).every((k) => m.rope[k] === l.rope[k]);
   const nodeOf = (l: Leg) => ("node" in l.a ? l.a.node : "node" in l.b ? l.b.node : null);
   const out: LengthDimension[] = [];
   const done = new Set<string>();
@@ -35,8 +45,8 @@ export function lengthDimensions(g: Graph, apart = false): LengthDimension[] {
     if (done.has(l.id)) continue;
     const node = nodeOf(l);
     const set = node ? g.legs.filter((m) => nodeOf(m) === node) : [l];
-    // Legs on one masterlink, all one length, share one dimension on the outer left leg. Otherwise each leg gets its own.
-    const shared = !apart && set.length > 1 && set.every((m) => m.length === l.length);
+    // Legs on one masterlink, all one length of one rope, share one dimension on the outer left leg. Otherwise each leg gets its own.
+    const shared = !apart && set.length > 1 && set.every((m) => m.length === l.length && sameRope(m, l));
     if (shared) out.push({ ...measure(g, outerLeft(g, set)), legs: set.map((s) => s.id), kind: "dimension" });
     else {
       const outer = set.length > 2 ? [outerLeft(g, set), outerRight(g, set)] : set;

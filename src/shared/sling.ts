@@ -766,6 +766,8 @@ export const variantPartOf = (f: FittingKind): "shackle" | "hook" | null => (f =
 const USUAL_SHAPE: Partial<Record<FittingKind, Shape>> = { shackle: "bow", hook: "eye", "eye-hook": "eye", "clevis-hook": "clevis", "grab-hook": "grab" };
 /** How a shackle or hook is drawn: its type's shape, else its part's usual one. Undefined for a hammerlock or link. */
 export const fittingShape = (e: Pick<End, "fitting" | "variant">): Shape | undefined => e.variant?.shape ?? USUAL_SHAPE[e.fitting];
+/** Whether an end's fitting is drawn as a hook, whose bowl hangs to one side. */
+export const isHook = (e: Pick<End, "fitting" | "variant">) => (["eye", "clevis", "swivel", "grab"] as (Shape | undefined)[]).includes(fittingShape(e));
 /** A fitting's name: "Shackle Bow SP", "Safety eye Bk hook", "Shackle ?" before a type is picked; "Hammerlock", or an old FW's "Eye hook". */
 export function fittingName(e: Pick<End, "fitting" | "variant">): string {
   const part = variantPartOf(e.fitting);

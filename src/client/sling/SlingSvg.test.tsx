@@ -3,7 +3,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Shape } from "../../shared/parts";
 import { CANVAS, end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
-import { eyeDimensions, FittingGlyph, lengthDimensions, SlingSvg } from "./SlingSvg";
+import { eyeDimensions, lengthDimensions } from "./geometry";
+import { FittingGlyph, SlingSvg, steadyViewBox } from "./SlingSvg";
 
 afterEach(cleanup);
 /** A label's lines. */
@@ -53,6 +54,12 @@ describe("Sling drawing", () => {
 });
 
 describe("Clicking a leg end in Custom", () => {
+  it("marks the selected part's label too", () => {
+    const g = layout(SAMPLE_SPECS.altechB);
+    const { container } = render(<SlingSvg graph={g} onItemDown={() => {}} selected={{ type: "end", id: "l3", which: "b" }} onLength={{ down() {}, key() {}, set() {} }} />);
+    expect([...container.querySelectorAll(".pd-label.is-sel")].map((t) => words(t).join(" "))).toEqual(["16mm clevis hook Bk"]);
+  });
+
   it("keeps a guided sling's labels on the drawing area (#96)", () => {
     const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} onItemDown={() => {}} onLength={{ down() {}, key() {}, set() {} }} />);
     const shackle = [...container.querySelectorAll<SVGTextElement>("text.pd-label")].find((t) => t.textContent!.includes("shackle"))!;
@@ -183,6 +190,25 @@ describe("eye dimensions (#51)", () => {
     for (const b of boxes) expect(b.t).toBeGreaterThan(lengthLine + 2);
     // and of the length's extension lines at the eye tips (x 70 and 530)
     for (const b of boxes) expect(b.l > 70 && b.r < 530).toBe(true);
+  });
+});
+
+describe("Guided's fixed frame", () => {
+  it("grows when a sling's labels don't all fit in it, so none is cut off (#96)", () => {
+    const eye = withEyeSize(end("soft-eye"), 300);
+    const named = (name: string) => ({ ...withEyeSize(end("soft-eye", "hook", "16"), 300), variant: { name, shape: "clevis" as const } });
+    const g = layout({ ...SAMPLE_SPECS.altechA, top: eye, bottoms: ["Clevis sling", "Safety eye Bk", "Swivel hoist", "Safety clevis Bk"].map(named) });
+    const { container } = render(<SlingSvg graph={g} viewBox={steadyViewBox(4)} />);
+    const [x, , w] = container.querySelector("svg")!.getAttribute("viewBox")!.split(" ").map(Number) as [number, number, number, number];
+    for (const t of container.querySelectorAll<SVGTextElement>("text.pd-label")) {
+      const at = Number(t.querySelector("tspan")!.getAttribute("x")), wide = Math.max(...words(t).map((s) => s!.length)) * 13.5 * 0.6;
+      const left = { start: at, middle: at - wide / 2, end: at - wide }[t.getAttribute("text-anchor") as "start" | "middle" | "end"];
+      expect(left, words(t).join(" ")).toBeGreaterThanOrEqual(x);
+      expect(left + wide, words(t).join(" ")).toBeLessThanOrEqual(x + w);
+    }
+    // a sling whose labels fit keeps the steady frame
+    cleanup();
+    expect(render(<SlingSvg graph={layout(SAMPLE_SPECS.altechB)} viewBox={steadyViewBox(4)} />).container.querySelector("svg")!.getAttribute("viewBox")).toBe(steadyViewBox(4));
   });
 });
 

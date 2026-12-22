@@ -58,8 +58,8 @@
 .fw-print__materials td:last-child { text-align: right; white-space: nowrap; padding-left: 2mm; font-weight: 700; }
 .fw-print__mnote { font-size: 7pt; }
 .fw-print__cut { margin: 1mm 0 0; font-size: 9.5pt; font-weight: 700; }
-/* An eye's size, larger where the drawing has room. The labels' size is set by FwPrint, which also places them by it. */
-.fw-print__body--whole .pd-svg .pd-len, .fw-print__body--halves .pd-svg .pd-len { font-size: 22px; }
+/* An eye's size, larger than on screen; eyeBox keeps this much room for it. The labels' size is set by FwPrint, which also places them by it. */
+.fw-print__drawing .pd-svg .pd-len { font-size: 22px; }
 /* Quarters are small: tighter type so drawing, materials and the blank all fit. */
 .fw-print__body--quarters .fw-print__sling { padding: 2mm; }
 .fw-print__body--quarters .fw-print__desc { font-size: 8pt; }

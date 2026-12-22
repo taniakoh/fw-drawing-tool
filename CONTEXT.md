@@ -23,6 +23,9 @@ One assembly drawn on an FW: one or more legs of wire rope or chain, with their 
 **Leg**:
 One length of wire rope or chain in a sling. A sling has 1, 2, 3 or 4 legs, or an irregular layout ("Others").
 
+**Part label**:
+The name written beside a part on the drawing, with an arrow to it: the masterlink, a top or bottom fitting, a shortening clutch. The wire rope's or chain's label ("10mm × 2.4 mtr alloy chain") stands on the length dimension instead. Matching parts share one label; parts that differ each get their own.
+
 **Sling quantity**:
 How many identical finished slings to build, written on the FW as "Qty: 2 lengths" or "Qty: 1 set".
 

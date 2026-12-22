@@ -1,14 +1,12 @@
 // Draws a sling graph as a line drawing, like the paper FW. Read-only drawings crop to what is drawn.
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
-import { CANVAS, CLUTCH_LEN, endReach, FIT_LEN, fittingShape, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
+import { CANVAS, CLUTCH_LEN, endReach, FIT_LEN, fittingShape, isHook, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
 import type { Shape } from "../../shared/parts";
 
 import { parseMetres, stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
 export type { Target };
-import { DIM, EYE_OFF, eyeBox, eyeDimensions, FERRULE_LEN, legGeometry, LENGTH_OFF, lengthDimensions, lengthOff, outerLeft, outward, type EyeDimension, type LengthDimension, type Pt } from "./geometry";
+import { DIM, EYE_OFF, eyeBox, eyeDimensions, FERRULE_LEN, legGeometry, LENGTH_OFF, lengthDimensions, lengthOff, outerLeft, outward, RING, type EyeDimension, type LengthDimension, type Pt } from "./geometry";
 import { LINE, placeLabels, type Box, type PlacedLabel } from "./labels";
-export { eyeDimensions, legGeometry, lengthDimensions };
-export type { EyeDimension, LengthDimension };
 
 // The part drawings. One look throughout: shapes like the real hardware (the catalogue pictures in
 // docs/source/spreadsheet-images), kept as plain as the workshop's own shorthand (a triangle for a thimble eye,
@@ -151,18 +149,18 @@ export function NodeGlyph({ node }: { node: GNode }) {
     // each sub-link runs from inside the master link's bottom (±8, 24) to its leg's attach point (±17, 72)
     const tilt = (Math.atan2(9, 48) * 180) / Math.PI;
     const len = Math.hypot(9, 48);
-    return <g><Ring cx={0} cy={0} w={36} h={60} /><Ring cx={-12.5} cy={48} w={15} h={len} deg={tilt} /><Ring cx={12.5} cy={48} w={15} h={len} deg={-tilt} /></g>;
+    return <g><Ring cx={0} cy={0} {...RING.assembly} /><Ring cx={-12.5} cy={48} w={15} h={len} deg={tilt} /><Ring cx={12.5} cy={48} w={15} h={len} deg={-tilt} /></g>;
   }
-  return <Ring cx={0} cy={0} w={40} h={72} />;
+  return <Ring cx={0} cy={0} {...RING.masterlink} />;
 }
 
 /** The labels' lettering on screen, in drawing units. */
 const LABEL_SIZE = 13.5;
 
-function LabelText({ label: { lines, at, anchor }, size }: { label: PlacedLabel; size: number }) {
+function LabelText({ label: { lines, at, anchor }, size, selected }: { label: PlacedLabel; size: number; selected?: boolean }) {
   const top = at.y - ((lines.length - 1) / 2) * size * LINE + size * 0.35;
   return (
-    <text textAnchor={anchor} className="pd-label" style={{ fontSize: size }}>
+    <text textAnchor={anchor} className={`pd-label${selected ? " is-sel" : ""}`} style={{ fontSize: size }}>
       {lines.map((t, i) => <tspan key={i} x={at.x} y={top + i * size * LINE}>{t}</tspan>)}
     </text>
   );
@@ -226,12 +224,12 @@ export type LengthEvents = {
  * A length's label (the rope's size and material with it), and in Custom a button: clicking it (or Enter on it) opens a box in its place to type the length
  * in, like editing a dimension in a CAD program (#69). Enter or clicking away sets it; Esc leaves it as it was.
  */
-function LengthText({ label, size, d, events, name }: { label: PlacedLabel; size: number; d: LengthDimension; events?: LengthEvents; name: string }) {
+function LengthText({ label, size, selected, d, events, name }: { label: PlacedLabel; size: number; selected?: boolean; d: LengthDimension; events?: LengthEvents; name: string }) {
   const [typing, setTyping] = useState<string | null>(null);
   const [wrong, setWrong] = useState(false);
   // set once the box is done with, so the blur as it goes away doesn't act a second time
   const over = useRef(false);
-  const text = <LabelText label={label} size={size} />;
+  const text = <LabelText label={label} size={size} selected={selected} />;
   if (!events) return text;
   const open = () => { over.current = false; setWrong(false); setTyping(d.text === "? m" ? "" : d.text.replace(/\s*m$/, "")); };
   const close = () => { over.current = true; setTyping(null); setWrong(false); };
@@ -349,9 +347,9 @@ function EyeDim({ d, n }: { d: EyeDimension; n: Pt }) {
  * A length dimension as a technical drawing has it: extension lines from the measured points, a dimension line
  * parallel to them with an arrowhead at each end, and the wire rope's or chain's label outside it. It sits on the side
  * away from the middle of the drawing (above a horizontal leg), clear of the parts. An inner leg among mixed lengths
- * has its label only.
+ * or ropes has its label only.
  */
-function Dimension({ d, label, size, cx, off = LENGTH_OFF, handles = [], value, events, name = "Length" }: { d: LengthDimension; label: PlacedLabel; size: number; cx: number; off?: number; handles?: ArrowHandle[]; value?: number; events?: LengthEvents; name?: string }) {
+function Dimension({ d, label, size, selected, cx, off = LENGTH_OFF, handles = [], value, events, name = "Length" }: { d: LengthDimension; label: PlacedLabel; size: number; selected?: boolean; cx: number; off?: number; handles?: ArrowHandle[]; value?: number; events?: LengthEvents; name?: string }) {
   const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) || 1;
   const ux = (d.to.x - d.from.x) / len, uy = (d.to.y - d.from.y) / len;
   const { x: nx, y: ny } = outward(d.from, d.to, cx);
@@ -360,7 +358,7 @@ function Dimension({ d, label, size, cx, off = LENGTH_OFF, handles = [], value, 
   const a = at(d.from, off), b = at(d.to, off);
   const arrow = (tip: Pt, dir: 1 | -1) => arrowPath(tip, { x: ux, y: uy }, { x: nx, y: ny }, dir);
   const ext = (q: Pt) => { const s = at(q, GAP), e = at(q, off + PAST); return <line className="pd-dim__ext" x1={s.x} y1={s.y} x2={e.x} y2={e.y} />; };
-  const text = <LengthText label={label} size={size} d={d} events={events} name={name} />;
+  const text = <LengthText label={label} size={size} selected={selected} d={d} events={events} name={name} />;
   if (d.kind === "label") return <g className="pd-dim" role="group" aria-label={`Length ${d.text}`}><g className="pd-callout"><Leaders label={label} />{text}</g></g>;
   return (
     <g className="pd-dim" role="group" aria-label={`Length ${d.text}${d.legs.length > 1 ? ", all legs" : ""}`}>
@@ -407,10 +405,8 @@ function EndAt({ at, dirDeg, e, onDown }: { at: { x: number; y: number }; dirDeg
  * What takes a click on a leg end in Custom: the whole end, its termination and its fitting, with a little to spare,
  * not just its tip. A hook's bowl hangs to one side (+y), so its area goes further that way.
  */
-const HOOKS: Shape[] = ["eye", "clevis", "swivel", "grab"];
 function EndHit({ e, onDown }: { e: End; onDown: (ev: RPointerEvent) => void }) {
-  const hook = HOOKS.includes(fittingShape(e) as Shape);
-  const x = -Math.max(endReach(e), 10) - 4, top = -16, bottom = hook ? 30 : 16;
+  const x = -Math.max(endReach(e), 10) - 4, top = -16, bottom = isHook(e) ? 30 : 16;
   return <rect x={x} y={top} width={-x + 8} height={bottom - top} rx={6} className="pd-hit pd-endhit" onPointerDown={onDown} />;
 }
 
@@ -424,6 +420,13 @@ export const steadyViewBox = (legs: number) => (legs === 1 ? "40 70 640 135" : "
 
 /** A viewBox as the box labels stay in, a little in from its edges. */
 const frameBox = (viewBox: string): Box => { const [x, y, w, h] = viewBox.split(" ").map(Number) as [number, number, number, number]; return { l: x + 4, t: y + 2, r: x + w - 4, b: y + h - 2 }; };
+
+/** A fixed frame, made larger only when a label has no room in it, so that no label is cut off. */
+function holding(viewBox: string, labels: PlacedLabel[]) {
+  const f = frameBox(viewBox), b = labels.map((l) => l.box);
+  const l = Math.min(f.l, ...b.map((q) => q.l)), r = Math.max(f.r, ...b.map((q) => q.r)), t = Math.min(f.t, ...b.map((q) => q.t)), e = Math.max(f.b, ...b.map((q) => q.b));
+  return l === f.l && r === f.r && t === f.t && e === f.b ? viewBox : `${Math.floor(l - 4)} ${Math.floor(t - 2)} ${Math.ceil(r - l + 9)} ${Math.ceil(e - t + 5)}`;
+}
 
 type Props = {
   graph: Graph;
@@ -465,9 +468,14 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
   const eyes = eyeDimensions(graph);
   // labels stay inside Guided's fixed frame, and on Custom's drawing area; the rest crop to what is drawn
   const frame = fit ? viewBox : `0 0 ${CANVAS.width} ${CANVAS.height}`;
-  const labels = useMemo(() => placeLabels(graph, { size: labelSize, apart: !!onLength, within: frame ? frameBox(frame) : undefined }), [graph, labelSize, !!onLength, frame]);
+  // in Custom labels stay near where they last were, so they don't jump about while a leg is dragged
+  const last = useRef<PlacedLabel[]>(undefined);
+  const labels = useMemo(() => placeLabels(graph, { size: labelSize, apart: !!onLength, within: frame ? frameBox(frame) : undefined, was: last.current }), [graph, labelSize, !!onLength, frame]);
+  useLayoutEffect(() => { last.current = fit ? undefined : labels; });
+  const labelSel = (l: PlacedLabel) => (l.part === "node" ? graph.nodes.some((n) => l.id === `node ${n.id}` && isSel({ type: "node", id: n.id }))
+    : l.legs.some((id) => isSel(l.part === "top" ? { type: "end", id, which: "a" } : l.part === "bottom" ? { type: "end", id, which: "b" } : { type: "leg", id })));
   return (
-    <svg ref={svgRef} className="pd-svg" viewBox={viewBox ?? ((fit && box) || `0 0 600 ${height + 30}`)} role="img" aria-label="Sling drawing" {...svgProps}>
+    <svg ref={svgRef} className="pd-svg" viewBox={viewBox ? holding(viewBox, labels) : ((fit && box) || `0 0 600 ${height + 30}`)} role="img" aria-label="Sling drawing" {...svgProps}>
       {backdrop}
       <g ref={content} className="pd-content">
       {graph.nodes.length === 0 && graph.legs.length === 0 && empty}
@@ -507,11 +515,11 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
         const { A, B } = legGeometry(graph, leg);
         return <EyeDim key={`${d.leg}${d.which}`} d={d} n={outward(A, B, graph.nodes[0]?.x ?? 300)} />;
       })}
-      {labels.map((label, i) => {
+      {labels.map((label) => {
         const d = label.dim;
-        if (!d) return <g key={i} className="pd-dim pd-callout"><Leaders label={label} /><LabelText label={label} size={labelSize} /></g>;
+        if (!d) return <g key={label.id} className="pd-dim pd-callout"><Leaders label={label} /><LabelText label={label} size={labelSize} selected={labelSel(label)} /></g>;
         return (
-          <Dimension key={d.legs.join()} d={d} label={label} size={labelSize} cx={graph.nodes[0]?.x ?? 300} events={onLength} off={lengthOff(d, eyes)}
+          <Dimension key={d.legs.join()} d={d} label={label} size={labelSize} selected={labelSel(label)} cx={graph.nodes[0]?.x ?? 300} events={onLength} off={lengthOff(d, eyes)}
             handles={onLength && d.kind === "dimension" ? arrowHandles(graph, d) : undefined}
             value={graph.legs.find((l) => l.id === d.legs[0])?.length} name={lengthName(graph, d.legs)} />
         );
