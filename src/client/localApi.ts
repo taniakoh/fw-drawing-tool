@@ -6,7 +6,7 @@
  */
 import { emptyFw, type FwData, type FwDetail, type FwSummary, type FwVersionInfo } from "../shared/fw";
 import { SAMPLES } from "../shared/samples";
-import { applyChange, seedEntries, topUp, type PartChange, type PartListsData } from "../shared/parts";
+import { applyChange, seedEntries, TOP_UP_KEY, TOP_UPS, type PartChange, type PartListsData } from "../shared/parts";
 
 interface StoredFw {
   id: number;
@@ -88,27 +88,32 @@ function save(id: number, data: FwData, note: string): FwDetail {
 /** The part lists, kept apart from the FWs so a change to one store never resets the other. */
 const PARTS_KEY = "fw-demo-parts-v1";
 let parts: PartListsData | null = null;
-/** Set once this browser's lists have had the December spreadsheet top-up (as the server does, once per database). */
-type StoredParts = PartListsData & { toppedUp?: boolean };
+/**
+ * `topUps`: the keys of the one-time top-ups this browser's lists have had (as the server marks its database).
+ * `toppedUp`: how the first one, from the December spreadsheet, was marked before there were more.
+ */
+type StoredParts = PartListsData & { topUps?: string[]; toppedUp?: boolean };
 function loadParts(): PartListsData {
   if (parts) return parts;
   try {
     const raw = localStorage.getItem(PARTS_KEY);
     if (raw) {
       const stored = JSON.parse(raw) as StoredParts;
-      if (stored.toppedUp) return (parts = stored);
-      parts = { ...topUp(stored, now()), toppedUp: true } as StoredParts;
-      storeParts(parts);
+      const had = stored.topUps ?? (stored.toppedUp ? [TOP_UP_KEY] : []);
+      const due = TOP_UPS.filter((t) => !had.includes(t.key));
+      parts = due.reduce<PartListsData>((d, t) => t.apply(d, now()), { entries: stored.entries, log: stored.log });
+      if (due.length) storeParts(parts);
       return parts;
     }
   } catch {
     // localStorage blocked: fall through to the seed
   }
-  return (parts = { entries: seedEntries(), log: [], toppedUp: true } as StoredParts);
+  return (parts = { entries: seedEntries(), log: [] });
 }
-function storeParts(p: PartListsData) {
+/** Lists are only stored once loaded, so they have had every top-up. */
+function storeParts({ entries, log }: PartListsData) {
   try {
-    localStorage.setItem(PARTS_KEY, JSON.stringify(p));
+    localStorage.setItem(PARTS_KEY, JSON.stringify({ entries, log, topUps: TOP_UPS.map((t) => t.key) } satisfies StoredParts));
   } catch {
     // in-memory only
   }
@@ -119,7 +124,7 @@ export const localApi = {
   changeParts: async (c: PartChange): Promise<PartListsData | { error: string }> => {
     const r = applyChange(loadParts(), c, now());
     if ("error" in r) return r;
-    parts = { ...r, toppedUp: true } as StoredParts;
+    parts = r;
     storeParts(parts);
     return clone(r);
   },

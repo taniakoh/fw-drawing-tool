@@ -3,7 +3,7 @@ import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3"
 import { and, desc, eq, like, or } from "drizzle-orm";
 import { ADDED_COLUMNS, CREATE_SQL, fwPrints, fws, fwVersions, meta, partEntries, partLog } from "./schema.js";
 import type { FwData, FwDetail, FwSummary } from "../shared/fw.js";
-import { checkChange, seedEntries, topUp, TOP_UP_KEY, type PartChange, type PartEntry, type PartListKey, type PartListsData, type Shape, type Unit } from "../shared/parts.js";
+import { checkChange, seedEntries, TOP_UPS, type PartChange, type PartEntry, type PartListKey, type PartListsData, type Shape, type Unit } from "../shared/parts.js";
 
 export type Db = BetterSQLite3Database;
 
@@ -31,13 +31,16 @@ function seedPartLists(db: Db) {
 }
 
 /**
- * Once per database: bring lists set up from the first spreadsheet up to C&C's December copy (see `topUp`). The marker
- * keeps it from running again, so a Variant staff rename or hide later is never put back.
+ * Once each per database: the top-ups that bring lists already set up to what C&C sent since (see `TOP_UPS`). A marker
+ * keeps each from running again, so an entry staff rename or hide later is never put back.
  */
 function topUpPartLists(db: Db) {
-  if (db.select().from(meta).where(eq(meta.key, TOP_UP_KEY)).get()) return;
+  for (const t of TOP_UPS) if (!db.select().from(meta).where(eq(meta.key, t.key)).get()) runTopUp(db, t);
+}
+
+function runTopUp(db: Db, { key, apply }: (typeof TOP_UPS)[number]) {
   const before = listParts(db);
-  const after = topUp(before, now());
+  const after = apply(before, now());
   const known = new Map(before.entries.map((e) => [e.id, e]));
   db.transaction((tx) => {
     for (const e of after.entries) {
@@ -46,7 +49,7 @@ function topUpPartLists(db: Db) {
       else if (was.value !== e.value) tx.update(partEntries).set({ value: e.value }).where(eq(partEntries.id, e.id)).run();
     }
     for (const l of after.log.slice(before.log.length)) tx.insert(partLog).values({ at: l.at, list: l.list, text: l.text }).run();
-    tx.insert(meta).values({ key: TOP_UP_KEY, value: now() }).run();
+    tx.insert(meta).values({ key, value: now() }).run();
   });
 }
 

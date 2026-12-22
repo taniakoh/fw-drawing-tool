@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyChange, seedEntries, type PartChange, type PartListsData } from "../shared/parts";
@@ -74,7 +74,27 @@ describe("Part lists page", () => {
 
     // the hidden construction is no longer offered when drawing
     await user.click(screen.getByRole("combobox", { name: "Construction" }));
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["6x24 FC", "6x36 IWRC", "6x37 FC"]);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "4x39 FC", "6x7 FC", "6x12 FC", "6x19 IWRC", "6x24 FC", "6x29 IWRC", "6x31 IWRC", "6x36 IWRC", "6x37 FC",
+      "7x7 IWRC", "7x19 IWRC", "8x26 IWRC", "19x7 IWRC", "35x7 IWRC Left Hand", "35x7 IWRC Right Hand",
+    ]);
+  });
+
+  it("offers constructions by strands and wires, whenever they were added, and finds one by typing", async () => {
+    const user = userEvent.setup();
+    const added = applyChange(store, { kind: "add", list: "constructions", value: "6x25 FC" }, "2026-12-22T00:00:00Z") as PartListsData;
+    store = applyChange(added, { kind: "add", list: "constructions", value: "Cable laid" }, "2026-12-22T00:00:00Z") as PartListsData;
+    render(<PartListsProvider><PartPicker list="constructions" label="Construction" value="" onChange={() => {}} /></PartListsProvider>);
+    const box = screen.getByRole("combobox", { name: "Construction" });
+    const offered = () => screen.getAllByRole("option").map((o) => o.textContent);
+    await user.click(box);
+    await waitFor(() => expect(offered()).toEqual([
+      "4x39 FC", "6x7 FC", "6x12 FC", "6x19 FC", "6x19 IWRC", "6x24 FC", "6x25 FC", "6x29 IWRC", "6x31 IWRC", "6x36 IWRC", "6x37 FC",
+      "7x7 IWRC", "7x19 IWRC", "8x26 IWRC", "19x7 IWRC", "35x7 IWRC Left Hand", "35x7 IWRC Right Hand", "Cable laid",
+    ]));
+    await user.type(box, "35x7");
+    expect(offered().slice(0, 2)).toEqual(["35x7 IWRC Left Hand", "35x7 IWRC Right Hand"]);
+    expect(offered()).toHaveLength(3); // and "35x7" itself, as not on list
   });
 
   it("groups lists by part type, finds a list by name, and adds a type with its drawing and sizes", async () => {

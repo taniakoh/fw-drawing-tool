@@ -82,7 +82,7 @@ What the workshop must draw from stock to build an FW: wire rope or chain by siz
 A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, but the materials list shows it as unspecified.
 
 **Part lists**:
-The sizes, codes and Variants staff pick from: wire rope sizes (one list per finish: galv and ungalv share the GALVD list, S/S 304 has its own), constructions and finishes, chain sizes, masterlink sizes, masterlink assembly sizes, hammerlock sizes, and one size list per Variant of shackle, hook and wire rope clip, plus shortening clutch sizes. Sizes in tonnes are written "0.5T". Anyone can add, rename or hide an entry; part types themselves are fixed.
+The sizes, codes and Variants staff pick from: wire rope sizes (one list per finish: galv, ungalv and PVC Coated share the GALVD list, S/S 304 has its own), constructions and finishes, chain sizes, masterlink sizes, masterlink assembly sizes, hammerlock sizes, and one size list per Variant of shackle, hook and wire rope clip, plus shortening clutch sizes. Sizes in tonnes are written "0.5T". Anyone can add, rename or hide an entry; part types themselves are fixed.
 _Avoid_: catalogue (for these lists), stock list
 
 **Not-on-list item**:
