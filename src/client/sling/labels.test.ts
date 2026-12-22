@@ -60,6 +60,9 @@ describe("Where the labels go (#96)", () => {
     client: layout(client), differ,
     ...Object.fromEntries(Object.entries(SAMPLE_SPECS).map(([k, v]) => [k, layout(v as Spec)])),
     "3-leg chain": layout(both({ ...SAMPLE_SPECS.altechB, clutches: [{ size: "16" }, null, { size: "16" }] } as Spec, 3)),
+    "mixed chain lengths": layout({ ...SAMPLE_SPECS.altechB, lengths: [6, 5, 4, 6], lengthsPerLeg: true }),
+    "very short chain legs": layout({ ...SAMPLE_SPECS.altechB, lengths: [6, 1, 1, 1], lengthsPerLeg: true }),
+    "a very short leg with a clutch": layout({ ...client, lengths: [6, 1], lengthsPerLeg: true, clutches: [null, { size: "10" }] }),
     "sized soft eyes": layout({ ...SAMPLE_SPECS.altechA, top: withEyeSize(end("soft-eye"), 300), bottoms: SAMPLE_SPECS.altechA.bottoms.map(() => withEyeSize(end("soft-eye", "shackle", "4.75T"), 500)) }),
     "1 leg on a masterlink": layout({ ...client, legs: 1 }),
   };
@@ -84,8 +87,10 @@ describe("Where the labels go (#96)", () => {
               const off = eyeDimensions(g).some((e) => d.legs.includes(e.leg)) ? 56 : 34;
               const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y), nx = (d.to.y - d.from.y) / len, ny = -(d.to.x - d.from.x) / len;
               const s = g.nodes.length && d.from.x + d.to.x < 2 * g.nodes[0]!.x ? -1 : 1;
-              const o = (q: { x: number; y: number }) => ({ x: q.x + nx * off * s, y: q.y + ny * off * s });
-              expect(line(o(d.from), o(d.to)).some((q) => has(p.box, q)), `${what} on the ${d.text} dimension`).toBe(false);
+              // a very short one has its arrowheads outside, on lines 17 long
+              const t = len < 22 ? 17 / len : 0, ex = (d.to.x - d.from.x) * t, ey = (d.to.y - d.from.y) * t;
+              const o = (q: { x: number; y: number }, k: number) => ({ x: q.x + nx * off * s + ex * k, y: q.y + ny * off * s + ey * k });
+              expect(line(o(d.from, -1), o(d.to, 1)).some((q) => has(p.box, q)), `${what} on the ${d.text} dimension`).toBe(false);
             }
           }
         });

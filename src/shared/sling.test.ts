@@ -78,7 +78,7 @@ describe("multi-leg and chain slings (sample FWs)", () => {
 
   it("lists Altech B's chain, assembly, 4 hammerlocks, 2 grab hooks (LHS) and 2 clevis hooks Bk", () => {
     expect(materials(layout(SAMPLE_SPECS.altechB), "1 set")).toEqual([
-      { item: "Chain, 16mm thick (alloy)", qty: "24 m total", note: "4 legs × 6 m, measured end to end" },
+      { item: "Chain, 16mm thick (alloy)", qty: "24 m total", note: "4 legs × 6 m, chain only, without fittings" },
       { item: "Masterlink assembly 38mm", qty: "1" },
       { item: "Hammerlock 16mm + 3 link", qty: "4" },
       { item: "Clevis grab hook 16mm (LHS)", qty: "2" },

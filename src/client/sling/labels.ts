@@ -1,7 +1,7 @@
 // The labels on a sling's drawing (#96): one for each part, with an arrow to it. The wire rope's or chain's label
 // stands on its length dimension, which is its arrow. Which labels there are, and where each goes; SlingSvg.tsx draws them.
 import { CLUTCH_LABEL, CLUTCH_LEN, FIT_LEN, FITTING_LABEL, fittingName, fittingShape, gradeText, sized, type End, type FittingKind, type GNode, type Graph, type Leg } from "../../shared/sling";
-import { DIM, eyeBox, eyeDimensions, legGeometry, lengthDimensions, lengthOff, outward, type LengthDimension, type Pt } from "./geometry";
+import { DIM, dimTail, eyeBox, eyeDimensions, legGeometry, lengthDimensions, lengthOff, outward, type LengthDimension, type Pt } from "./geometry";
 
 /** The space a part takes on the drawing: `long` along `u` and `wide` across it, about `c`. */
 export type Area = { c: Pt; u: Pt; long: number; wide: number };
@@ -190,7 +190,8 @@ export function placeLabels(g: Graph, { size, apart = false, within }: { size: n
   const dims = labels.filter((l) => l.dim?.kind === "dimension").map((label) => {
     const d = label.dim!, n = outward(d.from, d.to, cx), off = lengthOff(d, eyes);
     const a = along(d.from, n, off), b = along(d.to, n, off);
-    solids.push({ a, b, room: 3, line: true });
+    const tail = dimTail(d), dl = Math.hypot(b.x - a.x, b.y - a.y) || 1, du = { x: (b.x - a.x) / dl, y: (b.y - a.y) / dl };
+    solids.push({ a: along(a, du, -tail), b: along(b, du, tail), room: tail ? 4 : 3, line: true });
     for (const [p, q] of [[d.from, a], [d.to, b]] as const) solids.push({ a: p, b: along(q, n, DIM.PAST), room: 2, line: true });
     return { label, n, a, b };
   });
