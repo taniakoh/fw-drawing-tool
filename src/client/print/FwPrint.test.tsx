@@ -44,6 +44,18 @@ describe("Printed FW", () => {
     expect(b!.querySelector(".fw-print__materials")!.textContent).toContain("500mm soft eye both ends");
   });
 
+  it("settles on a crop when a drawing's measured size flips between two values (#93)", () => {
+    const proto = SVGElement.prototype as unknown as { getBBox?: () => { x: number; y: number; width: number; height: number } };
+    let n = 0;
+    proto.getBBox = () => ({ x: 0, y: 0, width: n++ % 2 ? 301 : 300, height: 200 });
+    try {
+      const sheet = printed(fwWith([drawn(SAMPLE_SPECS.altechA, "2 sets")]));
+      expect(sheet.querySelector("svg")!.getAttribute("viewBox")).toBe("-20 -16 340 232");
+    } finally {
+      delete proto.getBBox;
+    }
+  });
+
   it("prints a separate arrowed label for each part, lettered larger the smaller the drawing prints (#96)", () => {
     const labels = (sheet: Element) => [...parts(sheet)[0]!.querySelectorAll<SVGTextElement>("svg .pd-label")];
     const one = labels(printed(fwWith([drawn(SAMPLE_SPECS.altechB, "1 set")])));
