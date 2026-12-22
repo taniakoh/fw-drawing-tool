@@ -18,7 +18,7 @@ About 5 minutes. Only reply if something below is wrong or missing. If it's easi
 
 No need to answer these. Just tell me if any of them is wrong.
 
-1. Lengths drawn on the FW are **finished lengths**, eye to eye.
+1. Lengths drawn on the FW are **finished lengths**. Wire rope is measured eye tip to eye tip, without shackles or hooks. Chain is measured over the chain only, without the hammerlock, hook or shortening clutch.
 2. Every eye (soft eye, thimble eye, solid thimble) takes **one ferrule**, even when it isn't drawn. The ferrule matches the rope size and is aluminium unless staff choose steel.
 3. Thimbles match the rope size (the next size up for odd rope sizes) and are JIS by default.
 4. The tool **suggests** a masterlink from the rope or chain size and the number of legs: a single link for 1 or 2 legs, a masterlink assembly for 3 or 4 legs. Staff can change it.

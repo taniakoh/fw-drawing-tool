@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-// An FW saved before shackles and hooks had types (#54) opens, draws, prints and checks exactly as it did, but for the
-// drawing's labels and length dimensions: every FW, old ones too, prints those the way C&C asked for later (#96).
-// The fixture and the snapshots were made from the code before that change. Never regenerate them to make a failing test
-// pass; they change only when C&C ask for a change on old FWs too. The last was #98: a chain's length is "chain only,
-// without fittings" on the materials list.
+// An FW saved before shackles and hooks had types (#54) opens, draws, prints and checks exactly as it did, but for:
+// - the drawing's labels and length dimensions, which every FW prints the way C&C asked for later (#96);
+// - what a chain's length measures: the chain only, on the drawing and the materials list (#98). Changing FWs saved
+//   earlier too is our choice, to be confirmed with C&C.
+// The fixture and the snapshots were made from the code before #54, then edited for #98. Never regenerate them just to
+// make a failing test pass: change them only for a decision that covers old FWs, and list it here.
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FwData } from "../../shared/fw";
@@ -31,7 +32,15 @@ describe("An FW saved before types (#54)", () => {
     expect(unlabelled(sheet)).toMatch(/<svg.*<path/);
   });
 
-  it("describes, lists and checks each sling exactly as before, with no Check for a missing type", async () => {
+  it("draws its chain lengths over the chain only (#98)", () => {
+    const sheet = render(<FwPrint data={data} fwLabel="FW-4 · version 3" />).container.querySelector(".fw-print")!;
+    const then = document.createElement("div");
+    then.innerHTML = printedBefore;
+    const ends = (el: Element) => [...el.querySelectorAll(".pd-dim__ext")].map((e) => [Number(e.getAttribute("x1")), Number(e.getAttribute("y1"))]);
+    expect(ends(sheet)).toEqual(ends(then));
+  });
+
+  it("describes, lists and checks each sling as before, but for what a chain's length measures (#98), with no Check for a missing type", async () => {
     const out = data.slings.map((s) => ({
       description: s.drawing?.spec ? description(s.drawing.spec) : null,
       materials: s.drawing ? materials(s.drawing.graph, s.quantity) : null,

@@ -5,7 +5,7 @@ import type { Shape } from "../../shared/parts";
 
 import { parseMetres, stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
 export type { Target };
-import { DIM, EYE_OFF, eyeBox, eyeDimensions, FERRULE_LEN, legGeometry, LENGTH_OFF, lengthDimensions, lengthOff, outerLeft, outward, type EyeDimension, type LengthDimension, type Pt } from "./geometry";
+import { DIM, dimTail, EYE_OFF, eyeBox, eyeDimensions, FERRULE_LEN, legGeometry, LENGTH_OFF, lengthDimensions, lengthOff, outerLeft, outward, type EyeDimension, type LengthDimension, type Pt } from "./geometry";
 import { LINE, placeLabels, type Box, type PlacedLabel } from "./labels";
 export { eyeDimensions, legGeometry, lengthDimensions };
 export type { EyeDimension, LengthDimension };
@@ -347,7 +347,7 @@ function EyeDim({ d, n }: { d: EyeDimension; n: Pt }) {
 
 /**
  * A length dimension as a technical drawing has it: extension lines from the measured points, a dimension line
- * parallel to them with an arrowhead at each end, and the wire rope's or chain's label outside it. It sits on the side
+ * parallel to them with an arrowhead at each end (outside them when it is too short), and the wire rope's or chain's label outside it. It sits on the side
  * away from the middle of the drawing (above a horizontal leg), clear of the parts. An inner leg among mixed lengths
  * has its label only.
  */
@@ -360,18 +360,21 @@ function Dimension({ d, label, size, cx, off = LENGTH_OFF, handles = [], value, 
   const a = at(d.from, off), b = at(d.to, off);
   const arrow = (tip: Pt, dir: 1 | -1) => arrowPath(tip, { x: ux, y: uy }, { x: nx, y: ny }, dir);
   const ext = (q: Pt) => { const s = at(q, GAP), e = at(q, off + PAST); return <line className="pd-dim__ext" x1={s.x} y1={s.y} x2={e.x} y2={e.y} />; };
+  // too short for its arrowheads: they go outside, pointing in, as technical drawings do
+  const tail = dimTail(d), flip = tail ? -1 : 1;
   const text = <LengthText label={label} size={size} d={d} events={events} name={name} />;
   if (d.kind === "label") return <g className="pd-dim" role="group" aria-label={`Length ${d.text}`}><g className="pd-callout"><Leaders label={label} />{text}</g></g>;
   return (
     <g className="pd-dim" role="group" aria-label={`Length ${d.text}${d.legs.length > 1 ? ", all legs" : ""}`}>
       {ext(d.from)}{ext(d.to)}
-      <line className="pd-dim__line" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+      <line className="pd-dim__line" x1={a.x - ux * tail} y1={a.y - uy * tail} x2={b.x + ux * tail} y2={b.y + uy * tail} />
       {([["from", a, 1], ["to", b, -1]] as const).map(([end, tip, dir]) => {
-        const path = <path className="pd-dim__arrow" d={arrow(tip, dir)} />;
+        const path = <path className="pd-dim__arrow" d={arrow(tip, (dir * flip) as 1 | -1)} />;
         const handle = events && handles.find((x) => x.at === end);
         if (!handle) return <g key={end}>{path}</g>;
-        // the same hit area as a leg end, a little in from the tip so it covers the arrowhead
-        const c = { x: tip.x + ux * (AH / 2) * dir, y: tip.y + uy * (AH / 2) * dir };
+        // the same hit area as a leg end, a little in from the tip so it covers the arrowhead; outside, a little
+        // further, so the two arrowheads' areas leave each other free
+        const k = (tail ? -AH : AH / 2) * dir, c = { x: tip.x + ux * k, y: tip.y + uy * k };
         return (
           <g key={end} className="pd-dim__handle" role="slider" tabIndex={0} aria-label={handle.label}
             aria-valuemin={0.5} aria-valuenow={value || undefined} aria-valuetext={d.text}

@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { emptyFw, type FwData, type SlingDraft } from "../../shared/fw";
-import { description, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
+import { description, end, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
 import { SlingStrip } from "../App";
 import { FwPrint } from "./FwPrint";
 
@@ -16,6 +16,14 @@ const printed = (data: FwData) => render(<FwPrint data={data} fwLabel="FW-4 · v
 const parts = (sheet: Element) => [...sheet.querySelectorAll(".fw-print__sling")];
 
 describe("Printed FW", () => {
+  it("prints a chain leg's length over the chain only, without its hammerlock and hook (#98)", () => {
+    const spec: Spec = { ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [end("none", "hook", "10")], lengths: [2.4] };
+    const sheet = printed(fwWith([drawn(spec, "1 length")]));
+    // the leg is drawn from x 70 to 530; the hammerlock takes the first 22 and the hook the last 46
+    expect([...sheet.querySelectorAll(".pd-dim__ext")].map((e) => Number(e.getAttribute("x1")))).toEqual([92, 484]);
+    expect(sheet.textContent).toContain("chain only, without fittings");
+  });
+
   it("gives one sling the whole drawing box, with its drawing, description, quantity, materials and cut-length blank", () => {
     const sheet = printed(fwWith([drawn(SAMPLE_SPECS.singmar, "2 lengths")]));
     expect(sheet.querySelector(".fw-print__body--whole")).not.toBeNull();
