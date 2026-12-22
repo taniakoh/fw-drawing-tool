@@ -16,6 +16,9 @@ const fmtTime = (t: string) => {
 /** How the drawing box splits: the whole box for one sling, halves for two, quarters for three or four. */
 export const printSplit = (slings: number) => (slings <= 1 ? "whole" : slings === 2 ? "halves" : "quarters");
 
+/** Requestor names longer than this print smaller, to fit their sign-off box. */
+const LONG_NAME = 20;
+
 export function FwPrint({ data, fwLabel }: { data: FwData; fwLabel: string }) {
   const slings = data.slings.slice(0, 4);
   const split = printSplit(slings.length);
@@ -43,7 +46,7 @@ export function FwPrint({ data, fwLabel }: { data: FwData; fwLabel: string }) {
       </div>
       <div className="fw-print__foot">
         {/* Only the requestor is filled in here; the rest are signed on paper. */}
-        <div>Requestor: <V>{data.requestor}</V></div>
+        <div>Requestor: {data.requestor.length > LONG_NAME ? <span className="fw-print__long"><V>{data.requestor}</V></span> : <V>{data.requestor}</V>}</div>
         <div>Approving Manager*:</div>
         <div>Received &amp; Passed Out By*:</div>
         <div>Rigger:</div>

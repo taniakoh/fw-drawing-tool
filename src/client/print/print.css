@@ -1,4 +1,4 @@
-/* The printed FW (Form 2026/10, "Rev 4": docs/source/template-fw-rev4.pdf) on one A4 page. Black ink only; sizes in mm and pt so the page is the same in every browser.
+/* The printed FW (Form 2026/10, "Rev 4": docs/source/template-fw-rev4.pdf) on one A4 page. The form and drawings are black, what the requestor filled in is blue; sizes in mm and pt so the page is the same in every browser.
    Page 210 × 297mm less 12mm margins = 186 × 273mm. */
 
 /* On screen the sheet is laid out but invisible and out of the way: the drawings still measure themselves to crop. */
@@ -71,7 +71,9 @@
 
 /* Five sign-off boxes in the template's proportions, tall enough to sign in. */
 .fw-print__foot { grid-template-columns: 1.05fr 1.37fr 1.29fr 1.05fr 1fr; margin-top: 4mm; }
-.fw-print__foot > div { height: 22mm; }
+.fw-print__foot > div { height: 22mm; overflow: hidden; }
+/* A long requestor name prints smaller, so it stays in its box and off the note below. */
+.fw-print__foot .fw-print__long { display: block; font-size: 8pt; line-height: 1.2; }
 .fw-print__note { margin: 1.5mm 0 0; font-style: italic; font-size: 9pt; }
 
 @media print {

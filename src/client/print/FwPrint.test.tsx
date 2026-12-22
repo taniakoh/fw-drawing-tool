@@ -69,6 +69,27 @@ describe("Printed FW", () => {
     expect(sheet.textContent).not.toContain("Quantity / Others");
   });
 
+  it("prints Date and Required by, with its time in am or pm", () => {
+    const head = (requiredTime: string) => {
+      const sheet = printed({ ...fwWith([drawn(SAMPLE_SPECS.singmar, "2 lengths")]), requiredBy: "2026-09-28", requiredTime });
+      const boxes = [...sheet.querySelectorAll(".fw-print__head > div")].map((d) => d.textContent!.trim());
+      cleanup();
+      return boxes;
+    };
+    expect(head("")).toEqual(["Date: 25/09/2026", "D/O No: 09/1561", "Customer: Altech", "Required by: 28/09/2026"]);
+    const times = { "00:05": "12:05 am", "11:00": "11:00 am", "11:59": "11:59 am", "12:00": "12:00 pm", "14:30": "2:30 pm" };
+    for (const [time, shown] of Object.entries(times)) expect(head(time)[3]).toBe(`Required by: 28/09/2026 ${shown}`);
+  });
+
+  it("prints a long requestor name in full, in the smaller type that fits its box", () => {
+    const requestor = "Muhammad Terrence Abdullah bin Rahman Krishnan (Sales Department)";
+    const box = (name: string) => printed({ ...fwWith([]), requestor: name }).querySelector(".fw-print__foot > div")!;
+    expect(box(requestor).textContent).toBe(`Requestor: ${requestor}`);
+    expect(box(requestor).querySelector(".fw-print__long")).not.toBeNull();
+    cleanup();
+    expect(box("Terrence").querySelector(".fw-print__long")).toBeNull();
+  });
+
   it("prints the same materials lines as the screen, for Guided and Custom drawings", () => {
     const custom: SlingDraft = { description: "", quantity: "1 set", drawing: { source: "custom", spec: SAMPLE_SPECS.holeeA, graph: layout(SAMPLE_SPECS.holeeA), finished: true } };
     const sheet = printed(fwWith([drawn(SAMPLE_SPECS.altechA, "2 sets"), custom]));
