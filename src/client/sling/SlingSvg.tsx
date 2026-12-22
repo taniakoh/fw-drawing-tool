@@ -1,10 +1,11 @@
 // Draws a sling graph as a line drawing, like the paper FW. Read-only drawings crop to what is drawn.
-import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
 import { anchorPoint, CLUTCH_LEN, endReach, FIT_LEN, FITTING_LABEL, fittingName, fittingShape, gradeText, TERM_LEN, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
 import type { Shape } from "../../shared/parts";
 
 import { parseMetres, stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
 export type { Target };
+import { LabelProto, ProtoLabels } from "./LabelsPrototype"; // PROTOTYPE #96
 
 // The part drawings. One look throughout: shapes like the real hardware (the catalogue pictures in
 // docs/source/spreadsheet-images), kept as plain as the workshop's own shorthand (a triangle for a thimble eye,
@@ -159,7 +160,7 @@ const short: Record<FittingKind, string> = { none: "", hammerlock: "hammerlock",
  * then size and Type code ("Shackle Bow SP" / "4.75T Gunnebo"). Others, and an old FW's: size and part, then the code
  * ("16mm hammerlock" / "+ 3 link"), as before.
  */
-function endLines(e: End, size: number, chain: boolean): [string, string] | null {
+export function endLines(e: End, size: number, chain: boolean): [string, string] | null {
   if (e.fitting === "none") return null;
   const sz = e.fittingSize ? `${e.fittingSize}${/^\d+(\.\d+)?$/.test(e.fittingSize) ? "mm" : ""}` : "";
   if (e.variant) return [fittingName(e), [sz, e.fittingCode].filter(Boolean).join(" ")];
@@ -403,7 +404,7 @@ function resizeCursor(ux: number, uy: number) {
 }
 
 /** The side of a leg away from the middle of the drawing (above a level leg), as a unit normal: where its dimensions go. */
-function outward(from: Pt, to: Pt, cx: number): Pt {
+export function outward(from: Pt, to: Pt, cx: number): Pt {
   const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
   const ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
   const midX = (from.x + to.x) / 2;
@@ -422,7 +423,7 @@ const textHalf = (text: string, v: Pt, perChar = 9, high = 18) => Math.abs(v.x) 
 /** The text's box as printed, where the lettering is larger: what an eye's size has to clear in its tight spot. */
 const printedHalf = (text: string, v: Pt) => textHalf(text, v, 14, 30);
 /** How far out a leg's length dimension sits; further when an eye dimension sits under it. */
-const LENGTH_OFF = 34, LENGTH_OFF_OVER_EYE = 56;
+export const LENGTH_OFF = 34, LENGTH_OFF_OVER_EYE = 56;
 
 /**
  * A soft eye's size, as a short dimension on the leg's outer side, closer in than the length (#51). Too short to
@@ -463,7 +464,7 @@ function Dimension({ d, cx, off = LENGTH_OFF, handles = [], value, events, name 
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   // half the break: enough that the level text's box clears the slanted line
   const tw = d.text.length * 9 + 10, th = 18;
-  const half = Math.min(len / 2 - AH, Math.abs(ux) * tw / 2 + Math.abs(uy) * th / 2);
+  const half = d.text === "" ? 0 : Math.min(len / 2 - AH, Math.abs(ux) * tw / 2 + Math.abs(uy) * th / 2);
   const p = (k: number) => ({ x: mid.x + ux * k, y: mid.y + uy * k });
   const arrow = (tip: Pt, dir: 1 | -1) => arrowPath(tip, { x: ux, y: uy }, { x: nx, y: ny }, dir);
   const ext = (q: Pt) => { const s = at(q, GAP), e = at(q, off + PAST); return <line className="pd-dim__ext" x1={s.x} y1={s.y} x2={e.x} y2={e.y} />; };
@@ -561,6 +562,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
   // Read-only drawings crop to what is drawn so the sling fills its space; the editable canvas keeps fixed coordinates.
   const fit = !onItemDown;
   const content = useRef<SVGGElement>(null);
+  const proto = useContext(LabelProto);
   const [box, setBox] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (!fit || !content.current) return;
@@ -571,7 +573,9 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
     if (w / h < 1.2) w = h * 1.2; else if (w / h > 2) h = w / 2;
     const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
     const next = b.width && b.height ? `${Math.floor(cx - w / 2)} ${Math.floor(cy - h / 2)} ${Math.ceil(w)} ${Math.ceil(h)}` : null;
-    if (next !== box) setBox(next);
+    // text measures a little differently at each zoom: a change of a unit or two is noise, and following it never settles
+    const near = (p: string, q: string) => { const a = p.split(" ").map(Number), b = q.split(" ").map(Number); return a.every((v, i) => Math.abs(v - b[i]!) <= 3); };
+    if (next !== box && !(next && box && near(next, box))) setBox(next);
   });
   const isSel = (t: Target) => !!selected && selected.type === t.type && selected.id === t.id && (t.type !== "end" || (selected.type === "end" && selected.which === t.which));
   const legLabelSeen = new Set<string>();
@@ -586,7 +590,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
           onPointerDown={onItemDown ? (e) => onItemDown(e, { type: "node", id: n.id }) : undefined}>
           <NodeGlyph node={n} />
           <rect x={-30} y={-40} width={60} height={n.kind === "assembly" ? 116 : 80} className="pd-hit" />
-          {(() => {
+          {!proto && (() => {
             const hung = graph.legs.filter((l) => "node" in l.a && l.a.node === n.id);
             const first = hung[0];
             const lines = [
@@ -632,9 +636,9 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
                   onDown={onItemDown && ((e) => onItemDown(e, { type: "end", id: l.id, which: w }))} />
               </g>
             ))}
-            {showRope && <text x={mid.x - nx * 18 * side} y={mid.y - ny * 18 * side + 5} textAnchor="middle" className="pd-label pd-label--quiet">{rt}</text>}
-            {labB && <EndText x={B.x + ux * 10} y={B.y + uy * 10 + (Math.abs(uy) > 0.5 ? 14 + (graph.legs.length > 2 && li % 2 ? 30 : 0) : 4)} anchor={Math.abs(uy) > 0.5 ? "middle" : "start"} lines={labB} />}
-            {labA && !fromNode && <EndText x={A.x - ux * 10} y={A.y - uy * 10 + 4} anchor="end" lines={labA} />}
+            {!proto && showRope && <text x={mid.x - nx * 18 * side} y={mid.y - ny * 18 * side + 5} textAnchor="middle" className="pd-label pd-label--quiet">{rt}</text>}
+            {!proto && labB && <EndText x={B.x + ux * 10} y={B.y + uy * 10 + (Math.abs(uy) > 0.5 ? 14 + (graph.legs.length > 2 && li % 2 ? 30 : 0) : 4)} anchor={Math.abs(uy) > 0.5 ? "middle" : "start"} lines={labB} />}
+            {!proto && labA && !fromNode && <EndText x={A.x - ux * 10} y={A.y - uy * 10 + 4} anchor="end" lines={labA} />}
           </g>
         );
       })}
@@ -643,12 +647,13 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
         const { A, B } = legGeometry(graph, leg);
         return <EyeDim key={`${d.leg}${d.which}`} d={d} n={outward(A, B, graph.nodes[0]?.x ?? 300)} />;
       })}
-      {lengthDimensions(graph, !!onLength).map((d) => (
-        <Dimension key={d.legs.join()} d={d} cx={graph.nodes[0]?.x ?? 300} events={onLength}
+      {lengthDimensions(graph, !!onLength).filter((d) => proto?.v !== "C" || d.kind === "dimension").map((d) => (
+        <Dimension key={d.legs.join()} d={proto?.v === "C" ? { ...d, text: "" } : d} cx={graph.nodes[0]?.x ?? 300} events={onLength}
           off={d.legs.some((id) => eyes.some((e) => e.leg === id)) ? LENGTH_OFF_OVER_EYE : LENGTH_OFF}
           handles={onLength && d.kind === "dimension" ? arrowHandles(graph, d) : undefined}
           value={graph.legs.find((l) => l.id === d.legs[0])?.length} name={lengthName(graph, d.legs)} />
       ))}
+      {proto && <ProtoLabels g={graph} />}
       {children}
       </g>
     </svg>

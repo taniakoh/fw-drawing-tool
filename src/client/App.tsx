@@ -9,6 +9,7 @@ import { FwPrint } from "./print/FwPrint";
 import { RowMenu, useConfirm, type ConfirmOpts } from "./ui/aria";
 import { useScreenEscape } from "./ui/escape";
 import { UiKit } from "./ui/UiKit";
+import { LabelsPrototype } from "./sling/LabelsPrototype";
 import { PartSheet } from "./sling/PartSheet";
 import { hrefOf, useRoute } from "./route";
 import { envLabel } from "./env";
@@ -24,6 +25,7 @@ const fmtStamp = (iso: string) =>
 export function App() {
   // Component catalogue for development: /?ui
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("ui")) return <UiKit />;
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has("labels")) return <LabelsPrototype />; // PROTOTYPE #96
   // Parts reference sheet, /?parts: in every build, so it can be shown to the workshop on staging.
   if (new URLSearchParams(location.search).has("parts")) return <PartSheet />;
   return <Screens />;
