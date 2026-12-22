@@ -66,7 +66,7 @@ function PrintSling({ sling }: { sling: SlingDraft }) {
     <div className={`fw-print__sling${graph && graph.legs.length > 1 ? "" : " fw-print__sling--strip"}`}>
       <div className="fw-print__drawing">{graph && graph.legs.length > 0 && (
         // a drawing that crashes must not take the page, or the unsaved FW, with it (#93)
-        <ErrorBoundary fallback={() => <p className="fw-print__missing">Drawing missing. Do not build from this page.</p>}><SlingSvg graph={graph} /></ErrorBoundary>
+        <ErrorBoundary fallback={() => <p className="fw-print__missing">This drawing didn't print. Please print the FW again.</p>}><SlingSvg graph={graph} /></ErrorBoundary>
       )}</div>
       <div className="fw-print__text">
         <p className="fw-print__desc"><V>{sling.description}</V>{sling.quantity.trim() && <> – <b>Qty:</b> <span className="fw-print__qty"><V>{sling.quantity.trim()}</V></span></>}</p>

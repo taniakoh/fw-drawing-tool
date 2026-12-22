@@ -616,7 +616,7 @@ describe("When a drawing can't be shown (#93)", () => {
     expect(saved.slings[0]!.drawing!.finished).toBe(true);
   });
 
-  it("printing keeps the page and the unsaved FW, and the sheet says its drawing is missing", async () => {
+  it("printing keeps the page and the unsaved FW, and the sheet says its drawing did not print", async () => {
     const user = userEvent.setup();
     broken = false;
     start("/fw/new");
@@ -627,7 +627,7 @@ describe("When a drawing can't be shown (#93)", () => {
     await user.click(screen.getByRole("button", { name: "Done" }));
     broken = true;
     act(() => { window.dispatchEvent(new Event("beforeprint")); });
-    expect(document.querySelector(".fw-print")?.textContent).toContain("Drawing missing. Do not build from this page.");
+    expect(document.querySelector(".fw-print")?.textContent).toContain("This drawing didn't print. Please print the FW again.");
     act(() => { window.dispatchEvent(new Event("afterprint")); });
     expect(screen.getByRole("heading", { name: /Singmar/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create FW" })).toBeTruthy();
