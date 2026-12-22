@@ -97,7 +97,7 @@ table.list tbody tr { cursor: pointer; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Screen only: an A4 page is narrower than 860px, and print must keep the paper's 4 ticks across and QC beside the drawing. */
+/* Screen only: an A4 page is narrower than 860px, and print must keep the paper's 4 ticks across. */
 @media screen and (max-width: 860px) {
   .layout { flex-direction: column; }
   .history { width: 100%; }

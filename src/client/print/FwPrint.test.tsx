@@ -51,14 +51,22 @@ describe("Printed FW", () => {
   it("keeps the paper form's fields and carries the FW and version", () => {
     const data = { ...fwWith([{ description: "20mm galv, 4 mtr", quantity: "2 lengths" }]), ticks: { momTest: true, inHouseTest: false, supplierItems: true, tagOnly: false } };
     const sheet = printed(data);
-    for (const text of ["C & C International Trading Pte Ltd", "Internal Fabrication Worksheet", "Form: 2026/06", "D/O No: 09/1561", "Customer: Altech",
-      "Tick relevant box(s)", "QC", "Requestor: Terrence", "Approving Manager*:", "必须看到有经理的签名才可以始工", "FW-4 · version 3", "20mm galv, 4 mtr"]) {
+    for (const text of ["C & C International Trading Pte Ltd", "Internal Fabrication Worksheet", "Form: 2026/10", "D/O No: 09/1561", "Customer: Altech",
+      "Tick relevant box(s)", "*Must see signature before start work, 必须看到有经理的签名才可以始工.", "FW-4 · version 3", "20mm galv, 4 mtr"]) {
       expect(sheet.textContent).toContain(text);
     }
     // a sling with no drawing still prints its description and blank, with no materials table
     expect(sheet.querySelector(".fw-print__materials")).toBeNull();
     const ticks = [...sheet.querySelectorAll(".fw-print__ticks > div")].map((d) => d.textContent);
     expect(ticks).toEqual(["MOM Test✓", "In-House Test", "Supplier Item(s)✓", "Tag Only"]);
+  });
+
+  it("has five sign-off boxes, with only the Requestor filled in, and no QC column beside the drawing (#94)", () => {
+    const sheet = printed(fwWith([drawn(SAMPLE_SPECS.singmar, "2 lengths")]));
+    const boxes = [...sheet.querySelectorAll(".fw-print__foot > div")].map((d) => d.textContent!.trim());
+    expect(boxes).toEqual(["Requestor: Terrence", "Approving Manager*:", "Received & Passed Out By*:", "Rigger:", "QC:"]);
+    expect(sheet.textContent).not.toContain("Item/ Size");
+    expect(sheet.textContent).not.toContain("Quantity / Others");
   });
 
   it("prints the same materials lines as the screen, for Guided and Custom drawings", () => {
