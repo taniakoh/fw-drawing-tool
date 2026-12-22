@@ -7,6 +7,7 @@ import { SlingEditor } from "./sling/SlingEditor";
 import { FwBar } from "./FwBar";
 import { FwPrint } from "./print/FwPrint";
 import { RowMenu, useConfirm, type ConfirmOpts } from "./ui/aria";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { useScreenEscape } from "./ui/escape";
 import { UiKit } from "./ui/UiKit";
 import { PartSheet } from "./sling/PartSheet";
@@ -364,8 +365,22 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     </>)}
   </>);
 
+  // Something other than a sling's drawing crashed. This editor still holds the FW, so it can be saved from here (#93).
+  const cantShow = (retry: () => void) => (
+    <main className="page">
+      <h1>This FW can't be shown</h1>
+      <p role="alert">{dirty ? "Something went wrong, but your changes are still here. Save them, then try again." : "Something went wrong. Nothing is lost: the saved FW is as it was."}</p>
+      {actionError && <p className="ui-note ui-note--warn action-error" role="alert"><Icon name="warn" /><span>{actionError}</span></p>}
+      <div className="row">
+        {dirty && <Button variant="primary" icon="save" disabled={busy} onClick={() => void save()}>{fw ? "Save" : "Create FW"}</Button>}
+        <Button onClick={retry}>Try again</Button>
+        <Button icon="back" disabled={busy} onClick={onBack}>All FWs</Button>
+      </div>
+    </main>
+  );
+
   return (
-    <>
+    <ErrorBoundary fallback={cantShow}>
     <FwBar data={data} set={set} isNew={id === undefined} saved={!!fw} meta={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : null}
       onHome={onBack} unsaved={dirty} history={history} savedAs={savedAs} onDelete={fw ? () => void deleteFw() : undefined}
       onPrint={fw ? () => window.print() : undefined} printBlocked={dirty}
@@ -379,9 +394,17 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
             <div className="drawing">
               {data.slings.map((s, i) => (
                 <div key={i} className={`sling${i === cur ? " is-active" : ""}`}>
+                  <ErrorBoundary fallback={(retry) => (
+                    <div className="ui-note ui-note--warn action-error" role="alert">
+                      <Icon name="warn" />
+                      <span>Sling {letter(i)} can't be shown.{dirty && ` Your work is still here: press ${fw ? "Save" : "Create FW"} to keep it.`}</span>
+                      <Button onClick={retry}>Try again</Button>
+                    </div>
+                  )}>
                   <SlingEditor label={`Sling ${String.fromCharCode(65 + i)}`} sling={s} active={i === cur} onChange={(next) => setSlingDraft(i, next)}>
                   <PrintedLine sling={s} onDescription={(v) => setSling(i, "description", v)} onQuantity={(v) => setSling(i, "quantity", v)} />
                   </SlingEditor>
+                  </ErrorBoundary>
                 </div>
               ))}
             </div>
@@ -393,7 +416,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
       </div>
       {printing && <FwPrint data={data} fwLabel={`${fw ? `FW-${fw.id} · version ${fw.currentVersion}${dirty ? " with unsaved changes" : ""}` : "New FW, not saved"} · printed ${fmtStamp(printing)}`} />}
     </main>
-    </>
+    </ErrorBoundary>
   );
 }
 

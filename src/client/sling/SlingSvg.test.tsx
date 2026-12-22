@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Shape } from "../../shared/parts";
 import { end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
@@ -202,5 +202,43 @@ describe("Shackles and hooks by type (#54)", () => {
     cleanup();
     const none = render(<SlingSvg graph={withBottom({ ...end("thimble-eye", "shackle", "4.75T"), variant: { name: "" } })} />).container;
     expect(none.textContent).toContain("Shackle ?");
+  });
+});
+
+describe("Cropping a read-only drawing to what is drawn (#93)", () => {
+  // jsdom has no getBBox. In a browser, text measures slightly differently at each zoom, so the size can keep changing.
+  const proto = SVGElement.prototype as unknown as { getBBox?: () => { x: number; y: number; width: number; height: number } };
+  afterEach(() => { delete proto.getBBox; });
+
+  it("settles when the measured size flips between two values", () => {
+    let n = 0;
+    proto.getBBox = () => ({ x: 0, y: 0, width: n++ % 2 ? 301 : 300, height: 200 });
+    render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
+    // 300 x 200 with 20 spare each side and 16 above and below
+    expect(screen.getByRole("img", { name: "Sling drawing" }).getAttribute("viewBox")).toBe("-20 -16 340 232");
+  });
+
+  it("crops again once the fonts have loaded, as text changes size with them", async () => {
+    let width = 300, loaded!: () => void;
+    proto.getBBox = () => ({ x: 0, y: 0, width, height: 200 });
+    const ready = new Promise<void>((r) => { loaded = r; });
+    Object.defineProperty(document, "fonts", { configurable: true, value: { status: "loading", ready } });
+    try {
+      render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
+      width = 400;
+      await act(async () => { loaded(); await ready; });
+      expect(screen.getByRole("img", { name: "Sling drawing" }).getAttribute("viewBox")).toBe("-20 -16 440 232");
+    } finally {
+      delete (document as unknown as { fonts?: unknown }).fonts;
+    }
+  });
+
+  it("crops again when the drawing changes", () => {
+    let width = 300;
+    proto.getBBox = () => ({ x: 0, y: 0, width, height: 200 });
+    const { rerender } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
+    width = 400;
+    rerender(<SlingSvg graph={layout(SAMPLE_SPECS.holeeA)} />);
+    expect(screen.getByRole("img", { name: "Sling drawing" }).getAttribute("viewBox")).toBe("-20 -16 440 232");
   });
 });

@@ -36,6 +36,18 @@ describe("Printed FW", () => {
     expect(b!.querySelector(".fw-print__materials")!.textContent).toContain("500mm soft eye both ends");
   });
 
+  it("settles on a crop when a drawing's measured size flips between two values (#93)", () => {
+    const proto = SVGElement.prototype as unknown as { getBBox?: () => { x: number; y: number; width: number; height: number } };
+    let n = 0;
+    proto.getBBox = () => ({ x: 0, y: 0, width: n++ % 2 ? 301 : 300, height: 200 });
+    try {
+      const sheet = printed(fwWith([drawn(SAMPLE_SPECS.altechA, "2 sets")]));
+      expect(sheet.querySelector("svg")!.getAttribute("viewBox")).toBe("-20 -16 340 232");
+    } finally {
+      delete proto.getBBox;
+    }
+  });
+
   it("splits into halves for two slings and quarters for three or four", () => {
     expect(printed(fwWith([drawn(SAMPLE_SPECS.holeeA, "1 set"), drawn(SAMPLE_SPECS.holeeB, "4 lengths")])).querySelector(".fw-print__body--halves")).not.toBeNull();
     cleanup();

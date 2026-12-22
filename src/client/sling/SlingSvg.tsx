@@ -559,20 +559,30 @@ type Props = {
 
 export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, svgProps, children, empty, viewBox, backdrop, onLength }: Props) {
   // Read-only drawings crop to what is drawn so the sling fills its space; the editable canvas keeps fixed coordinates.
-  const fit = !onItemDown;
+  const fit = !onItemDown && !viewBox;
   const content = useRef<SVGGElement>(null);
   const [box, setBox] = useState<string | null>(null);
+  // Once per drawing, never after every render: a crop changes the zoom, text measures slightly differently at each
+  // zoom, and so measuring again after each crop may never settle (#93).
   useLayoutEffect(() => {
-    if (!fit || !content.current) return;
-    if (typeof content.current.getBBox !== "function") return; // simulated DOM in tests has no layout
-    const b = content.current.getBBox();
-    let w = b.width + 40, h = b.height + 32;
-    // a steady shape (between 6:5 and 2:1) so the drawing doesn't jump in size as parts are added
-    if (w / h < 1.2) w = h * 1.2; else if (w / h > 2) h = w / 2;
-    const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-    const next = b.width && b.height ? `${Math.floor(cx - w / 2)} ${Math.floor(cy - h / 2)} ${Math.ceil(w)} ${Math.ceil(h)}` : null;
-    if (next !== box) setBox(next);
-  });
+    const g = content.current;
+    if (!fit || !g) return;
+    if (typeof g.getBBox !== "function") return; // simulated DOM in tests has no layout
+    const crop = () => {
+      const b = g.getBBox();
+      let w = b.width + 40, h = b.height + 32;
+      // a steady shape (between 6:5 and 2:1) so the drawing doesn't jump in size as parts are added
+      if (w / h < 1.2) w = h * 1.2; else if (w / h > 2) h = w / 2;
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      setBox(b.width && b.height ? `${Math.floor(cx - w / 2)} ${Math.floor(cy - h / 2)} ${Math.ceil(w)} ${Math.ceil(h)}` : null);
+    };
+    crop();
+    // measured before the web font arrived: once more when it has, as the text changes size
+    if (document.fonts?.status !== "loading") return;
+    let live = true;
+    void document.fonts.ready.then(() => { if (live) crop(); });
+    return () => { live = false; };
+  }, [fit, graph]);
   const isSel = (t: Target) => !!selected && selected.type === t.type && selected.id === t.id && (t.type !== "end" || (selected.type === "end" && selected.which === t.which));
   const legLabelSeen = new Set<string>();
   const eyes = eyeDimensions(graph);
