@@ -36,6 +36,17 @@ describe("Printed FW", () => {
     expect(b!.querySelector(".fw-print__materials")!.textContent).toContain("500mm soft eye both ends");
   });
 
+  it("prints a separate arrowed label for each part, lettered larger the smaller the drawing prints (#96)", () => {
+    const labels = (sheet: Element) => [...parts(sheet)[0]!.querySelectorAll<SVGTextElement>("svg .pd-label")];
+    const one = labels(printed(fwWith([drawn(SAMPLE_SPECS.altechB, "1 set")])));
+    expect(one.map((t) => [...t.querySelectorAll("tspan")].map((l) => l.textContent).join(" "))).toEqual([
+      "38mm masterlink assembly", "16mm hammerlock + 3 link", "16mm grab hook (LHS)", "16mm clevis hook Bk", "16mm × 6 mtr alloy chain",
+    ]);
+    cleanup();
+    const four = labels(printed(fwWith(Array.from({ length: 4 }, () => drawn(SAMPLE_SPECS.altechB, "1 set")))));
+    expect(parseFloat(four[0]!.style.fontSize)).toBeGreaterThan(parseFloat(one[0]!.style.fontSize));
+  });
+
   it("splits into halves for two slings and quarters for three or four", () => {
     expect(printed(fwWith([drawn(SAMPLE_SPECS.holeeA, "1 set"), drawn(SAMPLE_SPECS.holeeB, "4 lengths")])).querySelector(".fw-print__body--halves")).not.toBeNull();
     cleanup();

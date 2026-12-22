@@ -1,0 +1,114 @@
+// Where a sling's legs and dimensions lie on the drawing, in drawing units. SlingSvg.tsx draws them; labels.ts keeps off them.
+import { anchorPoint, endReach, FIT_LEN, TERM_LEN, type Graph, type Leg } from "../../shared/sling";
+
+/** How long the pressed sleeve that closes an eye is drawn. */
+export const FERRULE_LEN = 12;
+
+export function legGeometry(g: Graph, l: Leg) {
+  const A = anchorPoint(g, l.a);
+  const B = anchorPoint(g, l.b);
+  const len = Math.hypot(B.x - A.x, B.y - A.y) || 1;
+  const ux = (B.x - A.x) / len, uy = (B.y - A.y) / len;
+  const insetA = endReach(l.endA);
+  const insetB = endReach(l.endB);
+  return {
+    A, B, ux, uy,
+    bodyA: { x: A.x + ux * insetA, y: A.y + uy * insetA },
+    bodyB: { x: B.x - ux * insetB, y: B.y - uy * insetB },
+  };
+}
+
+export type Pt = { x: number; y: number };
+/** One length dimension on the drawing: the legs it stands for, its text, and the two points it measures between. */
+/** An inner leg among mixed lengths gets a label instead: its dimension would cross the outer leg near the masterlink. */
+export type LengthDimension = { legs: string[]; text: string; kind: "dimension" | "label"; from: Pt; to: Pt };
+
+/**
+ * The finished-length dimensions a sling gets (CONTEXT.md "Finished length", #44). `apart`, in Custom: every leg keeps
+ * its own dimension even when the legs are one length, so each can be dragged on its own.
+ */
+export function lengthDimensions(g: Graph, apart = false): LengthDimension[] {
+  const nodeOf = (l: Leg) => ("node" in l.a ? l.a.node : "node" in l.b ? l.b.node : null);
+  const out: LengthDimension[] = [];
+  const done = new Set<string>();
+  for (const l of g.legs) {
+    if (done.has(l.id)) continue;
+    const node = nodeOf(l);
+    const set = node ? g.legs.filter((m) => nodeOf(m) === node) : [l];
+    // Legs on one masterlink, all one length, share one dimension on the outer left leg. Otherwise each leg gets its own.
+    const shared = !apart && set.length > 1 && set.every((m) => m.length === l.length);
+    if (shared) out.push({ ...measure(g, outerLeft(g, set)), legs: set.map((s) => s.id), kind: "dimension" });
+    else {
+      const outer = set.length > 2 ? [outerLeft(g, set), outerRight(g, set)] : set;
+      for (const m of set) out.push({ ...measure(g, m), legs: [m.id], kind: outer.includes(m) ? "dimension" : "label" });
+    }
+    set.forEach((m) => done.add(m.id));
+  }
+  return out;
+}
+
+/** How far left or right a leg's far (free) end lies. */
+function farX(g: Graph, l: Leg) { const { A, B } = legGeometry(g, l); return "node" in l.a ? B.x : A.x; }
+export const outerLeft = (g: Graph, legs: Leg[]) => legs.reduce((a, b) => (farX(g, b) < farX(g, a) ? b : a));
+const outerRight = (g: Graph, legs: Leg[]) => legs.reduce((a, b) => (farX(g, b) > farX(g, a) ? b : a));
+
+function measure(g: Graph, l: Leg): Omit<LengthDimension, "legs" | "kind"> {
+  const { A, B, ux, uy } = legGeometry(g, l);
+  // Wire rope is measured eye tip to eye tip: a fitting beyond the termination is left out.
+  // Chain is measured with its fittings, to the tip of the hook.
+  const wire = l.rope.material === "wire";
+  const inA = wire ? FIT_LEN[l.endA.fitting] : 0, inB = wire ? FIT_LEN[l.endB.fitting] : 0;
+  const from = { x: A.x + ux * inA, y: A.y + uy * inA };
+  const to = { x: B.x - ux * inB, y: B.y - uy * inB };
+  return { text: l.length ? `${l.length} m` : "? m", from, to };
+}
+
+/** A soft eye's size on the drawing (#51): from the eye's tip to where its ferrule starts. `which`: the leg's top ("a") or bottom ("b") end. */
+export type EyeDimension = { leg: string; which: "a" | "b"; text: string; from: Pt; to: Pt };
+/** The drawn soft eye, tip to ferrule. It is symbolic: it stays this long whatever size is keyed in. */
+const SOFT_EYE_LEN = TERM_LEN["soft-eye"] - FERRULE_LEN;
+
+/** The eye dimensions a sling gets: one for every soft eye with a size keyed in; none for the workshop's standard eye. */
+export function eyeDimensions(g: Graph): EyeDimension[] {
+  const out: EyeDimension[] = [];
+  for (const l of g.legs) {
+    const { A, B, ux, uy } = legGeometry(g, l);
+    for (const which of ["a", "b"] as const) {
+      const e = which === "a" ? l.endA : l.endB;
+      if (e.term !== "soft-eye" || !e.eyeSize) continue;
+      // in from the leg's end along the leg: past any fitting through the eye to its tip, then the eye's length
+      const [p, dir] = which === "a" ? [A, 1] : [B, -1];
+      const at = (k: number) => ({ x: p.x + ux * k * dir, y: p.y + uy * k * dir });
+      out.push({ leg: l.id, which, text: `${e.eyeSize}mm`, from: at(FIT_LEN[e.fitting]), to: at(FIT_LEN[e.fitting] + SOFT_EYE_LEN) });
+    }
+  }
+  return out;
+}
+
+/** The side of a leg away from the middle of the drawing (above a level leg), as a unit normal: where its dimensions go. */
+export function outward(from: Pt, to: Pt, cx: number): Pt {
+  const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const ux = (to.x - from.x) / len, uy = (to.y - from.y) / len;
+  const midX = (from.x + to.x) / 2;
+  const away = Math.abs(uy) > 0.3 ? Math.sign(-uy) !== Math.sign(midX - cx || -1) : ux > 0;
+  return away ? { x: uy, y: -ux } : { x: -uy, y: ux };
+}
+/** One look for every dimension: the gap before an extension line starts, how far it runs past the dimension line, the arrowheads. */
+export const DIM = { GAP: 6, PAST: 5, AH: 9, AW: 3.5 };
+/** Half an eye's size as printed (where the lettering is largest), measured along the unit direction v: it has a tight spot. */
+const printedHalf = (text: string, v: Pt) => (Math.abs(v.x) * (text.length * 14 + 10) + Math.abs(v.y) * 30) / 2;
+/** How far out a leg's length dimension sits; further when an eye dimension sits under it. */
+export const LENGTH_OFF = 34, LENGTH_OFF_OVER_EYE = 56;
+export const lengthOff = (d: LengthDimension, eyes: EyeDimension[]) => (eyes.some((e) => d.legs.includes(e.leg)) ? LENGTH_OFF_OVER_EYE : LENGTH_OFF);
+
+/** How far out an eye's dimension line sits: closer in than the length. */
+export const EYE_OFF = 14;
+/** The room an eye's size takes, as printed: just outside its line, in from the tip so it clears the length's extension line. */
+export function eyeBox(d: EyeDimension, n: Pt) {
+  const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) || 1;
+  const u = { x: (d.to.x - d.from.x) / len, y: (d.to.y - d.from.y) / len };
+  const across = EYE_OFF + 4 + printedHalf(d.text, n), along = 6 + printedHalf(d.text, u);
+  const x = d.from.x + u.x * along + n.x * across, y = d.from.y + u.y * along + n.y * across;
+  const w = d.text.length * 14 + 10;
+  return { l: x - w / 2, r: x + w / 2, t: y - 15, b: y + 15 };
+}
