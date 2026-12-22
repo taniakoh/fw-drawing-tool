@@ -18,10 +18,10 @@ The person who creates the FW (e.g. Terrence).
 The technical manager who signs the printed FW. Work must not start until it is signed.
 
 **Received & Passed Out By**:
-A box on the printed FW (Form 2026/10), signed on paper. Starred on the form like Approving Manager. (Who signs it, and whether work must wait for it, to be confirmed with C&C.)
+A box on the printed FW (Form 2026/10), starred like Approving Manager. The tool prints it blank; C&C fill it in on paper.
 
 **Rigger**:
-The workshop person who builds the slings and signs the Rigger box on the printed FW.
+A box on the printed FW (Form 2026/10). The tool prints it blank; C&C fill it in on paper.
 
 **QC**:
 The quality check of the finished slings, signed in the QC box on the printed FW. Up to Form 2026/06 it was a tick in a column beside the drawing.
