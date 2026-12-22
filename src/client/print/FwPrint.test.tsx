@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { emptyFw, type FwData, type SlingDraft } from "../../shared/fw";
-import { description, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
+import { description, end, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
 import { SlingStrip } from "../App";
 import { FwPrint } from "./FwPrint";
 
@@ -16,6 +16,14 @@ const printed = (data: FwData) => render(<FwPrint data={data} fwLabel="FW-4 · v
 const parts = (sheet: Element) => [...sheet.querySelectorAll(".fw-print__sling")];
 
 describe("Printed FW", () => {
+  it("prints a chain leg's length over the chain only, without its hammerlock and hook (#98)", () => {
+    const spec: Spec = { ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [end("none", "hook", "10")], lengths: [2.4] };
+    const sheet = printed(fwWith([drawn(spec, "1 length")]));
+    // the leg is drawn from x 70 to 530; the hammerlock takes the first 22 and the hook the last 46
+    expect([...sheet.querySelectorAll(".pd-dim__ext")].map((e) => Number(e.getAttribute("x1")))).toEqual([92, 484]);
+    expect(sheet.textContent).toContain("chain only, without fittings");
+  });
+
   it("gives one sling the whole drawing box, with its drawing, description, quantity, materials and cut-length blank", () => {
     const sheet = printed(fwWith([drawn(SAMPLE_SPECS.singmar, "2 lengths")]));
     expect(sheet.querySelector(".fw-print__body--whole")).not.toBeNull();
@@ -46,6 +54,17 @@ describe("Printed FW", () => {
     } finally {
       delete proto.getBBox;
     }
+  });
+
+  it("prints a separate arrowed label for each part, lettered larger the smaller the drawing prints (#96)", () => {
+    const labels = (sheet: Element) => [...parts(sheet)[0]!.querySelectorAll<SVGTextElement>("svg .pd-label")];
+    const one = labels(printed(fwWith([drawn(SAMPLE_SPECS.altechB, "1 set")])));
+    expect(one.map((t) => [...t.querySelectorAll("tspan")].map((l) => l.textContent).join(" "))).toEqual([
+      "38mm masterlink assembly", "16mm hammerlock + 3 link", "16mm grab hook (LHS)", "16mm clevis hook Bk", "16mm × 6 mtr alloy chain",
+    ]);
+    cleanup();
+    const four = labels(printed(fwWith(Array.from({ length: 4 }, () => drawn(SAMPLE_SPECS.altechB, "1 set")))));
+    expect(parseFloat(four[0]!.style.fontSize)).toBeGreaterThan(parseFloat(one[0]!.style.fontSize));
   });
 
   it("splits into halves for two slings and quarters for three or four", () => {

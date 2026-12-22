@@ -2,50 +2,101 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Shape } from "../../shared/parts";
-import { end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
+import { CANVAS, end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
 import { eyeDimensions, FittingGlyph, lengthDimensions, SlingSvg } from "./SlingSvg";
 
 afterEach(cleanup);
+/** A label's lines. */
+const words = (text: Element) => [...text.querySelectorAll("tspan")].map((t) => t.textContent);
 
 describe("Sling drawing", () => {
-  it("draws a length as a dimension: two extension lines, a line with an arrowhead at each end, and the length", () => {
+  it("draws a length as a dimension: two extension lines, a line with an arrowhead at each end, and the rope's size, length and material on it", () => {
     const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
     const dims = screen.getAllByRole("group", { name: /^Length/ });
     expect(dims.map((d) => d.getAttribute("aria-label"))).toEqual(["Length 2 m, all legs"]);
     const dim = dims[0]!;
     expect(dim.querySelectorAll(".pd-dim__ext")).toHaveLength(2);
-    expect(dim.querySelectorAll(".pd-dim__line")).toHaveLength(2); // either side of the break for the text
+    expect(dim.querySelectorAll(".pd-dim__line")).toHaveLength(1);
     expect(dim.querySelectorAll(".pd-dim__arrow")).toHaveLength(2);
-    expect(within(dim).getByText("2 m")).toBeTruthy();
-    // the shared dimension replaces the old length beside every leg
-    expect(container.querySelectorAll(".pd-len")).toHaveLength(1);
+    expect(words(dim.querySelector("text")!)).toEqual(["16mm × 2 mtr", "6x36 IWRC galv"]);
+    // the length is written once
+    expect(container.textContent!.match(/2 mtr|2 m\b/g)).toHaveLength(1);
   });
 
-  it("writes an inner leg's length beside it, without dimension lines (Ho Lee A)", () => {
+  it("labels an inner leg's length without a dimension line (Ho Lee A)", () => {
     render(<SlingSvg graph={layout(SAMPLE_SPECS.holeeA)} />);
     const lengths = screen.getAllByRole("group", { name: /^Length/ });
-    expect(lengths.map((d) => [d.getAttribute("aria-label"), d.querySelectorAll(".pd-dim__arrow").length])).toEqual([
-      ["Length 6 m", 2], ["Length 6 m", 0], ["Length 8.5 m", 0], ["Length 8.5 m", 2],
+    expect(lengths.map((d) => [d.getAttribute("aria-label"), d.querySelectorAll(".pd-dim__line").length])).toEqual([
+      ["Length 6 m", 1], ["Length 6 m", 0], ["Length 8.5 m", 0], ["Length 8.5 m", 1],
     ]);
   });
 
-  it("keeps every length's text clear of the others, so each reads as its own leg's (Ho Lee A)", () => {
-    const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.holeeA)} />);
-    // the text's box at drawing scale: about 9 per character plus padding, 18 high, baseline 5.5 below centre
-    const boxes = [...container.querySelectorAll(".pd-len")].map((t) => {
-      const x = Number(t.getAttribute("x")), y = Number(t.getAttribute("y")) - 5.5, w = t.textContent!.length * 9 + 10;
-      return { text: t.textContent, l: x - w / 2, r: x + w / 2, t: y - 9, b: y + 9 };
+  it("labels each part with its own arrow: a line and an arrowhead (#96)", () => {
+    const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechB)} />);
+    const labels = [...container.querySelectorAll(".pd-callout")].map((c) => [words(c.querySelector("text")!).join(" "), c.querySelectorAll("line").length, c.querySelectorAll(".pd-dim__arrow").length]);
+    expect(labels).toEqual([
+      ["38mm masterlink assembly", 1, 1], ["16mm hammerlock + 3 link", 1, 1],
+      ["16mm grab hook (LHS)", 2, 2], ["16mm clevis hook Bk", 2, 2], // only some legs have these: an arrow to each
+    ]);
+  });
+
+  it("settles when text measures a little differently at each zoom, instead of re-cropping for ever", () => {
+    let n = 0;
+    const proto = SVGElement.prototype as unknown as { getBBox?: () => unknown };
+    proto.getBBox = () => ({ x: 0, y: 0, width: 500 + (n++ % 2), height: 300 });
+    try {
+      const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
+      expect(container.querySelector("svg")!.getAttribute("viewBox")).toBe("-20 -16 540 332");
+      expect(n).toBeLessThan(10);
+    } finally { delete proto.getBBox; }
+  });
+});
+
+describe("A length too short for its arrowheads (#98)", () => {
+  // 1 m legs beside a 6 m one: drawn as short as their parts allow, with 10 units of chain between them
+  const g = layout({ ...SAMPLE_SPECS.altechB, top: end("none", "hammerlock", "10"), bottoms: Array.from({ length: 4 }, () => end("none", "hook", "10")), lengths: [6, 1, 1, 1], lengthsPerLeg: true });
+  /** Each arrowhead of a length: its tip and the middle of its back edge. */
+  const heads = (dim: Element) => [...dim.querySelectorAll(":scope > g > .pd-dim__arrow")].map((p) => {
+    const [tx, ty, ax, ay, bx, by] = p.getAttribute("d")!.match(/-?[\d.]+/g)!.map(Number) as [number, number, number, number, number, number];
+    return { tip: { x: tx, y: ty }, back: { x: (ax + bx) / 2, y: (ay + by) / 2 } };
+  });
+  const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y);
+
+  it("puts the arrowheads outside, pointing in, so they don't overlap; a longer one keeps them inside", () => {
+    render(<SlingSvg graph={g} />);
+    const [s1, s2] = heads(screen.getByRole("group", { name: "Length 6 m" })) as [ReturnType<typeof heads>[0], ReturnType<typeof heads>[0]];
+    expect(apart(s1.back, s2.back)).toBeLessThan(apart(s1.tip, s2.tip));
+    const short = screen.getAllByRole("group", { name: "Length 1 m" }).map(heads).filter((h) => h.length === 2);
+    expect(short).toHaveLength(1); // the inner legs are labelled only
+    const [a, b] = short[0]!;
+    expect(apart(a!.back, b!.back)).toBeCloseTo(apart(a!.tip, b!.tip) + 18, 1);
+  });
+
+  it("in Custom, leaves each arrowhead free to take hold of", () => {
+    const leg = { ...g.legs[3]!, a: { x: 70, y: 150 }, b: { x: 130, y: 150 } }; // shorter than its parts
+    render(<SlingSvg graph={{ nodes: [], legs: [leg] }} onLength={{ down() {}, key() {}, set() {} }} />);
+    const [a, b] = screen.getAllByRole("slider").map((h) => {
+      const c = h.querySelector("circle")!, n = (k: string) => Number(c.getAttribute(k));
+      const p = heads(h.parentElement!)[h === screen.getAllByRole("slider")[0] ? 0 : 1]!;
+      return { hit: { x: n("cx"), y: n("cy") }, r: n("r"), middle: { x: (p.tip.x + p.back.x) / 2, y: (p.tip.y + p.back.y) / 2 } };
     });
-    const CLEAR = 12;
-    for (const [i, p] of boxes.entries())
-      for (const q of boxes.slice(i + 1)) {
-        const gap = Math.max(q.l - p.r, p.l - q.r, q.t - p.b, p.t - q.b);
-        expect(gap, `${p.text} and ${q.text}`).toBeGreaterThanOrEqual(CLEAR);
-      }
+    expect(apart(a!.middle, a!.hit)).toBeLessThan(a!.r);
+    expect(apart(b!.middle, b!.hit)).toBeLessThan(b!.r);
+    expect(apart(a!.middle, b!.hit)).toBeGreaterThan(b!.r);
+    expect(apart(b!.middle, a!.hit)).toBeGreaterThan(a!.r);
   });
 });
 
 describe("Clicking a leg end in Custom", () => {
+  it("keeps a guided sling's labels on the drawing area (#96)", () => {
+    const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} onItemDown={() => {}} onLength={{ down() {}, key() {}, set() {} }} />);
+    const shackle = [...container.querySelectorAll<SVGTextElement>("text.pd-label")].find((t) => t.textContent!.includes("shackle"))!;
+    const x = Number(shackle.querySelector("tspan")!.getAttribute("x")), w = 13 * 13.5 * 0.6; // "4.75T shackle"
+    const left = { start: x, middle: x - w / 2, end: x - w }[shackle.getAttribute("text-anchor") as "start" | "middle" | "end"];
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(left + w).toBeLessThanOrEqual(CANVAS.width);
+  });
+
   // the whole end takes the click, not only its tip: a hook's shank and bowl hang well back from the tip, to one side
   it("covers the whole end, termination and fitting, and a hook's bowl to its side", () => {
     const g = layout(SAMPLE_SPECS.altechA);
@@ -80,9 +131,41 @@ describe("lengthDimensions", () => {
     expect(lengthDimensions(g)[0]).toMatchObject({ from: { x: 70, y: 150 }, to: { x: 496, y: 150 } });
   });
 
-  it("measures a chain leg with its fittings, to the tip of the hook", () => {
-    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", bottoms: [end("none", "grab-hook", "16")], lengths: [3] });
-    expect(lengthDimensions(g)).toEqual([{ legs: ["l1"], text: "3 m", kind: "dimension", from: { x: 70, y: 150 }, to: { x: 530, y: 150 } }]);
+  it("measures a chain leg over the chain only, from below the hammerlock to the hook's clevis (#98)", () => {
+    const hook: End = { ...end("none", "hook", "10"), variant: { name: "Safety clevis Bk", shape: "clevis", unit: "mm" } };
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [hook], lengths: [2.4] });
+    // the leg is drawn from x 70 to 530; the hammerlock reaches 22 in from the top, the hook 46 in from the bottom
+    expect(lengthDimensions(g)).toEqual([{ legs: ["l1"], text: "2.4 m", kind: "dimension", from: { x: 92, y: 150 }, to: { x: 484, y: 150 } }]);
+  });
+
+  it("leaves a shortening clutch out of a chain leg's length (#98)", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [end("none", "hook", "10")], lengths: [2.4], clutches: [{ size: "10" }] });
+    // the clutch takes the 26 below the hammerlock, so the first chain link is at x 118
+    expect(lengthDimensions(g)[0]).toMatchObject({ from: { x: 118, y: 150 }, to: { x: 484, y: 150 } });
+  });
+
+  /** A loose chain leg drawn `long` units long with a hammerlock (22), a clutch (26) and a hook (46): 94 of parts. */
+  const short = (long: number) => {
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [end("none", "hook", "10")], lengths: [1], clutches: [{ size: "10" }] });
+    return { ...g, legs: [{ ...g.legs[0]!, b: { x: 70 + long, y: 150 } }] };
+  };
+
+  it("never runs a length backwards on a leg drawn shorter than its parts, so an outward pull lengthens it (#98)", () => {
+    const [d] = lengthDimensions(short(78));
+    expect(d!.to.x).toBeGreaterThan(d!.from.x);
+    // between the ends of the leg, not beyond them
+    expect(d!.from.x).toBeGreaterThan(70);
+    expect(d!.to.x).toBeLessThan(148);
+
+    const pulls: { which: string; x: number }[] = [];
+    render(<SlingSvg graph={short(78)} onLength={{ down: (_, h, along) => pulls.push({ which: h.which, x: along.x }), key() {}, set() {} }} />);
+    for (const arrow of screen.getAllByRole("slider")) arrow.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(pulls.map((p) => [p.which, Math.sign(p.x)])).toEqual([["a", -1], ["b", 1]]);
+  });
+
+  it("measures a chain leg with no fittings from end to end", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none"), bottoms: [end("none")], lengths: [3] });
+    expect(lengthDimensions(g)[0]).toMatchObject({ from: { x: 70, y: 150 }, to: { x: 530, y: 150 } });
   });
 
   it("gives legs of one length on a masterlink one shared dimension, on the outer left leg (Altech A)", () => {
@@ -159,14 +242,14 @@ describe("eye dimensions (#51)", () => {
       const x = Number(t.getAttribute("x")), y = Number(t.getAttribute("y")) - 5.5, w = t.textContent!.length * 9 + 10;
       return { text: t.textContent, l: x - w / 2, r: x + w / 2, t: y - 9, b: y + 9 };
     });
-    expect(boxes.map((b) => b.text)).toEqual(["500mm", "500mm", "6 m"]);
+    expect(boxes.map((b) => b.text)).toEqual(["500mm", "500mm"]);
     // above the leg (y 150), like the length, and clear of the rope
     for (const b of boxes) expect(b.b).toBeLessThan(150 - 6);
     // and clear of the length's own dimension line
     const lengthLine = Number(container.querySelector('[aria-label="Length 6 m"] .pd-dim__line')!.getAttribute("y1"));
-    for (const b of boxes.slice(0, 2)) expect(b.t).toBeGreaterThan(lengthLine + 2);
+    for (const b of boxes) expect(b.t).toBeGreaterThan(lengthLine + 2);
     // and of the length's extension lines at the eye tips (x 70 and 530)
-    for (const b of boxes.slice(0, 2)) expect(b.l > 70 && b.r < 530).toBe(true);
+    for (const b of boxes) expect(b.l > 70 && b.r < 530).toBe(true);
   });
 });
 
@@ -209,6 +292,16 @@ describe("Cropping a read-only drawing to what is drawn (#93)", () => {
   // jsdom has no getBBox. In a browser, text measures slightly differently at each zoom, so the size can keep changing.
   const proto = SVGElement.prototype as unknown as { getBBox?: () => { x: number; y: number; width: number; height: number } };
   afterEach(() => { delete proto.getBBox; });
+
+  it("crops again when its labels are lettered larger, so none is cut off (#96)", () => {
+    let width = 300;
+    proto.getBBox = () => ({ x: 0, y: 0, width, height: 200 });
+    const graph = layout(SAMPLE_SPECS.altechA);
+    const { container, rerender } = render(<SlingSvg graph={graph} />);
+    width = 360;
+    rerender(<SlingSvg graph={graph} labelSize={30} />);
+    expect(container.querySelector("svg")!.getAttribute("viewBox")).toBe("-20 -16 400 232");
+  });
 
   it("settles when the measured size flips between two values", () => {
     let n = 0;
