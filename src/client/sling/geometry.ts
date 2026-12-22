@@ -1,5 +1,5 @@
 // Where a sling's legs and dimensions lie on the drawing, in drawing units. SlingSvg.tsx draws them; labels.ts keeps off them.
-import { anchorPoint, endReach, FIT_LEN, TERM_LEN, type GNode, type Graph, type Leg } from "../../shared/sling";
+import { anchorPoint, CLUTCH_LEN, endReach, FIT_LEN, TERM_LEN, type GNode, type Graph, type Leg } from "../../shared/sling";
 
 /** How long the pressed sleeve that closes an eye is drawn. */
 export const FERRULE_LEN = 12;
@@ -65,11 +65,14 @@ const outerRight = (g: Graph, legs: Leg[]) => legs.reduce((a, b) => (farX(g, b) 
 function measure(g: Graph, l: Leg): Omit<LengthDimension, "legs" | "kind"> {
   const { A, B, ux, uy } = legGeometry(g, l);
   // Wire rope is measured eye tip to eye tip: a fitting beyond the termination is left out.
-  // Chain is measured with its fittings, to the tip of the hook.
-  const wire = l.rope.material === "wire";
-  const inA = wire ? FIT_LEN[l.endA.fitting] : 0, inB = wire ? FIT_LEN[l.endB.fitting] : 0;
-  const from = { x: A.x + ux * inA, y: A.y + uy * inA };
-  const to = { x: B.x - ux * inB, y: B.y - uy * inB };
+  // Chain is measured over the chain only, first link to last (#98), so below a shortening clutch too.
+  const chain = l.rope.material === "chain";
+  const inA = chain ? endReach(l.endA) + (l.clutch ? CLUTCH_LEN : 0) : FIT_LEN[l.endA.fitting];
+  const inB = chain ? endReach(l.endB) : FIT_LEN[l.endB.fitting];
+  // Custom can draw a leg shorter than its parts: its length then shrinks to a point between them, never backwards
+  const over = Math.max(0, inA + inB + 1 - Math.hypot(B.x - A.x, B.y - A.y)) / 2;
+  const from = { x: A.x + ux * (inA - over), y: A.y + uy * (inA - over) };
+  const to = { x: B.x - ux * (inB - over), y: B.y - uy * (inB - over) };
   return { text: l.length ? `${l.length} m` : "? m", from, to };
 }
 
@@ -105,6 +108,11 @@ export function outward(from: Pt, to: Pt, cx: number): Pt {
 }
 /** One look for every dimension: the gap before an extension line starts, how far it runs past the dimension line, the arrowheads. */
 export const DIM = { GAP: 6, PAST: 5, AH: 9, AW: 3.5 };
+/**
+ * How far a length's line runs on past its extension lines: 0, or for one too short to hold both arrowheads, the line
+ * each stands on outside them, pointing in.
+ */
+export const dimTail = (d: { from: Pt; to: Pt }) => (Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) < 2 * DIM.AH + 4 ? DIM.AH + 8 : 0);
 /** Half an eye's size as printed (where the lettering is largest), measured along the unit direction v: it has a tight spot. */
 const printedHalf = (text: string, v: Pt) => (Math.abs(v.x) * (text.length * 14 + 10) + Math.abs(v.y) * 30) / 2;
 /** How far out a leg's length dimension sits; further when an eye dimension sits under it. */

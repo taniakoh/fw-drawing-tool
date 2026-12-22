@@ -51,6 +51,7 @@
 .fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text { flex: 0 0 62mm; justify-content: flex-end; }
 .fw-print__drawing { flex: 1; min-height: 0; display: flex; justify-content: center; }
 .fw-print__drawing .pd-svg { width: 100%; height: 100%; max-height: 100%; color: #000; }
+.fw-print__missing { align-self: center; font-size: 12pt; font-weight: 700; }
 .fw-print__desc { margin: 0; font-size: 9.5pt; white-space: pre-wrap; }
 .fw-print__qty { font-weight: 700; white-space: nowrap; }
 .fw-print__materials { border-collapse: collapse; font-size: 8pt; width: 100%; }

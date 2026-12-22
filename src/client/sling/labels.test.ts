@@ -79,6 +79,9 @@ describe("Where the labels go (#96)", () => {
     client: layout(client), differ,
     ...Object.fromEntries(Object.entries(SAMPLE_SPECS).map(([k, v]) => [k, layout(v as Spec)])),
     "3-leg chain": layout(both({ ...SAMPLE_SPECS.altechB, clutches: [{ size: "16" }, null, { size: "16" }] } as Spec, 3)),
+    "mixed chain lengths": layout({ ...SAMPLE_SPECS.altechB, lengths: [6, 5, 4, 6], lengthsPerLeg: true }),
+    "very short chain legs": layout({ ...SAMPLE_SPECS.altechB, lengths: [6, 1, 1, 1], lengthsPerLeg: true }),
+    "a very short leg with a clutch": layout({ ...client, lengths: [6, 1], lengthsPerLeg: true, clutches: [null, { size: "10" }] }),
     "sized soft eyes": layout({ ...SAMPLE_SPECS.altechA, top: withEyeSize(end("soft-eye"), 300), bottoms: SAMPLE_SPECS.altechA.bottoms.map(() => withEyeSize(end("soft-eye", "shackle", "4.75T"), 500)) }),
     "1 leg on a masterlink": layout({ ...client, legs: 1 }),
   };
@@ -103,8 +106,10 @@ describe("Where the labels go (#96)", () => {
               const off = eyeDimensions(g).some((e) => d.legs.includes(e.leg)) ? 56 : 34;
               const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y), nx = (d.to.y - d.from.y) / len, ny = -(d.to.x - d.from.x) / len;
               const s = g.nodes.length && d.from.x + d.to.x <= 2 * g.nodes[0]!.x ? -1 : 1;
-              const o = (q: { x: number; y: number }) => ({ x: q.x + nx * off * s, y: q.y + ny * off * s });
-              expect(line(o(d.from), o(d.to)).some((q) => has(p.box, q)), `${what} on the ${d.text} dimension`).toBe(false);
+              // a very short one has its arrowheads outside, on lines 17 long
+              const t = len < 22 ? 17 / len : 0, ex = (d.to.x - d.from.x) * t, ey = (d.to.y - d.from.y) * t;
+              const o = (q: { x: number; y: number }, k: number) => ({ x: q.x + nx * off * s + ex * k, y: q.y + ny * off * s + ey * k });
+              expect(line(o(d.from, -1), o(d.to, 1)).some((q) => has(p.box, q)), `${what} on the ${d.text} dimension`).toBe(false);
             }
           }
         });
@@ -166,7 +171,10 @@ describe("Where the labels go (#96)", () => {
   it("never runs an arrow through the end of a leg on its way to another part", () => {
     for (const [name, g] of Object.entries(SLINGS))
       for (const size of [13.5, 19, 22, 24])
-        for (const p of placeLabels(g, { size }).filter((q) => q.part !== "node"))
+        for (const p of placeLabels(g, { size }).filter((q) => q.part !== "node")) {
+          // so short that hardly any chain shows between its fittings: an arrow to the chain can't help passing them
+          const short = g.legs.some((l) => { const { bodyA, bodyB } = legGeometry(g, l); return p.legs.includes(l.id) && Math.hypot(bodyB.x - bodyA.x, bodyB.y - bodyA.y) < 20; });
+          if (p.part === "rope" && short) continue;
           for (const { from, tip } of p.leaders)
             for (const l of g.legs) {
               const { A, B, bodyA, bodyB } = legGeometry(g, l);
@@ -174,6 +182,7 @@ describe("Where the labels go (#96)", () => {
               if (p.part !== "top" && p.part !== "clutch") expect(Math.min(...line(from, tip).map((q) => away(q, A, bodyA))), `${what}'s top`).toBeGreaterThan(5);
               if (p.part !== "bottom" || !p.legs.includes(l.id)) expect(Math.min(...line(from, tip).map((q) => away(q, bodyB, B))), `${what}'s bottom`).toBeGreaterThan(5);
             }
+        }
   });
 
   it("meets a leg's rope from the side with a short arrow (Ho Lee A)", () => {

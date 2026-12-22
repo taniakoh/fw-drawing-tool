@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Shape } from "../../shared/parts";
 import { CANVAS, end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
 import { eyeDimensions, lengthDimensions } from "./geometry";
@@ -50,6 +50,41 @@ describe("Sling drawing", () => {
       expect(container.querySelector("svg")!.getAttribute("viewBox")).toBe("-20 -16 540 332");
       expect(n).toBeLessThan(10);
     } finally { delete proto.getBBox; }
+  });
+});
+
+describe("A length too short for its arrowheads (#98)", () => {
+  // 1 m legs beside a 6 m one: drawn as short as their parts allow, with 10 units of chain between them
+  const g = layout({ ...SAMPLE_SPECS.altechB, top: end("none", "hammerlock", "10"), bottoms: Array.from({ length: 4 }, () => end("none", "hook", "10")), lengths: [6, 1, 1, 1], lengthsPerLeg: true });
+  /** Each arrowhead of a length: its tip and the middle of its back edge. */
+  const heads = (dim: Element) => [...dim.querySelectorAll(":scope > g > .pd-dim__arrow")].map((p) => {
+    const [tx, ty, ax, ay, bx, by] = p.getAttribute("d")!.match(/-?[\d.]+/g)!.map(Number) as [number, number, number, number, number, number];
+    return { tip: { x: tx, y: ty }, back: { x: (ax + bx) / 2, y: (ay + by) / 2 } };
+  });
+  const apart = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y);
+
+  it("puts the arrowheads outside, pointing in, so they don't overlap; a longer one keeps them inside", () => {
+    render(<SlingSvg graph={g} />);
+    const [s1, s2] = heads(screen.getByRole("group", { name: "Length 6 m" })) as [ReturnType<typeof heads>[0], ReturnType<typeof heads>[0]];
+    expect(apart(s1.back, s2.back)).toBeLessThan(apart(s1.tip, s2.tip));
+    const short = screen.getAllByRole("group", { name: "Length 1 m" }).map(heads).filter((h) => h.length === 2);
+    expect(short).toHaveLength(1); // the inner legs are labelled only
+    const [a, b] = short[0]!;
+    expect(apart(a!.back, b!.back)).toBeCloseTo(apart(a!.tip, b!.tip) + 18, 1);
+  });
+
+  it("in Custom, leaves each arrowhead free to take hold of", () => {
+    const leg = { ...g.legs[3]!, a: { x: 70, y: 150 }, b: { x: 130, y: 150 } }; // shorter than its parts
+    render(<SlingSvg graph={{ nodes: [], legs: [leg] }} onLength={{ down() {}, key() {}, set() {} }} />);
+    const [a, b] = screen.getAllByRole("slider").map((h) => {
+      const c = h.querySelector("circle")!, n = (k: string) => Number(c.getAttribute(k));
+      const p = heads(h.parentElement!)[h === screen.getAllByRole("slider")[0] ? 0 : 1]!;
+      return { hit: { x: n("cx"), y: n("cy") }, r: n("r"), middle: { x: (p.tip.x + p.back.x) / 2, y: (p.tip.y + p.back.y) / 2 } };
+    });
+    expect(apart(a!.middle, a!.hit)).toBeLessThan(a!.r);
+    expect(apart(b!.middle, b!.hit)).toBeLessThan(b!.r);
+    expect(apart(a!.middle, b!.hit)).toBeGreaterThan(b!.r);
+    expect(apart(b!.middle, a!.hit)).toBeGreaterThan(a!.r);
   });
 });
 
@@ -103,9 +138,41 @@ describe("lengthDimensions", () => {
     expect(lengthDimensions(g)[0]).toMatchObject({ from: { x: 70, y: 150 }, to: { x: 496, y: 150 } });
   });
 
-  it("measures a chain leg with its fittings, to the tip of the hook", () => {
-    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", bottoms: [end("none", "grab-hook", "16")], lengths: [3] });
-    expect(lengthDimensions(g)).toEqual([{ legs: ["l1"], text: "3 m", kind: "dimension", from: { x: 70, y: 150 }, to: { x: 530, y: 150 } }]);
+  it("measures a chain leg over the chain only, from below the hammerlock to the hook's clevis (#98)", () => {
+    const hook: End = { ...end("none", "hook", "10"), variant: { name: "Safety clevis Bk", shape: "clevis", unit: "mm" } };
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [hook], lengths: [2.4] });
+    // the leg is drawn from x 70 to 530; the hammerlock reaches 22 in from the top, the hook 46 in from the bottom
+    expect(lengthDimensions(g)).toEqual([{ legs: ["l1"], text: "2.4 m", kind: "dimension", from: { x: 92, y: 150 }, to: { x: 484, y: 150 } }]);
+  });
+
+  it("leaves a shortening clutch out of a chain leg's length (#98)", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [end("none", "hook", "10")], lengths: [2.4], clutches: [{ size: "10" }] });
+    // the clutch takes the 26 below the hammerlock, so the first chain link is at x 118
+    expect(lengthDimensions(g)[0]).toMatchObject({ from: { x: 118, y: 150 }, to: { x: 484, y: 150 } });
+  });
+
+  /** A loose chain leg drawn `long` units long with a hammerlock (22), a clutch (26) and a hook (46): 94 of parts. */
+  const short = (long: number) => {
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [end("none", "hook", "10")], lengths: [1], clutches: [{ size: "10" }] });
+    return { ...g, legs: [{ ...g.legs[0]!, b: { x: 70 + long, y: 150 } }] };
+  };
+
+  it("never runs a length backwards on a leg drawn shorter than its parts, so an outward pull lengthens it (#98)", () => {
+    const [d] = lengthDimensions(short(78));
+    expect(d!.to.x).toBeGreaterThan(d!.from.x);
+    // between the ends of the leg, not beyond them
+    expect(d!.from.x).toBeGreaterThan(70);
+    expect(d!.to.x).toBeLessThan(148);
+
+    const pulls: { which: string; x: number }[] = [];
+    render(<SlingSvg graph={short(78)} onLength={{ down: (_, h, along) => pulls.push({ which: h.which, x: along.x }), key() {}, set() {} }} />);
+    for (const arrow of screen.getAllByRole("slider")) arrow.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(pulls.map((p) => [p.which, Math.sign(p.x)])).toEqual([["a", -1], ["b", 1]]);
+  });
+
+  it("measures a chain leg with no fittings from end to end", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none"), bottoms: [end("none")], lengths: [3] });
+    expect(lengthDimensions(g)[0]).toMatchObject({ from: { x: 70, y: 150 }, to: { x: 530, y: 150 } });
   });
 
   it("gives legs of one length on a masterlink one shared dimension, on the outer left leg (Altech A)", () => {
@@ -206,9 +273,14 @@ describe("Guided's fixed frame", () => {
       expect(left, words(t).join(" ")).toBeGreaterThanOrEqual(x);
       expect(left + wide, words(t).join(" ")).toBeLessThanOrEqual(x + w);
     }
-    // a sling whose labels fit keeps the steady frame
-    cleanup();
-    expect(render(<SlingSvg graph={layout(SAMPLE_SPECS.altechB)} viewBox={steadyViewBox(4)} />).container.querySelector("svg")!.getAttribute("viewBox")).toBe(steadyViewBox(4));
+  });
+
+  it("keeps labels inside itself, and its size, when there is room", () => {
+    for (const spec of [SAMPLE_SPECS.altechA, SAMPLE_SPECS.altechB, SAMPLE_SPECS.holeeA]) {
+      const { container } = render(<SlingSvg graph={layout(spec)} viewBox={steadyViewBox(4)} />);
+      expect(container.querySelector("svg")!.getAttribute("viewBox")).toBe(steadyViewBox(4));
+      cleanup();
+    }
   });
 });
 
@@ -244,5 +316,73 @@ describe("Shackles and hooks by type (#54)", () => {
     cleanup();
     const none = render(<SlingSvg graph={withBottom({ ...end("thimble-eye", "shackle", "4.75T"), variant: { name: "" } })} />).container;
     expect(none.textContent).toContain("Shackle ?");
+  });
+});
+
+describe("Cropping a read-only drawing to what is drawn (#93)", () => {
+  // jsdom has no getBBox. In a browser, text measures slightly differently at each zoom, so the size can keep changing.
+  const proto = SVGElement.prototype as unknown as { getBBox?: () => { x: number; y: number; width: number; height: number } };
+  afterEach(() => { delete proto.getBBox; });
+
+  it("crops again when its labels are lettered larger, so none is cut off (#96)", () => {
+    let width = 300;
+    proto.getBBox = () => ({ x: 0, y: 0, width, height: 200 });
+    const graph = layout(SAMPLE_SPECS.altechA);
+    const { container, rerender } = render(<SlingSvg graph={graph} />);
+    width = 360;
+    rerender(<SlingSvg graph={graph} labelSize={30} />);
+    expect(container.querySelector("svg")!.getAttribute("viewBox")).toBe("-20 -16 400 232");
+  });
+
+  it("settles when the measured size flips between two values", () => {
+    let n = 0;
+    proto.getBBox = () => ({ x: 0, y: 0, width: n++ % 2 ? 301 : 300, height: 200 });
+    render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
+    // 300 x 200 with 20 spare each side and 16 above and below
+    expect(screen.getByRole("img", { name: "Sling drawing" }).getAttribute("viewBox")).toBe("-20 -16 340 232");
+  });
+
+  it("crops again once the fonts have loaded, as text changes size with them", async () => {
+    let width = 300, loaded!: () => void;
+    proto.getBBox = () => ({ x: 0, y: 0, width, height: 200 });
+    const ready = new Promise<void>((r) => { loaded = r; });
+    Object.defineProperty(document, "fonts", { configurable: true, value: { status: "loading", ready } });
+    try {
+      render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
+      width = 400;
+      await act(async () => { loaded(); await ready; });
+      expect(screen.getByRole("img", { name: "Sling drawing" }).getAttribute("viewBox")).toBe("-20 -16 440 232");
+    } finally {
+      delete (document as unknown as { fonts?: unknown }).fonts;
+    }
+  });
+
+  it("crops a drawing that was hidden once it is shown, and then stops measuring", () => {
+    // A sling off screen is display: none, so it measures 0 x 0; the browser reports its size when it is shown.
+    let hidden = true, n = 0, watching = 0, resized = () => {};
+    proto.getBBox = () => (hidden ? { x: 0, y: 0, width: 0, height: 0 } : { x: 0, y: 0, width: n++ % 2 ? 301 : 300, height: 200 });
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(cb: () => void) { resized = cb; }
+      observe() { watching++; }
+      disconnect() { watching--; }
+    });
+    try {
+      render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
+      hidden = false;
+      act(() => resized());
+      expect(screen.getByRole("img", { name: "Sling drawing" }).getAttribute("viewBox")).toBe("-20 -16 340 232");
+      expect(watching).toBe(0); // cropping resizes the drawing: still watching could loop
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("crops again when the drawing changes", () => {
+    let width = 300;
+    proto.getBBox = () => ({ x: 0, y: 0, width, height: 200 });
+    const { rerender } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechA)} />);
+    width = 400;
+    rerender(<SlingSvg graph={layout(SAMPLE_SPECS.holeeA)} />);
+    expect(screen.getByRole("img", { name: "Sling drawing" }).getAttribute("viewBox")).toBe("-20 -16 440 232");
   });
 });

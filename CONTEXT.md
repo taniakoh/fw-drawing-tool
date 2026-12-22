@@ -30,7 +30,7 @@ The name written beside a part on the drawing, with an arrow to it: the masterli
 How many identical finished slings to build, written on the FW as "Qty: 2 lengths" or "Qty: 1 set".
 
 **Finished length**:
-The length of a leg as written on the drawing (e.g. "4 mtr"). For wire rope it runs from the outer tip of the top-end termination to the outer tip of the bottom-end termination; fittings beyond them (shackles, hooks) are not included. For chain it runs from the masterlink to the tip of the bottom fitting, fittings included. (Both to be confirmed with C&C.)
+The length of a leg as written on the drawing (e.g. "4 mtr"). For wire rope it runs from the outer tip of the top-end termination to the outer tip of the bottom-end termination; fittings beyond them (shackles, hooks) are not included (to be confirmed with C&C). For chain it is the chain only, from its first link to its last: the top fitting (e.g. a hammerlock) and bottom fitting (e.g. a hook) are not included (C&C, 20 Dec 2026), nor is a shortening clutch (to be confirmed with C&C).
 
 **Cut length**:
 The length of wire rope taken from stock for a leg: finished length plus an allowance for each termination. Written on the FW in red with a star (e.g. "*33mtr" for all legs of one size added together). The workshop works it out and writes it by hand; the tool doesn't calculate it.

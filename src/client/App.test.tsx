@@ -577,6 +577,109 @@ describe("Printing", () => {
   });
 });
 
+describe("When a drawing can't be shown (#93)", () => {
+  // Any crash while drawing will do: here the browser fails to measure the sling. jsdom itself has no getBBox.
+  const proto = SVGElement.prototype as unknown as { getBBox?: () => { x: number; y: number; width: number; height: number } };
+  let broken: boolean;
+  beforeEach(() => {
+    broken = false;
+    proto.getBBox = () => {
+      if (broken) throw new Error("can't measure");
+      return { x: 0, y: 0, width: 300, height: 200 };
+    };
+    vi.spyOn(console, "error").mockImplementation(() => {}); // React logs the crash it caught
+  });
+  afterEach(() => { delete proto.getBBox; vi.restoreAllMocks(); });
+
+  /** A new FW, not created yet, with a Custom drawing on it: Done shows the finished drawing, which crashes. */
+  const doneInCustom = async (user: ReturnType<typeof userEvent.setup>) => {
+    start("/fw/new");
+    await user.type(await screen.findByLabelText("D/O No."), "10/0001");
+    await user.type(screen.getByLabelText("Customer"), "Singmar");
+    await user.click(screen.getByRole("button", { name: /^Custom/ }));
+    screen.getByRole("button", { name: "Chain" }).focus();
+    await user.keyboard("{Enter}");
+    broken = true;
+    await user.click(screen.getByRole("button", { name: "Done" }));
+  };
+
+  it("says so in place of the drawing, and the FW can still be created with the drawing on it", async () => {
+    const user = userEvent.setup();
+    await doneInCustom(user);
+    expect(screen.getByRole("alert").textContent).toContain("Sling A can't be shown");
+
+    await user.click(screen.getByRole("button", { name: "Create FW" }));
+    await screen.findByText(/FW-2 · version 1/);
+    const saved = fws.get(2)!.data;
+    expect(saved.customer).toBe("Singmar");
+    expect(saved.slings[0]!.drawing!.graph.legs).toHaveLength(1);
+    expect(saved.slings[0]!.drawing!.finished).toBe(true);
+  });
+
+  it("printing keeps the page and the unsaved FW, and the sheet says its drawing did not print", async () => {
+    const user = userEvent.setup();
+    broken = false;
+    start("/fw/new");
+    await user.type(await screen.findByLabelText("Customer"), "Singmar");
+    await user.click(screen.getByRole("button", { name: /^Custom/ }));
+    screen.getByRole("button", { name: "Chain" }).focus();
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    broken = true;
+    act(() => { window.dispatchEvent(new Event("beforeprint")); });
+    expect(document.querySelector(".fw-print")?.textContent).toContain("This drawing didn't print. Please print the FW again.");
+    act(() => { window.dispatchEvent(new Event("afterprint")); });
+    expect(screen.getByRole("heading", { name: /Singmar/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create FW" })).toBeTruthy();
+  });
+
+  it("a crash anywhere else on the FW says so too, and the changes can still be saved", async () => {
+    const user = userEvent.setup();
+    broken = false;
+    const altech = structuredClone(SAMPLES.find((x) => x.customer === "Altech")!);
+    const leg = altech.slings![0]!.drawing!.graph.legs[0]!;
+    const { rope } = leg;
+    // the sling strip reads the rope for its card
+    Object.defineProperty(leg, "rope", { enumerable: true, get: () => { if (broken) throw new Error("no rope"); return rope; } });
+    fws.set(1, detail(1, { ...emptyFw("2026-11-30"), doNo: "09/0974", customer: "Altech", slings: altech.slings! }));
+    start("/fw/1");
+    await user.click(await screen.findByRole("button", { name: /09\/0974/, expanded: false }));
+    await user.type(screen.getByDisplayValue("Altech"), " Pt");
+    broken = true;
+    await user.type(screen.getByDisplayValue("Altech Pt"), "e");
+    expect(screen.getByRole("alert").textContent).toContain("your changes are still here");
+    expect(screen.getByRole("alert").closest(".no-print")).toBeTruthy(); // Ctrl+P here must not put it on paper
+
+    broken = false; // saving copies the FW, which reads the rope again
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(fws.get(1)!.data.customer).toBe("Altech Pte"));
+  });
+
+  it("removing the sling that can't be shown shows the next one, not its message", async () => {
+    const user = userEvent.setup();
+    const [a, b] = SAMPLES.find((x) => x.customer === "Altech")!.slings!;
+    // only the Custom sling measures itself on screen; Guided ones have a fixed frame
+    const custom = { ...a!, drawing: { source: "custom" as const, spec: null, graph: a!.drawing!.graph, finished: true } };
+    fws.set(1, detail(1, { ...emptyFw("2026-11-30"), doNo: "09/0974", customer: "Altech", slings: [custom, b!] }));
+    broken = true;
+    start("/fw/1");
+    expect((await screen.findByRole("alert")).textContent).toContain("Sling A can't be shown");
+    await user.click(screen.getByRole("button", { name: "Remove Sling A" }));
+    await user.click(within(await screen.findByRole("alertdialog", { name: "Remove Sling A?" })).getByRole("button", { name: "Remove" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit in Custom" })).toBeTruthy();
+  });
+
+  it("Try again shows the drawing once it can be", async () => {
+    const user = userEvent.setup();
+    await doneInCustom(user);
+    broken = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit in Custom" })).toBeTruthy();
+  });
+});
+
 describe("Each sling's printed line, and removing a sling from the strip", () => {
   /** FW-2: two drawn slings (wire A, chain B), as in the staging samples. */
   const openTwo = async (user: ReturnType<typeof userEvent.setup>) => {
