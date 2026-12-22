@@ -315,7 +315,7 @@ describe("Custom drawing", () => {
     const now = screen.getByRole("slider", { name: "Leg 1 length, bottom end" });
     expect(now.getAttribute("aria-valuenow")).toBe("9.5");
     expect(document.activeElement).toBe(now);
-    expect(within(screen.getByRole("group", { name: /^Length/ })).getByText("9.5 m")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: /^Length/ })).getByText(/× 9\.5 mtr/)).toBeTruthy();
 
     // the leg's own Finished length field says the same
     const svg = screen.getByRole("img", { name: "Sling drawing" });
