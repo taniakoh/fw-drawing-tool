@@ -87,6 +87,7 @@ const Clevis = () => <g><path d="M0 -8 L12 -8 L12 8 L0 8" /><path d="M3.5 -13 L3
 /**
  * A fitting, drawn from x = 0 (joins the leg) outwards. A shackle or hook takes its shape from its type (#54): `shape`,
  * else the part's usual one (an old FW's eye, clevis or grab hook keeps its own).
+ * Where these lie is also in FITTING_DRAWN (geometry.ts), for the labels to keep off them and point at them.
  */
 export function FittingGlyph({ kind, shape }: { kind: FittingKind; shape?: Shape }) {
   switch (kind) {
@@ -383,7 +384,7 @@ function Dimension({ d, label, size, selected, cx, off = LENGTH_OFF, handles = [
           </g>
         );
       })}
-      {text}
+      {label.leaders.length ? <g className="pd-callout"><Leaders label={label} />{text}</g> : text}
     </g>
   );
 }
@@ -424,7 +425,7 @@ export const steadyViewBox = (legs: number) => (legs === 1 ? "40 70 640 135" : "
 /** A viewBox as the box labels stay in, a little in from its edges. */
 const frameBox = (viewBox: string): Box => { const [x, y, w, h] = viewBox.split(" ").map(Number) as [number, number, number, number]; return { l: x + 4, t: y + 2, r: x + w - 4, b: y + h - 2 }; };
 
-/** A fixed frame, made larger only when a label has no room in it, so that no label is cut off. */
+/** A fixed frame (steadyViewBox), made larger only when a label has no room in it, so that no label is cut off. */
 function holding(viewBox: string, labels: PlacedLabel[]) {
   const f = frameBox(viewBox), b = labels.map((l) => l.box);
   const l = Math.min(f.l, ...b.map((q) => q.l)), r = Math.max(f.r, ...b.map((q) => q.r)), t = Math.min(f.t, ...b.map((q) => q.t)), e = Math.max(f.b, ...b.map((q) => q.b));
@@ -497,7 +498,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
   const last = useRef<PlacedLabel[]>(undefined);
   const labels = useMemo(() => placeLabels(graph, { size: labelSize, apart: !!onLength, within: frame ? frameBox(frame) : undefined, was: last.current }), [graph, labelSize, !!onLength, frame]);
   useLayoutEffect(() => { last.current = onItemDown ? labels : undefined; });
-  const labelSel = (l: PlacedLabel) => (l.part === "node" ? graph.nodes.some((n) => l.id === `node ${n.id}` && isSel({ type: "node", id: n.id }))
+  const labelSel = (l: PlacedLabel) => (l.part === "node" ? !!l.node && isSel({ type: "node", id: l.node })
     : l.legs.some((id) => isSel(l.part === "top" ? { type: "end", id, which: "a" } : l.part === "bottom" ? { type: "end", id, which: "b" } : { type: "leg", id })));
   return (
     <svg ref={svgRef} className="pd-svg" viewBox={viewBox ? (onItemDown ? viewBox : holding(viewBox, labels)) : ((fit && box) || `0 0 600 ${height + 30}`)} role="img" aria-label="Sling drawing" {...svgProps}>

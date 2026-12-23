@@ -2,8 +2,10 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Shape } from "../../shared/parts";
-import { CANVAS, end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
-import { eyeDimensions, lengthDimensions } from "./geometry";
+import { addLeg, EMPTY_GRAPH } from "../../shared/custom";
+import { anchorPoint, CANVAS, end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
+import { eyeDimensions, fittingDrawn, lengthDimensions } from "./geometry";
+import { placeLabels } from "./labels";
 import { FittingGlyph, SlingSvg, steadyViewBox } from "./SlingSvg";
 
 afterEach(cleanup);
@@ -257,6 +259,69 @@ describe("eye dimensions (#51)", () => {
     for (const b of boxes) expect(b.t).toBeGreaterThan(lengthLine + 2);
     // and of the length's extension lines at the eye tips (x 70 and 530)
     for (const b of boxes) expect(b.l > 70 && b.r < 530).toBe(true);
+  });
+});
+
+describe("Length labels away from their leg (#96)", () => {
+  it("draws the arrow of a length that has no room beside its leg", () => {
+    let g = EMPTY_GRAPH;
+    for (const x of [100, 300, 500]) g = addLeg(g, "wire", { x, y: 100 }, { x, y: 400 }).graph;
+    g = { ...g, legs: g.legs.map((l, i) => ({ ...l, length: 2, rope: { ...l.rope, size: [16, 20, 24][i]! } })) };
+    const { container } = render(<SlingSvg graph={g} labelSize={24} />);
+    const placed = placeLabels(g, { size: 24 });
+    expect(placed.some((p) => p.dim?.kind === "dimension" && p.leaders.length), "a length with an arrow, or this tests nothing").toBe(true);
+    const drawn = [...container.querySelectorAll("line")].map((l) => ["x1", "y1", "x2", "y2"].map((k) => Number(l.getAttribute(k))));
+    for (const p of placed) for (const { from } of p.leaders)
+      expect(drawn.some(([x, y]) => Math.hypot(x! - from.x, y! - from.y) < 1), p.lines[0]).toBe(true);
+  });
+
+  it("keeps labels where they were when a leg is dragged in Custom", () => {
+    const g = layout(SAMPLE_SPECS.holeeA), last = g.legs.at(-1)!, free = anchorPoint(g, last.b);
+    const events = { down: () => {}, key: () => {}, set: () => {} };
+    const at = (i: number) => <SlingSvg graph={{ ...g, legs: g.legs.map((l) => (l === last ? { ...l, b: { x: free.x + i * 0.8, y: free.y - i } } : l)) }} onItemDown={() => {}} onLength={events} viewBox="0 0 600 510" />;
+    const spots = (c: Element) => [...c.querySelectorAll(".pd-label")].map((t) => t.querySelector("tspan")!).map((t) => ({ x: Number(t.getAttribute("x")), y: Number(t.getAttribute("y")) }));
+    const jumps = (fresh: boolean) => {
+      const view = render(at(0)); let was = spots(view.container), n = 0;
+      expect(was.length).toBeGreaterThan(3);
+      for (let i = 1; i <= 90; i += 3) {
+        if (fresh) { view.unmount(); view.container.remove(); }
+        const c = fresh ? render(at(i)) : (view.rerender(at(i)), view), now = spots(c.container);
+        n += now.filter((p, k) => Math.hypot(p.x - was[k]!.x, p.y - was[k]!.y) > 30).length;
+        was = now;
+        if (fresh) c.unmount();
+      }
+      return n;
+    };
+    const steady = jumps(false);
+    cleanup();
+    expect(steady).toBeLessThan(jumps(true)); // placed afresh each time, they jump about
+  }, 60_000);
+
+  it("colours a selected masterlink's label, and no other", () => {
+    const g = layout(SAMPLE_SPECS.altechB);
+    const { container } = render(<SlingSvg graph={g} selected={{ type: "node", id: g.nodes[0]!.id }} />);
+    expect([...container.querySelectorAll(".pd-label.is-sel")].map((t) => words(t).join(" "))).toEqual(["38mm masterlink assembly"]);
+  });
+});
+
+describe("Where fittings are drawn", () => {
+  it("matches the drawings: labels keep off all of a fitting, and arrows point at a part of it", () => {
+    const kinds: End[] = [end("none", "hammerlock"), end("none", "link"), end("none", "eye-hook"), end("none", "clevis-hook"), end("none", "grab-hook"), { ...end("none", "hook"), variant: { name: "", shape: "swivel" } },
+      end("none", "shackle"), { ...end("none", "shackle"), variant: { name: "", shape: "dee" } }];
+    for (const e of kinds) {
+      const { container, unmount } = render(<svg><FittingGlyph kind={e.fitting} shape={fittingShape(e)} /></svg>);
+      const n = (el: Element, k: string) => Number(el.getAttribute(k)), xs: number[] = [], ys: number[] = [];
+      for (const r of container.querySelectorAll("rect")) { xs.push(n(r, "x"), n(r, "x") + n(r, "width")); ys.push(n(r, "y"), n(r, "y") + n(r, "height")); }
+      for (const c of container.querySelectorAll("circle")) { xs.push(n(c, "cx") - n(c, "r"), n(c, "cx") + n(c, "r")); ys.push(n(c, "cy") - n(c, "r"), n(c, "cy") + n(c, "r")); }
+      for (const p of container.querySelectorAll("path")) (p.getAttribute("d")!.match(/-?[\d.]+/g) ?? []).map(Number).forEach((v, i) => (i % 2 ? ys : xs).push(v));
+      const { across, aim } = fittingDrawn(e), what = `${e.fitting} ${fittingShape(e) ?? ""}`;
+      expect(Math.min(...ys), what).toBeGreaterThanOrEqual(across[0] - 9); // a pin's end stands out further, by the leg's own end, which labels keep off anyway
+      expect(Math.max(...ys), what).toBeLessThanOrEqual(across[1] + 0.5);
+      expect(aim.along[0] >= Math.min(...xs) && aim.along[1] <= Math.max(...xs), `${what} along`).toBe(true);
+      expect(aim.across[0] >= Math.min(...ys) && aim.across[1] <= Math.max(...ys), `${what} across`).toBe(true);
+      expect(Math.max(...xs) - aim.along[1], `${what}: the end of the drawing`).toBeLessThan(2); // it reaches the far end
+      unmount();
+    }
   });
 });
 

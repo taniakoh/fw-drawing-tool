@@ -65,7 +65,10 @@ const start = (path: string) => {
 };
 /** The browser's Back button. jsdom fires popstate asynchronously. */
 const back = () => act(async () => {
+  // until it has gone back, however long that takes on a busy machine, and then for the page to act on it
+  const gone = new Promise((r) => window.addEventListener("popstate", r, { once: true }));
   history.back();
+  await gone;
   await new Promise((r) => setTimeout(r, 20));
 });
 

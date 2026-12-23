@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { addLeg, addNode, EMPTY_GRAPH } from "../../shared/custom";
 import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, withEyeSize, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
 import { eyeDimensions, legGeometry, lengthDimensions } from "./geometry";
@@ -58,6 +58,26 @@ describe("What a sling's labels name (#96)", () => {
     expect(named(reroped(client, { l2: 13 })).filter((t) => t.includes("mtr"))).toEqual(["10mm × 2.4 mtr alloy chain [l1]", "13mm × 2.4 mtr alloy chain [l2]"]);
     const four = named(reroped(SAMPLE_SPECS.altechA, { l3: 20, l4: 20 })).filter((t) => t.includes("mtr"));
     expect(four.map((t) => t.slice(0, 4))).toEqual(["16mm", "16mm", "20mm", "20mm"]);
+  });
+
+  it("names a rope that differs in anything written on its label, not only its size", () => {
+    const with1 = (spec: Spec, rope: Partial<Leg["rope"]>) => { const g = layout(spec); return { ...g, legs: g.legs.map((l, i) => (i ? { ...l, rope: { ...l.rope, ...rope } } : l)) }; };
+    const wire2: Spec = { ...SAMPLE_SPECS.altechA, legs: 2 };
+    for (const [spec, rope] of [[wire2, { construction: "6x24 FC" }], [wire2, { finish: "ungalv" }], [client, { grade: "Stainless" }], [client, { material: "wire", construction: "6x24 FC", finish: "galv" }]] as const)
+      for (const apart of [false, true]) {
+        const ropes = named(with1(spec, rope), apart).filter((t) => t.includes("mtr"));
+        expect(ropes, JSON.stringify(rope)).toHaveLength(2);
+        expect(ropes[1]!.startsWith(ropes[0]!.slice(0, 4)), JSON.stringify(rope)).toBe(true); // its size too, not "2 mtr" alone
+        expect(ropes[0]!.replace(/ \[.*/, "")).not.toBe(ropes[1]!.replace(/ \[.*/, ""));
+      }
+  });
+
+  it("takes two ropes as one when they differ only in what the other material has", () => {
+    // a chain leg keeps the construction it had as wire rope: nobody sees it, so the two legs still match
+    const g = layout(client);
+    g.legs[1] = { ...g.legs[1]!, rope: { ...g.legs[1]!.rope, construction: "6x24 FC", finish: "galv" } };
+    expect(named(g).filter((t) => t.includes("mtr"))).toEqual(["10mm × 2.4 mtr alloy chain [l1,l2]"]);
+    expect(named(g, true).filter((t) => t.includes("mtr"))).toEqual(["10mm × 2.4 mtr alloy chain [l1]", "2.4 mtr [l2]"]);
   });
 
   it("in Custom, never leaves a length on its own when the legs have different ropes", () => {
@@ -196,6 +216,61 @@ describe("Where the labels go (#96)", () => {
       }
   });
 
+  describe("on 3- and 4-sling pages, where the lettering is largest", () => {
+    /** Four legs of mixed lengths, and of mixed ropes, with small and large ends. */
+    const crowded: [string, Graph][] = [];
+    const eye = withEyeSize(end("soft-eye"), 500);
+    for (const [ends, spec] of [
+      ["soft eyes", { ...SAMPLE_SPECS.altechA, rope: { ...SAMPLE_SPECS.altechA.rope, finish: "ungalv" }, head: "masterlink", headSize: "45", headCode: "Gunnebo PO", bottoms: [eye, eye, eye, eye] }],
+      ["shackles", SAMPLE_SPECS.altechA], ["hooks", SAMPLE_SPECS.altechB],
+    ] as [string, Spec][])
+      for (const lengths of [[2, 3, 3, 2], [2, 2, 3, 3], [6, 2, 6, 6], [2, 2, 2, 2]])
+        for (const sizes of [[16, 16, 16, 16], [16, 13, 20, 16]]) {
+          const g = layout({ ...spec, lengths, lengthsPerLeg: true });
+          crowded.push([`${ends}, ${lengths.join("/")} m, ${sizes.join("/")}mm`, { ...g, legs: g.legs.map((l, i) => ({ ...l, rope: { ...l.rope, size: sizes[i]! } })) }]);
+        }
+
+    const placedAt = (size: number) => crowded.map(([name, g]) => ({ name, g, size, placed: placeLabels(g, { size }) }));
+    let all: ReturnType<typeof placedAt>;
+    beforeAll(() => { all = [19, 24].flatMap(placedAt); }, 90_000);
+
+    it("never runs an arrow through another label", () => {
+      for (const { name, size, placed } of all) {
+          for (const p of placed) for (const { from, tip } of p.leaders) for (const q of placed)
+            expect(line(from, tip).some((pt) => has(q.box, pt)), `${name} at ${size}: ${p.lines[0]} through ${q.lines[0]}`).toBe(false);
+        }
+    });
+
+    it("meets each inner leg's rope from the side with a short arrow, past one other leg at most and never the masterlink", () => {
+      for (const { name, g, size, placed } of all)
+          for (const p of placed.filter((q) => q.part === "rope" && q.arrows)) {
+            const { ux, uy } = legGeometry(g, g.legs.find((l) => l.id === p.legs[0])!), { from, tip } = p.leaders[0]!, what = `${name} at ${size}: ${p.legs}`;
+            const d = Math.hypot(tip.x - from.x, tip.y - from.y);
+            expect(Math.abs((tip.x - from.x) * uy - (tip.y - from.y) * ux) / d, what).toBeGreaterThan(0.34); // 20° or more off the leg
+            expect(d, what).toBeLessThan(220);
+            const crossed = g.legs.filter((l) => { const { A, B } = legGeometry(g, l); return l.id !== p.legs[0] && Math.min(...line(from, tip).map((q) => away(q, A, B))) < 2; });
+            expect(crossed.length, what).toBeLessThanOrEqual(1);
+            for (const n of g.nodes) expect(line(from, tip).some((q) => has({ l: n.x - 15, r: n.x + 15, t: n.y - 32, b: n.y + 30 }, q)), what).toBe(false);
+          }
+    });
+
+    it("keeps the labels round the sling, so the drawing isn't shrunk to fit them", () => {
+      for (const { name, placed } of all.filter((q) => q.size === 24)) {
+        const boxes = placed.map((p) => p.box);
+        expect(Math.max(...boxes.map((b) => b.r)) - Math.min(...boxes.map((b) => b.l)), name).toBeLessThan(860);
+      }
+    });
+  });
+
+  it("in Custom, keeps the length of a leg near the edge on the drawing area", () => {
+    const within = { l: 4, t: 2, r: 596, b: 508 };
+    for (const x of [30, 60, 300, 540, 570]) {
+      const g = addLeg(EMPTY_GRAPH, "wire", { x, y: 100 }, { x, y: 400 }).graph;
+      const p = placeLabels(g, { size: 13.5, apart: true, within }).find((q) => q.dim)!;
+      expect(p.box.l >= within.l && p.box.r <= within.r, `x ${x}: ${JSON.stringify(p.box)}`).toBe(true);
+    }
+  });
+
   /** Four chain legs with a different hook each, of different lengths. */
   const hooks = (() => {
     const ends: End[] = [end("none", "eye-hook", "16"), { ...end("none", "hook", "16"), variant: { name: "Swivel hoist", shape: "swivel" } }, end("none", "grab-hook", "16"), end("none", "clevis-hook", "16")];
@@ -246,7 +321,7 @@ describe("Where the labels go (#96)", () => {
         }
       }
     expect(jumps).toBeLessThanOrEqual(18); // nine drags: about two each, when a label's place is taken
-  });
+  }, 90_000); // over a thousand placements: well inside the usual limit, but not on a busy machine
 
   it("in Custom, gives a length an arrow when it would sit as near another leg as its own (Ho Lee A)", () => {
     const g = SLINGS.holeeA!;

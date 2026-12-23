@@ -3,7 +3,7 @@
  * Pure functions, no UI. Terms follow CONTEXT.md. Shapes carried over from the prototype (branch prototype/drawing).
  */
 
-import { PART_LISTS, ropeSizeList, variantTitle, type Shape, type Unit, type VisibleLists, type VisibleVariant } from "./parts.js";
+import { PART_LISTS, ropeSizeList, VARIANT_PARTS, variantTitle, type Shape, type Unit, type VisibleLists, type VisibleVariant } from "./parts.js";
 import { linkText, suggestLink } from "./masterlinks.js";
 
 type RopeSizeList = ReturnType<typeof ropeSizeList>;
@@ -769,7 +769,7 @@ const USUAL_SHAPE: Partial<Record<FittingKind, Shape>> = { shackle: "bow", hook:
 /** How a shackle or hook is drawn: its type's shape, else its part's usual one. Undefined for a hammerlock or link. */
 export const fittingShape = (e: Pick<End, "fitting" | "variant">): Shape | undefined => e.variant?.shape ?? USUAL_SHAPE[e.fitting];
 /** Whether an end's fitting is drawn as a hook, whose bowl hangs to one side. */
-export const isHook = (e: Pick<End, "fitting" | "variant">) => (["eye", "clevis", "swivel", "grab"] as (Shape | undefined)[]).includes(fittingShape(e));
+export const isHook = (e: Pick<End, "fitting" | "variant">) => (VARIANT_PARTS.hook.shapes as (Shape | undefined)[]).includes(fittingShape(e));
 /** A fitting's name: "Shackle Bow SP", "Safety eye Bk hook", "Shackle ?" before a type is picked; "Hammerlock", or an old FW's "Eye hook". */
 export function fittingName(e: Pick<End, "fitting" | "variant">): string {
   const part = variantPartOf(e.fitting);
