@@ -49,7 +49,7 @@
 .fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text { flex: 0 0 62mm; justify-content: flex-end; }
 .fw-print__drawing { flex: 1; min-height: 0; display: flex; justify-content: center; }
 .fw-print__drawing .pd-svg { width: 100%; height: 100%; max-height: 100%; color: #000; }
-.fw-print__drawing .pd-svg .pd-label--quiet { opacity: 1; }
+.fw-print__missing { align-self: center; font-size: 12pt; font-weight: 700; }
 .fw-print__desc { margin: 0; font-size: 9.5pt; white-space: pre-wrap; }
 .fw-print__qty { font-weight: 700; white-space: nowrap; }
 .fw-print__materials { border-collapse: collapse; font-size: 8pt; width: 100%; }
@@ -57,11 +57,8 @@
 .fw-print__materials td:last-child { text-align: right; white-space: nowrap; padding-left: 2mm; font-weight: 700; }
 .fw-print__mnote { font-size: 7pt; }
 .fw-print__cut { margin: 1mm 0 0; font-size: 9.5pt; font-weight: 700; }
-/* Labels drawn larger where the part has room, so they read at print size. Quarters keep the drawing's own size:
-   larger labels collide there (part drawings are being redrawn for print in #27). */
-.fw-print__body--whole .pd-svg text, .fw-print__body--halves .pd-svg text { font-size: 19px; }
+/* An eye's size, larger where the drawing has room. The labels' size is set by FwPrint, which also places them by it. */
 .fw-print__body--whole .pd-svg .pd-len, .fw-print__body--halves .pd-svg .pd-len { font-size: 22px; }
-.fw-print__body--whole .pd-svg .pd-label--quiet, .fw-print__body--halves .pd-svg .pd-label--quiet { font-size: 17px; }
 /* Quarters are small: tighter type so drawing, materials and the blank all fit. */
 .fw-print__body--quarters .fw-print__sling { padding: 2mm; }
 .fw-print__body--quarters .fw-print__desc { font-size: 8pt; }

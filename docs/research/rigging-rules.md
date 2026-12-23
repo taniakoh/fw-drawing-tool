@@ -7,7 +7,7 @@ Each section marks what is **Standard** (set by a standard, a regulator or a man
 ## Summary
 
 - **Cut length is a shop rule.** No standard or catalogue publishes "rope to cut per termination". Standards only fix the eye geometry (soft eye length at least 15 d is common practice), the finished-length tolerance (2 d or 1 %) and the minimum free rope between ferrules (20 d). C&C's four samples fit "eye length 15 d + ferrule about 4.5 d per eye, round the total up to whole metres" in three of four cases; the 500 mm soft-eye case fits "2 × eye length per eye". The tool needs C&C's own table.
-- **Finished length** is measured bearing point to bearing point (EN 13414-1), which matches the FW's finished length.
+- **Finished length** is measured bearing point to bearing point (EN 13414-1), which matches the FW's finished length for wire rope. **Not for chain:** C&C measure a chain leg over the chain only (20 Dec 2026, [#98](https://github.com/taniakoh/fw-drawing-tool/issues/98)); see `CONTEXT.md`.
 - **Ferrules** follow EN 13411-3. In practice the ferrule size number equals the nominal rope diameter, with maker-specific exceptions. Ferrule length is about 4.5 d (P type) or 5 to 6 d (PK type, tapered).
 - **Thimbles**: EN 13411-1 (plate thimbles for slings, ropes 8 to 60 mm), EN 13411-9 (solid thimbles; replaced DIN 3091), DIN 6899 (light/medium/heavy thimbles), ISO 2262 (nominal size = rope diameter; use the next size up for odd rope sizes). JIS B2802 not reached.
 - **Masterlinks** are picked from the maker's table by grade, chain size and number of legs (e.g. Crosby A-342, A-1343). Master link WLL must be at least the sling's WLL. 3- and 4-leg slings take a masterlink assembly (master link plus two intermediate links).
@@ -19,7 +19,7 @@ Each section marks what is **Standard** (set by a standard, a regulator or a man
 
 ### Standard
 
-- **Length definition.** Sling length is "measured between the bearing points of the sling" (endless: circumference). EN 13414-1, as reproduced by [Certex UK](https://www.certex.co.uk/steel-wire-rope-sling-properties) and [Mennens](https://www.mennens.nl/en/lifting-knowhow/file-steel-wire-rope/technical-specifications-of-wire-rope-slings). This is the FW's **Finished length**.
+- **Length definition.** Sling length is "measured between the bearing points of the sling" (endless: circumference). EN 13414-1, as reproduced by [Certex UK](https://www.certex.co.uk/steel-wire-rope-sling-properties) and [Mennens](https://www.mennens.nl/en/lifting-knowhow/file-steel-wire-rope/technical-specifications-of-wire-rope-slings). This is the FW's **Finished length** for wire rope; for chain C&C measure the chain only (#98).
 - **Soft eye size.** Peripheral length of a soft eye at least 4 rope lay lengths (EN 13414-1, via Certex UK). Eye length h at least 15 d is stated as Certex's and Mennens' own standard practice, and the Talurit T/TKH ferrule datasheet says h must be at least 15 × D ([Talurit datasheet listing, Certex](https://www.certex.dk/en/lifting-equipment/steel-wire-ropes-and-accessories/wire-rope-clips/ferrule-tkh-talurit-r-p424506); the datasheet PDF itself returned 404 when fetched, the rule is from the search extract). A US catalogue figure is 8 d wide × 16 d long.
 - **Minimum free rope** between the inner ends of ferrules: 20 d (ferrule-secured), 15 d (spliced); endless: 3 × pressed ferrule length (Certex UK, Mennens, citing EN 13414-1).
 - **Length tolerance** (whichever is greater): ferrule-secured single leg ±2 d or ±1 %; multi-leg, each leg ±2 d or ±1 %, leg-to-leg difference 1.5 d or 0.5 %; matched sets 1 d or 0.5 %; spliced ±4 d or ±2 % (Certex UK, Mennens).
@@ -113,13 +113,13 @@ The 26 mm sample does not fit: 500 mm eye + about 117 mm ferrule per eye gives a
 | G100 | 1.4 | 1.9 | 2.5 | 4.0 | 6.7 | 10 | 12.5 | 16 | 19 | 26.2 | 40 |
 
 - Fittings (hammerlock/connecting links, clevis hooks, grab hooks, master links) must match the chain's **grade and size**; makers sell them by chain size, marked with grade (e.g. Gunnebo C-grab, clevis safety hook GBK, latch hook EGKN, master link MF in the 3/4-leg tables on Crosby p. 147). The EN series for G8 components is EN 1677 (not fetched; titles from general knowledge).
-- **Chain leg length**: Gunnebo lists a "total components length" (e.g. 13 mm 3-leg with safety hooks 604 mm). For chain, the cut chain length = finished length − components length; it is not "plus an allowance" as with wire rope.
+- **Chain leg length**: Gunnebo lists a "total components length" (e.g. 13 mm 3-leg with safety hooks 604 mm). Where a sling's length includes its fittings, the cut chain length = that length − components length; it is not "plus an allowance" as with wire rope. **C&C's finished length doesn't include them** ([#98](https://github.com/taniakoh/fw-drawing-tool/issues/98)), so don't subtract the fittings from the length on an FW.
 - Choke hitch: reduce WLL by 20 %. Do not galvanise or acid-treat G80/G100 chain ([Weissenfels G8/G10 sheet](https://cdn.shopify.com/s/files/1/1145/4164/files/Grade-8-10-Chain-Slings-2.pdf)).
 
 ### Questions for the technical manager
 
 - Which grades and brands C&C stocks (G80, G100, both?), and whether a G80 fitting may ever go on G100 chain (standard answer: no, derate to the lower grade).
-- Does C&C cut chain to finished length minus fitting length, and which fittings' lengths does it use?
+- ~~Does C&C cut chain to finished length minus fitting length, and which fittings' lengths does it use?~~ Superseded by #98: the finished length is the chain only. Still open: is a shortening clutch inside it?
 - Hammerlock or clevis connection at the top: which is default?
 
 ## 6. WLL by leg count and angle
