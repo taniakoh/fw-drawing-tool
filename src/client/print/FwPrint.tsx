@@ -49,7 +49,7 @@ export function FwPrint({ data, fwLabel }: { data: FwData; fwLabel: string }) {
         </div>
       </div>
       <div className="fw-print__foot">
-        {/* Only the requestor is filled in here; the rest are signed on paper. */}
+        {/* Only the requestor is filled in here; the rest are filled in on paper. */}
         <div>Requestor: {data.requestor.length > LONG_NAME ? <span className="fw-print__long"><V>{data.requestor}</V></span> : <V>{data.requestor}</V>}</div>
         <div>Approving Manager*:</div>
         <div>Received &amp; Passed Out By*:</div>

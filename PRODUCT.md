@@ -24,7 +24,7 @@ Built around C&C's own paper form (Form 2026/10) and workshop habits: Guided que
 
 ## Operating Context
 
-- Each FW has a D/O No., customer, date and required-by, test ticks (MOM Test, In-House Test, Supplier Item(s), Tag Only), one or more slings with quantities, a requestor, and four boxes signed on paper (Approving Manager, Received & Passed Out By, Rigger, QC).
+- Each FW has a D/O No., customer, date and required-by, test ticks (MOM Test, In-House Test, Supplier Item(s), Tag Only), one or more slings with quantities, a requestor, and four boxes filled in on paper (Approving Manager, Received & Passed Out By, Rigger, QC).
 - Staff pick **Guided** or **Custom** for each sling. Guided asks one question at a time with selection buttons.
 - The printed FW must stay exactly like the paper form (A4, bilingual footer). Screen design changes never change the print.
 - Every save is a new version; old versions can be restored.

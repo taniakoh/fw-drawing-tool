@@ -47,6 +47,8 @@
 .fw-print__body--whole .fw-print__sling:not(.fw-print__sling--strip), .fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) { flex-direction: row; gap: 4mm; }
 .fw-print__body--whole .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text,
 .fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text { flex: 0 0 62mm; justify-content: flex-end; }
+/* Half the height, so a wider column: a long description and materials list would otherwise run off its top (#94). */
+.fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text { flex-basis: 87mm; }
 .fw-print__drawing { flex: 1; min-height: 0; display: flex; justify-content: center; }
 .fw-print__drawing .pd-svg { width: 100%; height: 100%; max-height: 100%; color: #000; }
 .fw-print__missing { align-self: center; font-size: 12pt; font-weight: 700; }

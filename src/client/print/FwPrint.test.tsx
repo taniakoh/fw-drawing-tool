@@ -119,6 +119,10 @@ describe("Printed FW", () => {
     expect(box(requestor).querySelector(".fw-print__long")).not.toBeNull();
     cleanup();
     expect(box("Terrence").querySelector(".fw-print__long")).toBeNull();
+    cleanup();
+    expect(box("Terrence Lim Boon Hu").querySelector(".fw-print__long")).toBeNull(); // 20 characters
+    cleanup();
+    expect(box("Terrence Lim Boon Hua").querySelector(".fw-print__long")).not.toBeNull(); // 21
   });
 
   it("prints the same materials lines as the screen, for Guided and Custom drawings", () => {
