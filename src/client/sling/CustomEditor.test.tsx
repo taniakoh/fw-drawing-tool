@@ -20,11 +20,14 @@ function Harness({ start = { description: "", quantity: "" } }: { start?: SlingD
   return <ConfirmProvider><SlingEditor label="Sling A" sling={sling} onChange={(s) => { latest = s; setSling(s); }} /></ConfirmProvider>;
 }
 type User = ReturnType<typeof userEvent.setup>;
-/** Type into a part list Picker and leave it: what is typed is picked (from the list, or as not stock). */
+/**
+ * Fill in a part list Picker and leave it: what is filled in is picked (from the list, or as not stock). Pasted, not
+ * typed: every key press redraws the editor and its open list, which on a busy machine took long tests past their limit.
+ */
 async function pick(user: User, name: string, text: string) {
   const box = screen.getByRole("combobox", { name });
-  await user.clear(box);
-  await user.type(box, text);
+  await user.clear(box); // this puts the cursor in it too
+  await user.paste(text);
   await user.click(document.body);
 }
 const finishedGuided = (spec: Spec = SAMPLE_SPECS.singmar, quantity = "2 lengths"): SlingDraft =>
