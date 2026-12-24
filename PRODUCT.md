@@ -12,7 +12,7 @@ web
 - **Technical / Approving Manager:** checks and signs the printed FW before work starts.
 - **Workshop and QC:** build from the printed FW, write the cut length by hand. They read the paper, not the screen.
 
-Devices are not decided yet: design for office computers first and keep every screen usable on a tablet-sized screen.
+Requestors use office computers and tablets. Every task has to work by touch as well as by mouse and keyboard, including dragging in Custom.
 
 ## Product Purpose
 
@@ -27,16 +27,20 @@ Built around C&C's own paper form (Form 2026/10) and workshop habits: Guided que
 - Each FW has a D/O No., customer, date and required-by, test ticks (MOM Test, In-House Test, Supplier Item(s), Tag Only), one or more slings with quantities, a requestor, and four boxes filled in on paper (Approving Manager, Received & Passed Out By, Rigger, QC).
 - Staff pick **Guided** or **Custom** for each sling. Guided asks one question at a time with selection buttons.
 - The printed FW must stay exactly like the paper form (A4, bilingual footer). Screen design changes never change the print.
-- Every save is a new version; old versions can be restored.
+- The printed FW carries each sling's drawing and quantity, not its description, materials list or a cut-length blank. The materials list stays on screen and goes out as a separate Excel file (C&C, 20 Dec 2026; not on main yet: #95 and #97).
+- Every save is a new version; old versions can be restored. Deleting an FW removes it and all its versions for good, after asking first (ADR 0003).
+- Printing a saved FW records which version was printed. Editing it afterwards warns staff to print again and replace the paper in the workshop; it never locks.
+- Staff keep the part lists (sizes, codes and Variants) up to date themselves: anyone can add, rename or hide an entry, and saved FWs don't change. A part that isn't listed can be typed in and is flagged "Not on list".
 - Vocabulary is in `CONTEXT.md`.
 
 ## Capabilities and Constraints
 
 - Runs on C&C's own Windows server with no internet at runtime (ADR 0001): fonts and assets must be bundled, never loaded from a CDN.
-- No logins; everyone can see every FW.
+- No logins; everyone can see, edit and delete every FW.
 - Rule notes warn or suggest but never block saving or printing; notes show on screen only.
 - Screens are English only. The printed form keeps its English/Chinese footer.
-- Undecided: whether a workshop tablet or phones will be used.
+- The tool doesn't calculate cut lengths, show a sling's WLL, take digital approval or QC sign-off, or link to stock. The workshop works out cut lengths; signing and QC stay on paper.
+- Undecided: the Excel file's layout (one per FW or a running sheet, which columns) and where the workshop writes the cut length once its blank is gone.
 
 ## Brand Commitments
 
@@ -45,6 +49,7 @@ C&C International Trading Pte Ltd, "Cables & Chains". The screen design follows 
 ## Evidence on Hand
 
 - Four real FWs and a reference sling picture: `docs/source/worksheets/`, transcribed in `docs/source/sample-worksheets.md`.
+- C&C's current paper form, Rev 4 (Form 2026/10): `docs/source/template-fw-rev4.pdf`.
 - C&C's requirements spreadsheet and part pictures: `docs/source/`.
 - Drawing prototype (Guided / Custom): branch `prototype/drawing`.
 - No customer testimonials or usage data exist; don't invent any.
