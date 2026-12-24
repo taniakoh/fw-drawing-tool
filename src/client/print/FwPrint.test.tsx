@@ -173,6 +173,18 @@ describe("Printed FW", () => {
     for (const part of parts(printed(fwWith(slings)))) expect(part.querySelector(".fw-print__desc")).toBeNull();
   });
 
+  it("leaves off a line Guided wrote with a missing size as 0mm, and shows ? on the drawing (#95)", () => {
+    const spec: Spec = { ...SAMPLE_SPECS.altechB, rope: { ...SAMPLE_SPECS.altechB.rope, size: 0 } };
+    const now = drawn(spec, "1 set"), before = { ...now, description: now.description.replace("?mm", "0mm") };
+    expect(before.description).toContain("0mm");
+    for (const s of [now, before]) {
+      const [a] = parts(printed(fwWith([s])));
+      expect(a!.querySelector(".fw-print__desc")).toBeNull();
+      expect(a!.querySelector("svg")!.textContent).toContain("?mm ×");
+      cleanup();
+    }
+  });
+
   it("leaves off the line Guided wrote once every leg is deleted in Custom, and keeps a typed one (#95)", () => {
     const own = drawn(SAMPLE_SPECS.singmar, "2 lengths");
     const erased: SlingDraft = { ...own, drawing: { source: "custom", spec: SAMPLE_SPECS.singmar, graph: { nodes: [], legs: [] }, finished: true } };
