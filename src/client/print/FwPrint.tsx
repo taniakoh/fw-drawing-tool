@@ -1,4 +1,4 @@
-// The printed FW: one A4 page laid out like C&C's paper form (Form 2026/06).
+// The printed FW: one A4 page laid out like C&C's paper form (Form 2026/10, "Rev 4").
 // Print only. The screen editor never prints; this sheet is all the printer sees.
 import { TEST_TICKS, type FwData, type SlingDraft } from "../../shared/fw";
 import { materials } from "../../shared/sling";
@@ -17,6 +17,9 @@ const fmtTime = (t: string) => {
 /** How the drawing box splits: the whole box for one sling, halves for two, quarters for three or four. */
 export const printSplit = (slings: number) => (slings <= 1 ? "whole" : slings === 2 ? "halves" : "quarters");
 
+/** Requestor names longer than this print smaller, to fit their sign-off box. */
+const LONG_NAME = 20;
+
 /** The drawing labels' lettering, in drawing units: larger in quarters, where a drawing prints smallest. */
 const LABEL_SIZE = { whole: 22, halves: 19, quarters: 24 };
 
@@ -27,7 +30,7 @@ export function FwPrint({ data, fwLabel }: { data: FwData; fwLabel: string }) {
     <section className="fw-print" aria-hidden="true">
       <p className="fw-print__ver">{fwLabel}</p>
       <h1 className="fw-print__company">C &amp; C International Trading Pte Ltd</h1>
-      <div className="fw-print__title"><strong>Internal Fabrication Worksheet</strong><strong>Form: 2026/06</strong></div>
+      <div className="fw-print__title"><strong>Internal Fabrication Worksheet</strong><strong>Form: 2026/10</strong></div>
       <div className="fw-print__head">
         <div><b>Date:</b> <V>{fmtDate(data.date)}</V></div>
         <div><b>D/O No:</b> <V>{data.doNo}</V></div>
@@ -44,13 +47,16 @@ export function FwPrint({ data, fwLabel }: { data: FwData; fwLabel: string }) {
         <div className="fw-print__slings">
           {slings.map((s, i) => <PrintSling key={i} sling={s} labelSize={LABEL_SIZE[split]} />)}
         </div>
-        <div className="fw-print__qc"><b>QC</b><span>Item/ Size</span><span>Quantity / Others</span></div>
       </div>
       <div className="fw-print__foot">
-        <div><b>Requestor:</b> <V>{data.requestor}</V></div>
-        <div><b>Approving Manager*:</b></div>
+        {/* Only the requestor is filled in here; the rest are filled in on paper. */}
+        <div>Requestor: {data.requestor.length > LONG_NAME ? <span className="fw-print__long"><V>{data.requestor}</V></span> : <V>{data.requestor}</V>}</div>
+        <div>Approving Manager*:</div>
+        <div>Received &amp; Passed Out By*:</div>
+        <div>Rigger:</div>
+        <div>QC:</div>
       </div>
-      <p className="fw-print__note">*Must see Manager’s signature before start work, 必须看到有经理的签名才可以始工.</p>
+      <p className="fw-print__note">*Must see signature before start work, 必须看到有经理的签名才可以始工.</p>
     </section>
   );
 }
