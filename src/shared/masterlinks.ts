@@ -91,7 +91,8 @@ function byRange<T>(rows: T[], range: (r: T) => Range, mm: number): T | undefine
 
 /**
  * The usual link for a head of this kind on this many legs of this rope or chain. A masterlink for 1 or 2 legs, an
- * assembly for 3 or 4; anything else, or a size, construction or grade the tables don't cover, gets none.
+ * assembly for 3 or 4; anything else, or a size or grade the tables don't cover, gets none. A wire rope
+ * construction the tables don't name still gets one, by its core (docs/research/clips-and-masterlinks.md, 2.1).
  */
 export function suggestLink(kind: NodeKind, legs: number, rope: RopeSpec): LinkSuggestion | undefined {
   const mm = rope.size;

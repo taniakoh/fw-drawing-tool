@@ -5,10 +5,11 @@ import { Button } from "./ui/controls";
 import { Icon } from "./ui/Icon";
 import { SlingEditor } from "./sling/SlingEditor";
 import { FwBar } from "./FwBar";
-import { FwPrint } from "./print/FwPrint";
+import { FwPrint, printedParts } from "./print/FwPrint";
 import { RowMenu, useConfirm, type ConfirmOpts } from "./ui/aria";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { useScreenEscape } from "./ui/escape";
+import { useWheelKeepsNumbers } from "./ui/wheel";
 import { UiKit } from "./ui/UiKit";
 import { PartSheet } from "./sling/PartSheet";
 import { hrefOf, useRoute } from "./route";
@@ -16,7 +17,7 @@ import { envLabel } from "./env";
 import { PartListsProvider } from "./parts";
 import { PartListsPage } from "./PartListsPage";
 import { drawingStamps } from "../shared/sling";
-import { emptyFw, MAX_SLINGS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
+import { emptyFw, MAX_SLINGS, unfinishedSlings, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmtStamp = (iso: string) =>
@@ -31,6 +32,7 @@ export function App() {
 }
 
 function Screens() {
+  useWheelKeepsNumbers();
   const confirm = useConfirm();
   // What to ask before leaving the open FW: null when nothing is unsaved. The FW editor keeps it current,
   // so every way out (Cancel/Close, Esc, the C&C mark, Back) asks the same question.
@@ -221,11 +223,13 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
   // Printing a saved FW with no unsaved changes records which version was printed and when (Print, or Ctrl+P).
   // The browser doesn't say whether the print dialog was cancelled, so opening it counts as printing.
   const [printing, setPrinting] = useState<string | null>(null);
+  /** Print was used here, so unfinished slings are named even while changes are unsaved (Ctrl+P works then too). */
+  const [printTried, setPrintTried] = useState(false);
   const printFrom = useRef({ fw, dirty });
   printFrom.current = { fw, dirty };
   useEffect(() => {
     const before = () => {
-      flushSync(() => setPrinting(new Date().toISOString()));
+      flushSync(() => { setPrinting(new Date().toISOString()); setPrintTried(true); });
       const { fw: f, dirty: d } = printFrom.current;
       if (f && !d) api.print(f.id, f.currentVersion).then((next) => setFw((cur) => (cur?.id === next.id ? next : cur)), () => {});
     };
@@ -388,6 +392,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     <main className="page editor">
       {actionError && <p className="ui-note ui-note--warn action-error no-print" role="alert"><Icon name="warn" /><span>{actionError}</span></p>}
       {fw && <PrintedNote fw={fw} dirty={dirty} />}
+      {((fw && !dirty) || printTried) && <UnfinishedNote slings={data.slings} />}
       <div className="layout no-print">
         <section className="sheet">
           <div className="body">
@@ -436,11 +441,22 @@ export function PrintedNote({ fw, dirty }: { fw: FwDetail; dirty: boolean }) {
   return <p className="ui-note ui-note--warn printed-note no-print" role="status"><Icon name="print" /><span>{text}</span></p>;
 }
 
+/** Under Print: the slings whose drawing the printed page leaves out. It shows once the FW is saved, when Print can be
+ *  used, or after a Ctrl+P. A reminder only: it never blocks printing, and never prints. */
+function UnfinishedNote({ slings }: { slings: FwData["slings"] }) {
+  const names = unfinishedSlings(slings).map(letter);
+  if (!names.length) return null;
+  const text = names.length === 1
+    ? `Sling ${names[0]} isn't finished, so its drawing won't print.`
+    : `Slings ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} aren't finished, so their drawings won't print.`;
+  return <p className="ui-note ui-note--warn printed-note no-print" role="status"><Icon name="warn" /><span>{text}</span></p>;
+}
+
 /** The bottom strip: one short card per sling (letter, status, spec line), plus Add sling. Screen only.
  *  An FW holds up to four slings (they share one A4 page), so Add sling gives way to a message at four. */
-/** The line printed beside a sling's drawing on the paper FW. It appears once there is a drawing (Guided writes it on
- *  Finish), shown as it will print with an Edit button; quantity is set on the Materials list, not here. A sling
- *  that only has typed text (no drawing) keeps both fields so that text stays editable. */
+/** The sling's printed line. It appears once there is a drawing (Guided writes it on Finish), with an Edit button, and
+ *  says whether it prints: the line Guided wrote doesn't (#95). Quantity is set on the Materials list, not here. A
+ *  sling that only has typed text (no drawing) keeps both fields so that text stays editable. */
 function PrintedLine({ sling, onDescription, onQuantity }: { sling: FwData["slings"][number]; onDescription: (v: string) => void; onQuantity: (v: string) => void }) {
   const [editing, setEditing] = useState(false);
   const textOnly = !sling.drawing;
@@ -448,13 +464,14 @@ function PrintedLine({ sling, onDescription, onQuantity }: { sling: FwData["slin
   const desc = sling.description.trim();
   const qty = sling.quantity.trim();
   const writing = editing || !desc;
+  const { graph, text } = printedParts(sling);
   return (
     <div className="panel__section printed-line">
-      <h3 className="panel__label no-print">Printed line</h3>
+      <h3 className="panel__label no-print">{text ? "Printed line" : "Line, not printed"}</h3>
       {writing ? (
         <div className="printed-line__edit">
           <textarea aria-label="Printed line" aria-describedby="printed-line-hint" value={sling.description} autoFocus={editing}
-            onChange={(e) => onDescription(e.target.value)} placeholder="e.g. 16mm 6x36 IWRC 4-leg sling, 2 m, thimble eyes" />
+            onChange={(e) => onDescription(e.target.value)} placeholder="e.g. Tag in red, pack each set separately" />
           {editing && desc && <Button onClick={() => setEditing(false)}>Done</Button>}
         </div>
       ) : (
@@ -464,7 +481,9 @@ function PrintedLine({ sling, onDescription, onQuantity }: { sling: FwData["slin
         </div>
       )}
       <p className="printed-line__hint muted" id="printed-line-hint">
-        Prints beside the drawing on the FW.{sling.drawing?.source === "guided" ? " Guided writes it when you finish; edit it to say something else." : ""}
+        {!text && !graph ? "No drawing prints for this sling yet. Write here what to build, and it prints."
+          : !text ? "Not printed: the FW has the drawing, its heading and the quantity. Write here anything the drawing doesn’t show, and it prints."
+          : graph ? "Prints above the drawing on the FW, under the heading." : "Prints on the FW."}
       </p>
       {textOnly && <label className="qty">Qty <input value={sling.quantity} onChange={(e) => onQuantity(e.target.value)} placeholder="2 lengths" /></label>}
     </div>

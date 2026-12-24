@@ -204,6 +204,8 @@ General rules (from `rigging-rules.md` section 4 and the maker pages below):
 
 ## 2.1 Wire rope slings: link by legs and rope size
 
+**Which constructions the Pewag tables are for (#99).** Same catalogue, pp. 6-7: its EN 13414-1 load tables are for ferrule-secured eyes in grade 1770 rope of classes 6x19 and 6x36 (fibre core), and 6x19, 6x36 and 8x36 (steel core). The link tables on pp. 11-13 assign links "according to EN 13414-1". So they don't state a link for 4x39, 6x7, 6x12, 7x7, 7x19, 19x7 or 35x7, and 8x26 isn't named either. **Decided 22 Dec 2026:** the tool still suggests a link for all of these, by "FC" or "IWRC" in the name. **To ask C&C:** whether that is right for them, above all 19x7 and 35x7 (rotation-resistant).
+
 ### Pewag AW master link, 1- and 2-leg wire rope slings. Standard (maker table)
 
 Source: [Pewag "Wire rope fittings" catalogue EN 2026, pp. 11-13](https://shop.pewag.com/downloads/download/catalogue-wire-rope-fittings-en-2026). EN 1677-4, WLL at 5:1 for wire rope slings. Rope assignment "according to EN 13414-1", including the matching thimbles (EN 13411-1, DIN 6899 form B). d = bar diameter.

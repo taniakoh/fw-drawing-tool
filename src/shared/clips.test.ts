@@ -18,9 +18,10 @@ const items = (s: Spec) => materials(layout(s), s.qty).map((m) => [m.item, m.qty
 describe("Picking a clipped eye", () => {
   it("takes 3 clips of the rope's finish and size", () => {
     expect(clipped().top.clips).toEqual({ count: 3, type: "GALVD", size: "16" });
-    // S/S 304 rope gets S/S 304 clips; ungalv shares galv's
+    // S/S 304 rope gets S/S 304 clips; ungalv and PVC Coated share galv's
     expect(clipped("S/S 304").top.clips).toEqual({ count: 3, type: "S/S 304", size: "16" });
     expect(clipped("ungalv").top.clips?.type).toBe("GALVD");
+    expect(clipped("PVC Coated").top.clips?.type).toBe("GALVD");
   });
 
   it("flags a clip size its type doesn't come in as not stock", () => {

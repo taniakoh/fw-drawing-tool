@@ -5,7 +5,7 @@ A tool for C&C International Trading Pte Ltd to draw wire rope and chain slings 
 ## Language
 
 **Fabrication Worksheet (FW)**:
-The printed instruction for the workshop to build one or more sling assemblies for a customer order. Carries the date, D/O No., customer, required-by date and time, test ticks, the drawing, quantities, the requestor, and four boxes filled in on paper: Approving Manager, Received & Passed Out By, Rigger and QC.
+The printed instruction for the workshop to build one or more sling assemblies for a customer order. Carries the date, D/O No., customer, required-by date and time, test ticks, the drawing of each sling with its Heading and quantity, the requestor, and four boxes filled in on paper: Approving Manager, Received & Passed Out By, Rigger and QC. The materials list and cut length are not printed on it.
 _Avoid_: job sheet, work order
 
 **D/O No.**:
@@ -33,7 +33,7 @@ One assembly drawn on an FW: one or more legs of wire rope or chain, with their 
 One length of wire rope or chain in a sling. A sling has 1, 2, 3 or 4 legs, or an irregular layout ("Others").
 
 **Part label**:
-The name written beside a part on the drawing, with an arrow to it: the masterlink, a top or bottom fitting, a shortening clutch. Matching parts share one label; parts that differ each get their own. The wire rope's or chain's label ("10mm × 2.4 mtr alloy chain") carries the length, so it stands beside the length's measuring line, or has an arrow to that line. When legs have a label each, every leg has its own measuring line, an inner leg's closer to its leg. Legs share it only when they match in both length and rope; otherwise every leg has its own. When all the legs have one rope, a sling with inner legs shows its size and material once, on an outer leg, and only the length ("2.4 mtr") on the others. In Custom every leg always has its own label, and there a leg that matches an earlier one also shows only its length.
+The name written beside a part on the drawing, with an arrow to it: the masterlink, a top or bottom fitting, a shortening clutch, a clipped eye's clips ("3 clips per eye" / "16mm GALVD"), and any other Termination but a thimble eye, soft eye or plain end ("solid thimble"). A size not picked yet shows as "?" ("?mm masterlink"). Matching parts share one label; parts that differ each get their own. The wire rope's or chain's label ("10mm × 2.4 mtr alloy chain") carries the length, so it stands beside the length's measuring line, or has an arrow to that line. When legs have a label each, every leg has its own measuring line, an inner leg's closer to its leg. Legs share it only when they match in both length and rope; otherwise every leg has its own. When all the legs have one rope, a sling with inner legs shows its size and material once, on an outer leg, and only the length ("2.4 mtr") on the others. In Custom every leg always has its own label, and there a leg that matches an earlier one also shows only its length.
 
 **Sling quantity**:
 How many identical finished slings to build, written on the FW as "Qty: 2 lengths" or "Qty: 1 set".
@@ -56,7 +56,7 @@ The strength class of an alloy chain (e.g. G80, G100). Not chosen on an FW while
 
 **Termination**:
 What finishes one end of a wire rope leg: soft eye, thimble eye, clipped eye, solid thimble, closed or open spelter socket, fused and tapered (plain, with nut, with padeye, with loop), seizing, stopper or plain.
-Each leg has a **top end** and a **bottom end**.
+Each leg has a **top end** and a **bottom end**. Shown on screen as "Rope ends".
 
 **Eye size**:
 How big a soft eye is, in whole millimetres (e.g. "500mm soft eye"), from the eye's tip to the ferrule. Optional: with none keyed in, the eye is the workshop's standard. Only soft eyes have one; a thimble eye's size comes from the thimble and the rope size. It doesn't change the cut length.
@@ -65,11 +65,11 @@ How big a soft eye is, in whole millimetres (e.g. "500mm soft eye"), from the ey
 A fitting attached to a sling beyond its terminations: masterlink, masterlink assembly, hammerlock, hook, shackle, shortening clutch.
 
 **Clipped eye**:
-A wire rope eye made by folding the rope back round a thimble and holding it with wire rope clips instead of a ferrule. Takes the clip table's count for its rope size (the higher of Crosby G-450 and Green Pin, e.g. 3 clips at 16mm, 4 at 20mm); a count the requestor types in stays when the rope changes, and a count below the table gets a Check. The clips follow the rope's finish and size (S/S 304 rope gets S/S 304 clips, galv or ungalv rope gets GALVD); drop forged clips are picked by hand. A changed size or type stays as changed when the rope changes. Like a thimble eye it takes a thimble, but no ferrule. Its clips are a Variant and size of their own, not an Add-on. A clipped eye isn't a standard lifting sling termination (EN 13414-1 covers only ferrule-secured and spliced eyes), so every sling with one gets a Check asking for the technical manager's OK.
+A wire rope eye made by folding the rope back round a thimble and holding it with wire rope clips instead of a ferrule. Takes the clip table's count for its rope size (the higher of Crosby G-450 and Green Pin, e.g. 3 clips at 16mm, 4 at 20mm); a count the requestor types in stays when the rope changes, and a count below the table gets a Check. The clips follow the rope's finish and size (S/S 304 rope gets S/S 304 clips, galv, ungalv or PVC Coated rope gets GALVD; PVC Coated to be confirmed with C&C); drop forged clips are picked by hand. A changed size or type stays as changed when the rope changes. Like a thimble eye it takes a thimble, but no ferrule. Its clips are a Variant and size of their own, not an Add-on. A clipped eye isn't a standard lifting sling termination (EN 13414-1 covers only ferrule-secured and spliced eyes), so every sling with one gets a Check asking for the technical manager's OK.
 _Avoid_: bulldog grip eye
 
 **Shortening clutch**:
-A chain-only add-on fitted on a leg just below the top fitting, used to shorten the leg. Sized to the chain by default, from the Shortening clutch sizes list; one that isn't the chain size raises a Check. A sling can have one on every leg or only some (Guided asks it after the top fitting, following the bottom ends' same-or-per-leg switch). Listed once per leg that has one.
+A chain-only add-on fitted on a leg just below the top fitting, used to shorten the leg. Sized to the chain by default, from the Shortening clutch sizes list; one that isn't the chain size raises a Check. A sling can have one on every leg or only some (Guided asks it after the top fitting; "Different per leg" on the bottom ends asks it per leg too, and "Same for every leg" changes only the question it is on). Listed once per leg that has one.
 
 **Variant**:
 A named kind within one part type, with its own size list and its own drawn shape: a shackle is Bow SP, Bow B/N, Dee SP or Dee B/N; a hook is eye hoist, safety eye Bk, safety clevis Bk, swivel hoist, eye sling, clevis sling or clevis grab; a wire rope clip is GALVD, drop forged or S/S 304. Picked from a dropdown before the size. Staff can add, rename or hide Variants (a new one picks its shape); a typed-in Variant is a not-stock item. Left blank, it raises a Check and prints as "?". Not the same as a **Type code**, which stays free text on top (e.g. "Shackle Bow SP 4.75T Gunnebo"). An FW keeps the Variant as picked, with its shape and unit, so later list changes never change it. A shackle or hook on an FW saved before Variants has none: it is drawn and described as it was, with no Check.
@@ -87,24 +87,30 @@ Building a sling by clicking and dragging parts onto a canvas. Shown on screen a
 **Rule note**:
 A remark the tool makes on a sling as it is drawn: a **Check** (something looks wrong or missing, e.g. a hook that doesn’t match the chain size), a **Suggestion** (the usual part, e.g. a hammerlock between chain and masterlink, or a masterlink's bar size from a maker table while its size is blank) or a **Note** (e.g. how many ferrules were added). Some carry a one-click **Fix**. Rule notes never block saving or printing, and never print.
 
+**Heading**:
+The words above a sling's drawing on the printed FW: the kind of sling, read off all the legs of its drawing (e.g. "2-legged chain sling", "2-legged wire rope and chain sling").
+
+**Printed line**:
+The line of words kept with a sling. Guided writes one when it finishes, and that wording stays on screen ("Line, not printed") and goes when its drawing is cleared. It prints under the Heading only once the requestor has put it in their own words, or when there is no drawing to print: none yet, or Guided still unfinished. A Custom drawing prints as it stands, once it has a leg; if its legs are all deleted, Guided's wording stays off the paper too.
+
 **Materials list**:
-What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity.
+What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity. Shown on screen, not on the printed FW.
 
 **Unspecified part**:
-A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, but the materials list shows it as unspecified.
+A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, and the materials list on screen shows it as unspecified.
 
 **Part lists**:
-The sizes, codes and Variants staff pick from: wire rope sizes (one list per finish: galv and ungalv share the GALVD list, S/S 304 has its own), constructions and finishes, chain sizes, masterlink sizes, masterlink assembly sizes, hammerlock sizes, and one size list per Variant of shackle, hook and wire rope clip, plus shortening clutch sizes. Sizes in tonnes are written "0.5T". Anyone can add, rename or hide an entry; part types themselves are fixed.
+The sizes, codes and Variants staff pick from: wire rope sizes (one list per finish: galv, ungalv and PVC Coated share the GALVD list, S/S 304 has its own; PVC Coated's sizes to be confirmed with C&C), constructions and finishes, chain sizes, masterlink sizes, masterlink assembly sizes, hammerlock sizes, and one size list per Variant of shackle, hook and wire rope clip, plus shortening clutch sizes. Sizes in tonnes are written "0.5T". Anyone can add, rename or hide an entry; part types themselves are fixed.
 _Avoid_: catalogue (for these lists), stock list
 
 **Not-on-list item**:
-An item the requestor typed in because it is not in the part lists ("*Others"). Flagged "Not on list" on the materials list and "*not on list" on the printed FW.
+An item the requestor typed in because it is not in the part lists ("*Others"). Flagged "Not on list" on the materials list, on screen only.
 _Avoid_: not stock (staff read it as "out of stock")
 
 ## Relationships
 
 - An **FW** belongs to one **D/O No.** and one customer, and holds one to four **Slings** (one A4 page), each with its own quantity
-- A **Sling** has one or more **Legs**; every leg in a sling is wire rope or chain
+- A **Sling** has one or more **Legs**; each leg is wire rope or chain. In Guided every leg of a sling has the same one; Custom can mix them
 - A wire rope **Leg** has a top-end and a bottom-end **Termination**; a chain leg has a top fitting and a bottom fitting
 - **Cut length** = **Finished length** + an allowance for each **Termination**
 - The **Materials list** is derived from the FW's slings and quantities

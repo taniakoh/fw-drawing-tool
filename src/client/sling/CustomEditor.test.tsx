@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SlingDraft } from "../../shared/fw";
-import { anchorPoint, CANVAS, end, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
+import { anchorPoint, CANVAS, description, end, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
 import { ConfirmProvider } from "../ui/aria";
 import { SlingEditor } from "./SlingEditor";
 
@@ -197,6 +197,27 @@ describe("Custom drawing", () => {
     await user.click(await screen.findByRole("button", { name: "Clear drawing" }));
     expect(latest.drawing).toBeNull();
     expect(screen.getByRole("heading", { name: "How do you want to draw this sling?" })).toBeTruthy();
+  });
+
+  it.each([
+    ["Guided's own line", description(SAMPLE_SPECS.singmar), ""],
+    ["a line the requestor typed", "Tag in red", "Tag in red"],
+  ])("Start again: %s", async (_, before, after) => {
+    const user = userEvent.setup();
+    render(<Harness start={{ ...finishedGuided(), description: before }} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    await user.click(screen.getByRole("button", { name: "Start again" }));
+    await user.click(await screen.findByRole("button", { name: "Clear drawing" }));
+    expect(latest).toMatchObject({ drawing: null, description: after, quantity: "2 lengths" });
+  });
+
+  it("clears the line Guided wrote when a finished sling goes to Other shape, so it can't print beside the new drawing (#95)", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={{ ...finishedGuided(), description: description(SAMPLE_SPECS.singmar) }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(screen.getByRole("button", { name: /Other shape/ }));
+    await user.click(await screen.findByRole("button", { name: "Draw in Custom" }));
+    expect(latest).toMatchObject({ description: "", drawing: { source: "custom", spec: null } });
   });
 
   it("opens from Guided's Other shape", async () => {

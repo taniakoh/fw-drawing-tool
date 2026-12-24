@@ -2,8 +2,9 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyFw, type FwData, type FwDetail } from "../shared/fw";
+import { emptyFw, type FwData, type FwDetail, type SlingDraft } from "../shared/fw";
 import { SAMPLES } from "../shared/samples";
+import { description, layout, SAMPLE_SPECS } from "../shared/sling";
 import { api } from "./api";
 import { App } from "./App";
 import { ConfirmProvider } from "./ui/aria";
@@ -718,6 +719,29 @@ describe("Each sling's printed line, and removing a sling from the strip", () =>
     expect(screen.getByRole("status").textContent).toBe("Unsaved changes");
   });
 
+  it("says whether the line prints: not while it is the one Guided wrote, and yes once the requestor changes it (#95)", async () => {
+    const user = userEvent.setup();
+    const own = { ...SAMPLES[0]!.slings![0]!, description: description(SAMPLE_SPECS.singmar) };
+    fws.set(3, detail(3, { ...emptyFw("2026-11-30"), doNo: "09/0974", customer: "Singmar", slings: [own] }));
+    start("/fw/3");
+    expect(await screen.findByRole("heading", { name: "Line, not printed" })).toBeTruthy();
+    expect(screen.getByText(/^Not printed/)).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.type(screen.getByRole("textbox", { name: "Printed line" }), ", tag in red");
+    expect(screen.getByRole("heading", { name: "Printed line" })).toBeTruthy();
+    expect(screen.getByText(/^Prints above the drawing/)).toBeTruthy();
+  });
+
+  it("doesn't promise a drawing on the FW when a Custom drawing has no leg to print (#95)", async () => {
+    const graph = { ...layout(SAMPLE_SPECS.altechA), legs: [] };
+    fws.set(3, detail(3, { ...emptyFw("2026-11-30"), doNo: "09/0974", customer: "Singmar",
+      slings: [{ description: "", quantity: "2 sets", drawing: { source: "custom", spec: null, graph, finished: true } }] }));
+    start("/fw/3");
+    expect(await screen.findByText(/^No drawing prints/)).toBeTruthy();
+    expect(screen.queryByText(/the FW has the drawing/)).toBeNull();
+  });
+
   it("puts the bin on the selected sling's card only, and asks before removing a drawn sling", async () => {
     const user = userEvent.setup();
     await openTwo(user);
@@ -729,5 +753,81 @@ describe("Each sling's printed line, and removing a sling from the strip", () =>
     // the chain sling is now Sling A, and an FW keeps at least one sling, so no bin
     expect(screen.getByText("1 sling")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Remove Sling/ })).toBeNull();
+  });
+});
+
+describe("Slings that aren't finished, at Print", () => {
+  const spec = SAMPLE_SPECS.altechA;
+  const drawn = (finished: boolean): SlingDraft => ({ description: "", quantity: "2 sets", drawing: { source: "guided", spec, graph: layout(spec), finished } });
+  const withSlings = (slings: SlingDraft[]) => fws.set(1, detail(1, { ...emptyFw("2026-11-30"), doNo: "09/0974", customer: "Altech", slings }));
+  const note = () => screen.queryByText(/won't print/)?.textContent;
+  const opened = () => screen.findByRole("heading", { name: /D\/O 09\/0974/ });
+  const printEvent = (name: string) => act(() => { window.dispatchEvent(new Event(name)); });
+
+  it("names the sling whose drawing won't print, without blocking Print, and matches what prints", async () => {
+    withSlings([drawn(true), drawn(false)]);
+    start("/fw/1");
+    await opened();
+    expect(note()).toBe("Sling B isn't finished, so its drawing won't print.");
+    expect(screen.getByRole("button", { name: "Print" }).hasAttribute("disabled")).toBe(false);
+    printEvent("beforeprint");
+    expect([...document.querySelectorAll(".fw-print__drawing")].map((d) => !!d.querySelector("svg"))).toEqual([true, false]);
+    // on screen only: the page itself doesn't change
+    expect(document.querySelector(".fw-print")!.textContent).not.toContain("won't print");
+    expect(screen.getByText(/won't print/).closest(".no-print")).toBeTruthy();
+    printEvent("afterprint");
+  });
+
+  it("names several, counting a sling not started and an empty Custom drawing", async () => {
+    withSlings([drawn(true), { description: "", quantity: "" }, { description: "", quantity: "", drawing: { source: "custom", spec: null, graph: { nodes: [], legs: [] }, finished: false } }]);
+    start("/fw/1");
+    await opened();
+    expect(note()).toBe("Slings B and C aren't finished, so their drawings won't print.");
+  });
+
+  it("says nothing when every drawing prints, or a sling is only typed text", async () => {
+    withSlings([drawn(true), { description: "2 pcs shackle 4.75T", quantity: "2 lengths" }]);
+    start("/fw/1");
+    await opened();
+    expect(note()).toBeUndefined();
+  });
+
+  it("keeps quiet while changes are unsaved, but Ctrl+P then says it too", async () => {
+    const user = userEvent.setup();
+    withSlings([drawn(true), drawn(false)]);
+    start("/fw/1");
+    await user.click(await screen.findByRole("button", { name: /09\/0974/, expanded: false }));
+    await user.type(screen.getByDisplayValue("Altech"), " Pte");
+    expect(note()).toBeUndefined();
+    printEvent("beforeprint");
+    expect(note()).toBe("Sling B isn't finished, so its drawing won't print.");
+    printEvent("afterprint");
+    expect(note()).toBe("Sling B isn't finished, so its drawing won't print.");
+  });
+});
+
+describe("The mouse wheel over a number box", () => {
+  /** What the browser does: a wheel turn over the number box in use steps it, unless the box is read-only or the turn was stopped. */
+  const wheelOver = (box: HTMLInputElement) => {
+    const e = new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true });
+    box.dispatchEvent(e);
+    if (!e.defaultPrevented && document.activeElement === box && !box.readOnly) { box.stepDown(); box.dispatchEvent(new Event("input", { bubbles: true })); }
+    return e;
+  };
+
+  it("leaves the number alone and lets the page scroll, and the box can still be typed in", async () => {
+    const user = userEvent.setup();
+    const spec = SAMPLE_SPECS.altechA;
+    fws.set(1, detail(1, { ...emptyFw("2026-11-30"), doNo: "09/0974", customer: "Altech", slings: [{ description: "", quantity: "4 sets", drawing: { source: "guided", spec: { ...spec, qty: "4" }, graph: layout(spec), finished: true } }] }));
+    start("/fw/1");
+    const box = await screen.findByRole("spinbutton", { name: "Quantity" }) as HTMLInputElement;
+    await user.click(box);
+    const e = wheelOver(box);
+    expect(box.value).toBe("4");
+    expect(e.defaultPrevented).toBe(false); // the page scrolls
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(document.activeElement).toBe(box);
+    await user.type(box, "2");
+    expect(box.value).toBe("42");
   });
 });

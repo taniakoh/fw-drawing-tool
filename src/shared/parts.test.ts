@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChange, checkChange, normalise, normaliseIn, ropeSizeList, seedEntries, shown, topUp, visibleLists, type PartEntry, type PartListsData } from "./parts.js";
+import { applyChange, checkChange, normalise, normaliseIn, ropeSizeList, seedEntries, shown, topUpSpreadsheet, visibleLists, type PartEntry, type PartListsData } from "./parts.js";
 import { layout, materials, reflagFitting, SAMPLE_SPECS, withFinish, withMaterial, withRopeSize, newSpec, withLegs } from "./sling.js";
 
 const start = (): PartListsData => ({ entries: seedEntries(), log: [] });
@@ -126,6 +126,7 @@ describe("Part lists", () => {
     expect(ropeSizeList("stainless")).toBe("stainlessWireSizes");
     expect(ropeSizeList("galv")).toBe("wireSizes");
     expect(ropeSizeList("ungalv")).toBe("wireSizes");
+    expect(ropeSizeList("PVC Coated")).toBe("wireSizes");
     const lists = visibleLists(seedEntries());
     expect(lists.stainlessWireSizes).toEqual(["3", "4", "5", "6", "7", "8", "9", "12", "14", "16", "18", "20", "22", "24"]);
     const rope = { material: "wire" as const, size: 40, construction: "6x36 IWRC", finish: "galv", grade: "" };
@@ -141,7 +142,7 @@ describe("Part lists", () => {
       entries: [e("wireSizes", "16"), e("wireSizes", "40", true), e("finishes", "galv"), e("finishes", "stainless"), e("hookSizes", "13")],
       log: [{ id: 1, at: "2026-12-01T00:00:00Z", list: "wireSizes", text: 'Hid "40mm" on Wire rope sizes' }],
     };
-    const once = topUp(old, "2026-12-10T00:00:00Z");
+    const once = topUpSpreadsheet(old, "2026-12-10T00:00:00Z");
     expect(once.entries.slice(0, 5)).toEqual([old.entries[0], old.entries[1], old.entries[2], { ...old.entries[3], value: "S/S 304" }, old.entries[4]]);
     expect(visibleLists(once.entries).wireSizes).not.toContain("40");
     expect(once.entries.filter((x) => x.list === "wireSizes" && x.value === "40")).toHaveLength(1);
@@ -151,9 +152,9 @@ describe("Part lists", () => {
     // the types are logged before their sizes
     expect(texts.indexOf('Added "Bow SP", "Bow B/N", "Dee SP", "Dee B/N" to Shackle types from C&C spreadsheet V01 (Dec 2026)'))
       .toBeLessThan(texts.findIndex((t) => t.includes("to Shackle Bow SP sizes")));
-    expect(topUp(once, "2026-12-11T00:00:00Z")).toEqual(once);
+    expect(topUpSpreadsheet(once, "2026-12-11T00:00:00Z")).toEqual(once);
     // the seed already has everything
     const fresh = start();
-    expect(topUp(fresh, "2026-12-10T00:00:00Z")).toEqual(fresh);
+    expect(topUpSpreadsheet(fresh, "2026-12-10T00:00:00Z")).toEqual(fresh);
   });
 });

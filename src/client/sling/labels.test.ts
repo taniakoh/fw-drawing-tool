@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { addLeg, addNode, EMPTY_GRAPH } from "../../shared/custom";
-import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, withEyeSize, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
+import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, TERM_LEN, withClutch, withEyeSize, withTerm, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
 import { eyeDimensions, legGeometry, lengthDimensions, lengthLine } from "./geometry";
 import { partLabels, placeLabels, type Box, type PlacedLabel } from "./labels";
 import { steadyViewBox } from "./SlingSvg";
@@ -25,6 +25,54 @@ describe("What a sling's labels name (#96)", () => {
     expect(named(g)).toEqual([
       "20B7 masterlink []", "10mm hammerlock [l1]", "10mm link [l2]", "10mm shortening clutch [l2]", "10mm eye hook [l1,l2]", "10mm × 2.4 mtr alloy chain [l1,l2]",
     ]);
+  });
+
+  it("names a clipped eye's clips, with the full count when fewer are drawn, and ? for what isn't picked (#95)", () => {
+    const rope = { ...SAMPLE_SPECS.singmar.rope, size: 40 }, eye = withTerm(end("thimble-eye"), "clipped-eye", rope);
+    const spec: Spec = { ...SAMPLE_SPECS.singmar, rope, top: eye, bottoms: [{ ...eye, clips: { count: 1, type: "", size: "" } }] };
+    expect(named(layout(spec))).toEqual(["8 clips per eye 40mm GALVD [l1]", "1 clip per eye ?mm ? [l1]", "40mm × 4 mtr 6x24 FC galv [l1]"]);
+    const legs = named(layout({ ...SAMPLE_SPECS.altechA, bottoms: SAMPLE_SPECS.altechA.bottoms.map((b) => withTerm(b, "clipped-eye", SAMPLE_SPECS.altechA.rope)) }));
+    expect(legs).toContain("3 clips per eye 16mm GALVD [l1,l2,l3,l4]");
+  });
+
+  it("names the rope ends that only show as small shapes, and leaves ordinary eyes and plain ends unnamed (#95)", () => {
+    const ends = (top: End, bottom: End) => named(layout({ ...SAMPLE_SPECS.singmar, top, bottoms: [bottom] })).filter((t) => !t.includes("mtr"));
+    expect(ends(end("solid-thimble"), end("stopper"))).toEqual(["solid thimble [l1]", "stopper [l1]"]);
+    expect(ends(end("closed-socket"), end("open-socket"))).toEqual(["closed spelter socket [l1]", "open spelter socket [l1]"]);
+    expect(ends(end("fused-tapered"), end("seizing"))).toEqual(["fused & tapered [l1]", "seizing [l1]"]);
+    expect(ends(end("thimble-eye"), end("plain"))).toEqual([]);
+    expect(ends(end("soft-eye"), end("none"))).toEqual([]);
+    expect(ends(end("thimble-eye"), end("solid-thimble", "shackle", "4.75T"))).toEqual(["solid thimble [l1]", "4.75T shackle [l1]"]);
+  });
+
+  it("points a rope end's arrow at the end itself, inside the fitting beyond it (#95)", () => {
+    const g = layout({ ...SAMPLE_SPECS.singmar, bottoms: [end("closed-socket", "shackle", "4.75T")] }), { B, ux, uy } = legGeometry(g, g.legs[0]!);
+    const [area] = partLabels(g).find((l) => l.lines.join(" ") === "closed spelter socket")!.parts;
+    const inFromTip = (B.x - area!.c.x) * ux + (B.y - area!.c.y) * uy;
+    expect(inFromTip).toBeCloseTo(FIT_LEN.shackle + TERM_LEN["closed-socket"] / 2);
+  });
+
+  it("shows a size not picked yet as ?, in the part's own unit, for every fitting (#95)", () => {
+    const g = layout({ ...client, headSize: "", top: end("none", "hammerlock"), bottoms: [end("none", "shackle"), { ...end("none", "hook"), variant: { name: "Safety eye Bk", unit: "mm" } }] });
+    g.legs[0] = { ...g.legs[0]!, clutch: { size: "" } };
+    expect(named(g).filter((t) => !t.includes("mtr"))).toEqual([
+      "?mm masterlink []", "?mm hammerlock [l1,l2]", "?mm shortening clutch [l1]", "?T shackle [l1]", "Hook Safety eye Bk ?mm [l2]",
+    ]);
+    const untyped = layout({ ...client, head: "assembly", headSize: " ", bottoms: [0, 1].map(() => ({ ...end("none", "shackle"), variant: { name: "" } })) });
+    expect(named(untyped)).toEqual(expect.arrayContaining(["?mm masterlink assembly []", "Shackle ? ?T [l1,l2]"]));
+    const coded = layout({ ...client, bottoms: [0, 1].map(() => ({ ...end("none", "hook", "", "Gunnebo"), variant: { name: "" } })) });
+    expect(named(coded)).toContain("Hook ? ? Gunnebo [l1,l2]");
+  });
+
+  it("shows ? on a clutch or clips picked before the rope or chain has a size, never 0mm (#95)", () => {
+    const noSize = { ...client, rope: { ...client.rope, size: 0 } };
+    expect(named(layout(withClutch(noSize, "all", true)))).toContain("?mm shortening clutch [l1,l2]");
+    const rope = { ...SAMPLE_SPECS.singmar.rope, size: 0 };
+    expect(named(layout({ ...SAMPLE_SPECS.singmar, rope, top: withTerm(end("thimble-eye"), "clipped-eye", rope) }))).toContain("3 clips per eye ?mm GALVD [l1]");
+    // an FW saved with the 0
+    const saved = layout(client);
+    saved.legs[0] = { ...saved.legs[0]!, clutch: { size: "0" } };
+    expect(named(saved)).toContain("?mm shortening clutch [l1]");
   });
 
   it("points one arrow at a part every leg has, and one at each when only some legs have it (Altech B)", () => {
@@ -114,6 +162,10 @@ describe("Where the labels go (#96)", () => {
     "very short chain legs": layout({ ...SAMPLE_SPECS.altechB, lengths: [6, 1, 1, 1], lengthsPerLeg: true }),
     "a very short leg with a clutch": layout({ ...client, lengths: [6, 1], lengthsPerLeg: true, clutches: [null, { size: "10" }] }),
     "sized soft eyes": layout({ ...SAMPLE_SPECS.altechA, top: withEyeSize(end("soft-eye"), 300), bottoms: SAMPLE_SPECS.altechA.bottoms.map(() => withEyeSize(end("soft-eye", "shackle", "4.75T"), 500)) }),
+    "a clipped eye at each end": layout({ ...SAMPLE_SPECS.singmar, top: withTerm(end("thimble-eye"), "clipped-eye", SAMPLE_SPECS.singmar.rope), bottoms: [withTerm(end("thimble-eye"), "clipped-eye", SAMPLE_SPECS.singmar.rope)] }),
+    "clipped eyes on 4 legs": layout({ ...SAMPLE_SPECS.altechA, top: withTerm(SAMPLE_SPECS.altechA.top, "clipped-eye", SAMPLE_SPECS.altechA.rope), bottoms: SAMPLE_SPECS.altechA.bottoms.map((b) => withTerm(b, "clipped-eye", SAMPLE_SPECS.altechA.rope)) }),
+    "named rope ends": layout({ ...SAMPLE_SPECS.singmar, top: end("closed-socket"), bottoms: [end("solid-thimble", "shackle", "4.75T")] }),
+    "named rope ends on 4 legs": layout({ ...SAMPLE_SPECS.altechA, top: end("solid-thimble"), bottoms: SAMPLE_SPECS.altechA.bottoms.map((b, i) => ({ ...b, term: i % 2 ? "open-socket" : "closed-socket" })) }),
     "1 leg on a masterlink": layout({ ...client, legs: 1 }),
   };
   const overlap = (a: Box, b: Box) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
@@ -171,12 +223,32 @@ describe("Where the labels go (#96)", () => {
             }
   });
 
+  it("gives a long rope name an arrow rather than leave it under another leg (#99)", () => {
+    const s = SAMPLE_SPECS.altechA, [x, y, w, h] = steadyViewBox(4).split(" ").map(Number) as [number, number, number, number];
+    for (const finish of ["galv", "PVC Coated"]) for (const lengths of [[12.5, 10.5, 10.5, 12.5], [2.5, 2.5, 2.5, 2.5], [6, 6, 8.5, 8.5], [2.5, 3.5, 4.5, 5.5]]) {
+      const g = layout({ ...s, rope: { ...s.rope, construction: "35x7 IWRC Right Hand", finish }, lengths, lengthsPerLeg: true });
+      for (const p of placeLabels(g, { size: 13.5, within: { l: x, t: y, r: x + w, b: y + h } }).filter((q) => q.dim && !q.leaders.length)) {
+        for (const l of g.legs.filter((m) => !p.legs.includes(m.id))) {
+          const foot = anchorPoint(g, l.b);
+          expect(foot.x > p.box.l && foot.x < p.box.r && foot.y < p.box.t, `${finish} ${lengths.join("/")}: ${p.lines[0]} of ${p.legs.join()} under ${l.id}`).toBe(false);
+        }
+      }
+    }
+  });
+
   it("stays inside Guided's fixed frame", () => {
     for (const [name, g] of Object.entries(SLINGS)) {
       const [x, y, w, h] = steadyViewBox(g.legs.length).split(" ").map(Number) as [number, number, number, number];
       if (g.legs.length === 1 && g.nodes.length) continue; // Guided has no 1-leg masterlink frame
       for (const p of placeLabels(g, { size: 13.5, within: { l: x, t: y, r: x + w, b: y + h } }))
         expect(p.box.l >= x && p.box.r <= x + w && p.box.t >= y && p.box.b <= y + h, `${name}: ${p.lines[0]} ${JSON.stringify(p.box)}`).toBe(true);
+    }
+  });
+
+  it("keeps a 1-leg sling's rope end labels within its length, so print doesn't shrink the drawing to fit them (#95)", () => {
+    for (const [top, bottom] of [["closed-socket", "stopper"], ["fused-tapered", "seizing"], ["solid-thimble", "open-socket"]] as const) {
+      const g = layout({ ...SAMPLE_SPECS.singmar, top: end(top), bottoms: [end(bottom)] }), { A, B } = legGeometry(g, g.legs[0]!);
+      for (const p of placeLabels(g, { size: 24 })) expect([p.box.l >= A.x - 10, p.box.r <= B.x + 10], p.lines.join(" ")).toEqual([true, true]);
     }
   });
 

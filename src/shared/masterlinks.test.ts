@@ -44,6 +44,13 @@ describe("Masterlink size Suggestions for wire rope (Pewag)", () => {
     expect(texts(wire(1, 20, "7x19"))[0]).toContain("IWRC");
   });
 
+  it("suggests for every construction by its core, also those Pewag doesn't name (#99)", () => {
+    for (const c of ["35x7 IWRC Left Hand", "19x7 IWRC", "7x7 IWRC"]) {
+      expect(texts(wire(1, 18, c))).toEqual(["Suggested masterlink: about 19mm bar, 5.0T (Pewag AW 18, for 1-leg 18-20mm IWRC wire rope)."]);
+    }
+    expect(texts(wire(1, 18, "4x39 FC"))).toEqual(["Suggested masterlink: about 16mm bar, 3.5T (Pewag AW 16, for 1-leg 16-18mm FC wire rope)."]);
+  });
+
   it("says nothing outside the table", () => {
     expect(texts(wire(1, 6, "6x36 IWRC"))).toEqual([]);
     expect(texts(wire(1, 60, "6x36 IWRC"))).toEqual([]);
