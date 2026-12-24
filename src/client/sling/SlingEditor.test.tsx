@@ -371,6 +371,18 @@ describe("Change answers", () => {
     expect(screen.getByTestId("description").textContent).toBe(description({ ...singmar, lengths: singmar.lengths.map(() => 5) }));
   });
 
+  it("keeps a description Guided wrote up to date when it was saved with its length rounded", async () => {
+    const user = userEvent.setup();
+    const spec = { ...SAMPLE_SPECS.singmar, lengths: [10.75] };
+    const saved = description(spec).replace(/[\d.]+ mtr$/, "10.8 mtr");
+    render(<Harness start={{ description: saved, quantity: "2 lengths", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(screen.getByRole("button", { name: "Step 7: Length" }));
+    await user.clear(screen.getByLabelText("Finished length in metres"));
+    await user.type(screen.getByLabelText("Finished length in metres"), "5");
+    expect(screen.getByTestId("description").textContent).toMatch(/, 5 mtr$/);
+  });
+
   it("keeps a hand-written description while answers change", async () => {
     const user = userEvent.setup();
     const singmar = SAMPLE_SPECS.singmar;
