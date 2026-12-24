@@ -171,6 +171,19 @@ describe("Where the labels go (#96)", () => {
             }
   });
 
+  it("gives a long rope name an arrow rather than leave it under another leg (#99)", () => {
+    const s = SAMPLE_SPECS.altechA, [x, y, w, h] = steadyViewBox(4).split(" ").map(Number) as [number, number, number, number];
+    for (const finish of ["galv", "PVC Coated"]) for (const lengths of [[12.5, 10.5, 10.5, 12.5], [2.5, 2.5, 2.5, 2.5], [6, 6, 8.5, 8.5], [2.5, 3.5, 4.5, 5.5]]) {
+      const g = layout({ ...s, rope: { ...s.rope, construction: "35x7 IWRC Right Hand", finish }, lengths, lengthsPerLeg: true });
+      for (const p of placeLabels(g, { size: 13.5, within: { l: x, t: y, r: x + w, b: y + h } }).filter((q) => q.dim && !q.leaders.length)) {
+        for (const l of g.legs.filter((m) => !p.legs.includes(m.id))) {
+          const foot = anchorPoint(g, l.b);
+          expect(foot.x > p.box.l && foot.x < p.box.r && foot.y < p.box.t, `${finish} ${lengths.join("/")}: ${p.lines[0]} of ${p.legs.join()} under ${l.id}`).toBe(false);
+        }
+      }
+    }
+  });
+
   it("stays inside Guided's fixed frame", () => {
     for (const [name, g] of Object.entries(SLINGS)) {
       const [x, y, w, h] = steadyViewBox(g.legs.length).split(" ").map(Number) as [number, number, number, number];

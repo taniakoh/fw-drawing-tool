@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { usePartLists } from "./parts";
 import { Button } from "./ui/controls";
 import {
-  listName, PART_GROUPS, PART_LIST_KEYS, PART_LISTS, SHAPE_LABEL, showIn, unitOf, VARIANT_PARTS,
+  inOrder, listName, PART_GROUPS, PART_LIST_KEYS, PART_LISTS, SHAPE_LABEL, showIn, unitOf, VARIANT_PARTS,
   type PartEntry, type PartGroup, type PartListKey, type Shape, type Unit,
 } from "../shared/parts";
 import "./parts.css";
@@ -22,7 +22,7 @@ function cardsFor(group: PartGroup, entries: PartEntry[]): Card[] {
   for (const list of PART_LIST_KEYS) {
     const info = PART_LISTS[list];
     if (info.group !== group || info.unused || list === "variantSizes") continue;
-    cards.push({ key: list, list, title: info.label, entries: entries.filter((e) => e.list === list) });
+    cards.push({ key: list, list, title: info.label, entries: inOrder(list, entries.filter((e) => e.list === list)) });
     if (!info.variantsOf) continue;
     for (const v of entries.filter((e) => e.list === list)) {
       cards.push({
@@ -73,7 +73,7 @@ export function PartListsPage() {
         ))}
         <section className="parts__card parts__log" aria-labelledby="parts-log">
           <h2 id="parts-log">Change log</h2>
-          {data.log.length === 0 ? <p className="muted">No changes yet. The lists are as first set up from C&amp;C's spreadsheet.</p> : (
+          {data.log.length === 0 ? <p className="muted">No changes yet. The lists are as first set up.</p> : (
             <table className="parts__log-table">
               <thead><tr><th>Date</th><th>Change</th></tr></thead>
               <tbody>{[...data.log].reverse().map((l) => <tr key={l.id}><td>{fmtDate(l.at)}</td><td>{l.text}</td></tr>)}</tbody>
