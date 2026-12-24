@@ -1,5 +1,5 @@
 // Where a sling's legs and dimensions lie on the drawing, in drawing units. SlingSvg.tsx draws them; labels.ts keeps off them.
-import { anchorPoint, CLUTCH_LEN, endReach, FIT_LEN, TERM_LEN, type Graph, type Leg } from "../../shared/sling";
+import { anchorPoint, CLUTCH_LEN, endReach, FIT_LEN, fittingShape, isHook, TERM_LEN, type End, type GNode, type Graph, type Leg } from "../../shared/sling";
 
 /** How long the pressed sleeve that closes an eye is drawn. */
 export const FERRULE_LEN = 12;
@@ -19,8 +19,37 @@ export function legGeometry(g: Graph, l: Leg) {
 }
 
 export type Pt = { x: number; y: number };
+
+/** A masterlink's top ring, and an assembly's, as drawn about the node's point. */
+export const RING = { masterlink: { w: 40, h: 72 }, assembly: { w: 36, h: 60 } };
+/** The space a masterlink takes, down to where its legs hang: an assembly's sub-links reach further. */
+export function nodeBox(n: GNode) {
+  const { w, h } = RING[n.kind];
+  return { l: n.x - w / 2, r: n.x + w / 2, t: n.y - h / 2, b: n.y + (n.kind === "assembly" ? 72 : h / 2) };
+}
+
+type Span = [from: number, to: number];
+/**
+ * Where FittingGlyph's drawings lie, from the fitting's start: `across` its leg, a hook's bowl hanging to the + side; and
+ * the part an arrow points at, `along` the leg and across it (a hook's bowl, not the space beside its shank).
+ * A fitting drawn differently needs its numbers here changed too: SlingSvg.test.tsx checks them against the drawings.
+ */
+const FITTING_DRAWN: Record<"hook" | "grab" | "shackle" | "link" | "hammerlock", { across: Span; aim: { along: Span; across: Span } }> = {
+  hook: { across: [-8, 25], aim: { along: [24, 45], across: [-3, 24] } },
+  grab: { across: [-8, 25], aim: { along: [18, 40], across: [-4, 18] } },
+  shackle: { across: [-14, 14], aim: { along: [3, 34], across: [-12, 12] } },
+  link: { across: [-14, 14], aim: { along: [0, 18], across: [-5.5, 5.5] } },
+  hammerlock: { across: [-14, 14], aim: { along: [0, 22], across: [-10, 10] } },
+};
+export const fittingDrawn = (e: Pick<End, "fitting" | "variant">) =>
+  FITTING_DRAWN[isHook(e) ? (fittingShape(e) === "grab" ? "grab" : "hook") : e.fitting === "link" || e.fitting === "hammerlock" ? e.fitting : "shackle"];
+
+/** Whether two legs are the same wire rope or chain. Only what their material has counts: a chain's construction is never seen. */
+export const sameRope = (m: Leg, l: Leg) =>
+  (["material", "size", ...(l.rope.material === "chain" ? ["grade"] as const : ["construction", "finish"] as const)] as const).every((k) => m.rope[k] === l.rope[k]);
+
 /** One length dimension on the drawing: the legs it stands for, its text, and the two points it measures between. */
-/** An inner leg among mixed lengths gets a label instead: its dimension would cross the outer leg near the masterlink. */
+/** An inner leg among mixed lengths or ropes gets a label instead: its dimension would cross the outer leg near the masterlink. */
 export type LengthDimension = { legs: string[]; text: string; kind: "dimension" | "label"; from: Pt; to: Pt };
 
 /**
@@ -35,8 +64,8 @@ export function lengthDimensions(g: Graph, apart = false): LengthDimension[] {
     if (done.has(l.id)) continue;
     const node = nodeOf(l);
     const set = node ? g.legs.filter((m) => nodeOf(m) === node) : [l];
-    // Legs on one masterlink, all one length, share one dimension on the outer left leg. Otherwise each leg gets its own.
-    const shared = !apart && set.length > 1 && set.every((m) => m.length === l.length);
+    // Legs on one masterlink, all one length of one rope, share one dimension on the outer left leg. Otherwise each leg gets its own.
+    const shared = !apart && set.length > 1 && set.every((m) => m.length === l.length && sameRope(m, l));
     if (shared) out.push({ ...measure(g, outerLeft(g, set)), legs: set.map((s) => s.id), kind: "dimension" });
     else {
       const outer = set.length > 2 ? [outerLeft(g, set), outerRight(g, set)] : set;
