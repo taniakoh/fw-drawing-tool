@@ -20,11 +20,14 @@ function Harness({ start = { description: "", quantity: "" } }: { start?: SlingD
   return <ConfirmProvider><SlingEditor label="Sling A" sling={sling} onChange={(s) => { latest = s; setSling(s); }} /></ConfirmProvider>;
 }
 type User = ReturnType<typeof userEvent.setup>;
-/** Type into a part list Picker and leave it: what is typed is picked (from the list, or as not stock). */
+/**
+ * Fill in a part list Picker and leave it: what is filled in is picked (from the list, or as not stock). Pasted, not
+ * typed: every key press redraws the editor and its open list, which on a busy machine took long tests past their limit.
+ */
 async function pick(user: User, name: string, text: string) {
   const box = screen.getByRole("combobox", { name });
-  await user.clear(box);
-  await user.type(box, text);
+  await user.clear(box); // this puts the cursor in it too
+  await user.paste(text);
   await user.click(document.body);
 }
 const finishedGuided = (spec: Spec = SAMPLE_SPECS.singmar, quantity = "2 lengths"): SlingDraft =>
@@ -332,21 +335,24 @@ describe("Custom drawing", () => {
     expect(materialRows().join()).toMatch(/1 leg × 9\.5 m/);
   });
 
-  it("puts a handle only on the bottom arrow of legs on a masterlink, one per outer leg even when all are one length", async () => {
+  it("puts a handle only on the bottom arrow of legs on a masterlink, one per leg even when all are one length", async () => {
     const user = userEvent.setup();
     render(<Harness start={finishedGuided(SAMPLE_SPECS.altechA, "2 sets")} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length", "Leg 4 length"]);
+    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length", "Leg 2 length", "Leg 3 length", "Leg 4 length"]);
     screen.getAllByRole("slider")[0]!.focus();
     await user.keyboard("{ArrowUp}");
     expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([2.5, 2, 2, 2]);
   });
 
-  it("gives each outer leg of mixed lengths its own handle; inner legs, labelled only, are typed (Ho Lee A)", async () => {
+  it("gives each leg of mixed lengths its own handle, an inner leg's changing only that leg (Ho Lee A)", async () => {
     const user = userEvent.setup();
     render(<Harness start={finishedGuided(SAMPLE_SPECS.holeeA, "1 set")} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length", "Leg 4 length"]);
+    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length", "Leg 2 length", "Leg 3 length", "Leg 4 length"]);
+    screen.getByRole("slider", { name: "Leg 2 length" }).focus();
+    await user.keyboard("{ArrowUp}");
+    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([6, 6.5, 8.5, 8.5]);
   });
 
   it("keeps a run of key presses on its own leg, even past another leg's length, and undoes it in one step", async () => {

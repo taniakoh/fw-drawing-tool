@@ -26,14 +26,6 @@ describe("Sling drawing", () => {
     expect(container.textContent!.match(/2 mtr|2 m\b/g)).toHaveLength(1);
   });
 
-  it("labels an inner leg's length without a dimension line (Ho Lee A)", () => {
-    render(<SlingSvg graph={layout(SAMPLE_SPECS.holeeA)} />);
-    const lengths = screen.getAllByRole("group", { name: /^Length/ });
-    expect(lengths.map((d) => [d.getAttribute("aria-label"), d.querySelectorAll(".pd-dim__line").length])).toEqual([
-      ["Length 6 m", 1], ["Length 6 m", 0], ["Length 8.5 m", 0], ["Length 8.5 m", 1],
-    ]);
-  });
-
   it("labels each part with its own arrow: a line and an arrowhead (#96)", () => {
     const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.altechB)} />);
     const labels = [...container.querySelectorAll(".pd-callout")].map((c) => [words(c.querySelector("text")!).join(" "), c.querySelectorAll("line").length, c.querySelectorAll(".pd-dim__arrow").length]);
@@ -70,9 +62,8 @@ describe("A length too short for its arrowheads (#98)", () => {
     const [s1, s2] = heads(screen.getByRole("group", { name: "Length 6 m" })) as [ReturnType<typeof heads>[0], ReturnType<typeof heads>[0]];
     expect(apart(s1.back, s2.back)).toBeLessThan(apart(s1.tip, s2.tip));
     const short = screen.getAllByRole("group", { name: "Length 1 m" }).map(heads).filter((h) => h.length === 2);
-    expect(short).toHaveLength(1); // the inner legs are labelled only
-    const [a, b] = short[0]!;
-    expect(apart(a!.back, b!.back)).toBeCloseTo(apart(a!.tip, b!.tip) + 18, 1);
+    expect(short).toHaveLength(3);
+    for (const [a, b] of short) expect(apart(a!.back, b!.back)).toBeCloseTo(apart(a!.tip, b!.tip) + 18, 1);
   });
 
   it("in Custom, leaves each arrowhead free to take hold of", () => {
@@ -130,7 +121,7 @@ describe("Clicking a leg end in Custom", () => {
 describe("lengthDimensions", () => {
   it("dimensions a single wire leg from eye tip to eye tip (Singmar)", () => {
     expect(lengthDimensions(layout(SAMPLE_SPECS.singmar))).toEqual([
-      { legs: ["l1"], text: "4 m", kind: "dimension", from: { x: 70, y: 150 }, to: { x: 530, y: 150 } },
+      { legs: ["l1"], text: "4 m", kind: "outer", from: { x: 70, y: 150 }, to: { x: 530, y: 150 } },
     ]);
   });
 
@@ -144,7 +135,7 @@ describe("lengthDimensions", () => {
     const hook: End = { ...end("none", "hook", "10"), variant: { name: "Safety clevis Bk", shape: "clevis", unit: "mm" } };
     const g = layout({ ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [hook], lengths: [2.4] });
     // the leg is drawn from x 70 to 530; the hammerlock reaches 22 in from the top, the hook 46 in from the bottom
-    expect(lengthDimensions(g)).toEqual([{ legs: ["l1"], text: "2.4 m", kind: "dimension", from: { x: 92, y: 150 }, to: { x: 484, y: 150 } }]);
+    expect(lengthDimensions(g)).toEqual([{ legs: ["l1"], text: "2.4 m", kind: "outer", from: { x: 92, y: 150 }, to: { x: 484, y: 150 } }]);
   });
 
   it("leaves a shortening clutch out of a chain leg's length (#98)", () => {
@@ -180,22 +171,27 @@ describe("lengthDimensions", () => {
   it("gives legs of one length on a masterlink one shared dimension, on the outer left leg (Altech A)", () => {
     // leg 1 runs from the assembly's left link (283, 142) to its shackle's tip (105, 360); the shackle reaches 34 in
     expect(lengthDimensions(layout(SAMPLE_SPECS.altechA))).toEqual([{
-      legs: ["l1", "l2", "l3", "l4"], text: "2 m", kind: "dimension",
+      legs: ["l1", "l2", "l3", "l4"], text: "2 m", kind: "outer",
       from: { x: 283, y: 142 }, to: { x: expect.closeTo(126.5, 1), y: expect.closeTo(333.66, 1) },
     }]);
   });
 
   it("in Custom, keeps legs of one length apart, so each can be dragged on its own", () => {
     expect(lengthDimensions(layout(SAMPLE_SPECS.altechA), true).map((d) => [d.legs, d.kind])).toEqual([
-      [["l1"], "dimension"], [["l2"], "label"], [["l3"], "label"], [["l4"], "dimension"],
+      [["l1"], "outer"], [["l2"], "inner"], [["l3"], "inner"], [["l4"], "outer"],
     ]);
   });
 
-  it("gives every leg its own length when lengths on a masterlink differ: outer legs a dimension, inner legs a label (Ho Lee A)", () => {
-    // an inner leg's dimension would cross the outer leg near the masterlink, where all legs meet
+  it("gives every leg its own length when lengths on a masterlink differ (Ho Lee A)", () => {
     expect(lengthDimensions(layout(SAMPLE_SPECS.holeeA)).map((d) => [d.legs, d.text, d.kind])).toEqual([
-      [["l1"], "6 m", "dimension"], [["l2"], "6 m", "label"], [["l3"], "8.5 m", "label"], [["l4"], "8.5 m", "dimension"],
+      [["l1"], "6 m", "outer"], [["l2"], "6 m", "inner"], [["l3"], "8.5 m", "inner"], [["l4"], "8.5 m", "outer"],
     ]);
+  });
+
+  it("draws a measuring line on every leg of mixed lengths, an inner leg's nearer its leg (Ho Lee A)", () => {
+    const { container } = render(<SlingSvg graph={layout(SAMPLE_SPECS.holeeA)} />);
+    expect(container.querySelectorAll(".pd-dim__line")).toHaveLength(4);
+    expect([...container.querySelectorAll('[aria-label^="Length"]')].every((d) => d.querySelectorAll(".pd-dim__ext").length === 2)).toBe(true);
   });
 
   it("gives each free leg its own dimension, even when two match", () => {
@@ -269,26 +265,32 @@ describe("Length labels away from their leg (#96)", () => {
     g = { ...g, legs: g.legs.map((l, i) => ({ ...l, length: 2, rope: { ...l.rope, size: [16, 20, 24][i]! } })) };
     const { container } = render(<SlingSvg graph={g} labelSize={24} />);
     const placed = placeLabels(g, { size: 24 });
-    expect(placed.some((p) => p.dim?.kind === "dimension" && p.leaders.length), "a length with an arrow, or this tests nothing").toBe(true);
+    expect(placed.some((p) => p.dim?.kind === "outer" && p.leaders.length), "a length with an arrow, or this tests nothing").toBe(true);
     const drawn = [...container.querySelectorAll("line")].map((l) => ["x1", "y1", "x2", "y2"].map((k) => Number(l.getAttribute(k))));
     for (const p of placed) for (const { from } of p.leaders)
       expect(drawn.some(([x, y]) => Math.hypot(x! - from.x, y! - from.y) < 1), p.lines[0]).toBe(true);
   });
 
   it("keeps labels where they were when a leg is dragged in Custom", () => {
-    const g = layout(SAMPLE_SPECS.holeeA), last = g.legs.at(-1)!, free = anchorPoint(g, last.b);
+    const same = layout(SAMPLE_SPECS.altechB);
+    // legs of two ropes, so every label is a full one: a length on its own hardly moves anyway
+    const g = { ...same, legs: same.legs.map((l, i) => (i % 2 ? { ...l, rope: { ...l.rope, size: 26 } } : l)) }, last = g.legs.at(-1)!, free = anchorPoint(g, last.b);
     const events = { down: () => {}, key: () => {}, set: () => {} };
-    const at = (i: number) => <SlingSvg graph={{ ...g, legs: g.legs.map((l) => (l === last ? { ...l, b: { x: free.x + i * 0.8, y: free.y - i } } : l)) }} onItemDown={() => {}} onLength={events} viewBox="0 0 600 510" />;
+    const at = (i: number, [dx, dy]: number[]) => <SlingSvg graph={{ ...g, legs: g.legs.map((l) => (l === last ? { ...l, b: { x: free.x + i * dx!, y: free.y + i * dy! } } : l)) }} onItemDown={() => {}} onLength={events} viewBox="0 0 600 510" />;
     const spots = (c: Element) => [...c.querySelectorAll(".pd-label")].map((t) => t.querySelector("tspan")!).map((t) => ({ x: Number(t.getAttribute("x")), y: Number(t.getAttribute("y")) }));
     const jumps = (fresh: boolean) => {
-      const view = render(at(0)); let was = spots(view.container), n = 0;
-      expect(was.length).toBeGreaterThan(3);
-      for (let i = 1; i <= 90; i += 3) {
-        if (fresh) { view.unmount(); view.container.remove(); }
-        const c = fresh ? render(at(i)) : (view.rerender(at(i)), view), now = spots(c.container);
-        n += now.filter((p, k) => Math.hypot(p.x - was[k]!.x, p.y - was[k]!.y) > 30).length;
-        was = now;
-        if (fresh) c.unmount();
+      let n = 0;
+      for (const way of [[0.8, -1], [-1, 0.2], [0.3, 0.6]]) {
+        const view = render(at(0, way)); let was = spots(view.container);
+        expect(was.length).toBeGreaterThan(3);
+        for (let i = 1; i <= 90; i += 3) {
+          if (fresh) { view.unmount(); view.container.remove(); }
+          const c = fresh ? render(at(i, way)) : (view.rerender(at(i, way)), view), now = spots(c.container);
+          n += now.filter((p, k) => Math.hypot(p.x - was[k]!.x, p.y - was[k]!.y) > 30).length;
+          was = now;
+          if (fresh) c.unmount();
+        }
+        cleanup();
       }
       return n;
     };

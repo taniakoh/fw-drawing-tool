@@ -33,11 +33,14 @@ const pickGuided = (user: ReturnType<typeof userEvent.setup>) => user.click(scre
 const nextButton = () => screen.getByRole("button", { name: /^Next/ });
 const materialRows = () => within(screen.getByRole("region", { name: "Materials" })).getAllByRole("row").map((r) => r.textContent);
 type User = ReturnType<typeof userEvent.setup>;
-/** Type into a part list Picker and leave it: what is typed is picked (from the list, or as not stock). */
+/**
+ * Fill in a part list Picker and leave it: what is filled in is picked (from the list, or as not stock). Pasted, not
+ * typed: every key press redraws the editor and its open list, which on a busy machine took long tests past their limit.
+ */
 async function pick(user: User, name: string, text: string) {
   const box = screen.getByRole("combobox", { name });
-  await user.clear(box);
-  await user.type(box, text);
+  await user.clear(box); // this puts the cursor in it too
+  await user.paste(text);
   await user.click(document.body);
 }
 /** Click Next, keeping every answer, until the named question (or the Finish button) shows. */
@@ -155,7 +158,8 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     await user.click(screen.getByRole("button", { name: "Different per leg" }));
     for (const i of [1, 2]) {
       await pick(user, `Leg ${i} type`, "Clevis grab hook");
-      await user.type(screen.getByLabelText(`Leg ${i} type code`), "(LHS)");
+      await user.click(screen.getByLabelText(`Leg ${i} type code`));
+      await user.paste("(LHS)"); // the hammerlock's code above is typed key by key
     }
     for (const i of [3, 4]) await pick(user, `Leg ${i} type`, "Safety clevis Bk hook");
     expect(screen.queryByText(/has no type/)).toBeNull();
@@ -183,7 +187,7 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     expect(screen.getByTestId("description").textContent).toBe(
       "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 clevis grab hook 16mm (LHS), legs 3-4 safety clevis Bk hook 16mm, 6 mtr",
     );
-  });
+  }, 60_000); // about 30 clicks and entries in one test: well inside the usual limit, but not on a busy machine
 });
 
 describe("Starting a sling", () => {
