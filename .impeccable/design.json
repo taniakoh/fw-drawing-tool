@@ -370,9 +370,13 @@
         "displayName": "Headline",
         "purpose": "Page titles (FW list, Part lists); 20px under 600px."
       },
+      "ask": {
+        "displayName": "Guided Question",
+        "purpose": "The Guided question: the one thing to answer on screen."
+      },
       "question": {
         "displayName": "Question",
-        "purpose": "The Guided question and the selected sling's name in its head."
+        "purpose": "The selected sling's name in its head, and panel titles."
       },
       "tag-label": {
         "displayName": "Tag Label",
@@ -508,7 +512,7 @@
       "refersTo": "sling-tag",
       "description": "Signature: white card, 48px head with the sling name, outlined WIRE/CHAIN badge, stamped spec line and a green Drawn tick.",
       "html": "<article class=\"ds-tag\"><header class=\"ds-tag__head\"><b class=\"ds-tag__label\">Sling A</b><span class=\"ds-tag__item\">Chain</span><span class=\"ds-tag__stamp\">16mm Alloy</span><span class=\"ds-tag__stamp\">4 legs</span><span class=\"ds-tag__stamp\">Qty 1 set</span><span class=\"ds-tag__done\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\"><path d=\"M3.5 8.5 6.5 11.5 12.5 4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Drawn</span></header><div class=\"ds-tag__body\">Drawing, materials and notes</div></article>",
-      "css": ".ds-tag { background: #fff; border: 1px solid #e1e4e9; border-radius: 12px; overflow: clip; font-family: Poppins, system-ui, sans-serif; color: #1d2633; } .ds-tag__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 48px; padding: 8px 18px; box-sizing: border-box; border-bottom: 1px solid #e1e4e9; } .ds-tag__label { font-size: 15px; font-weight: 600; } .ds-tag__item { font-size: 11.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 9px; border-radius: 4px; border: 1.5px solid currentColor; color: #003da5; } .ds-tag__stamp { color: #59626e; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; } .ds-tag__stamp:has(+ .ds-tag__stamp)::after { content: \"·\"; margin-left: 12px; opacity: 0.5; } .ds-tag__done { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: #1d7a46; font-size: 13px; font-weight: 600; } .ds-tag__body { padding: 16px 18px; color: #59626e; }"
+      "css": ".ds-tag { background: #fff; border: 1px solid #e1e4e9; border-radius: 12px; overflow: clip; font-family: Poppins, system-ui, sans-serif; color: #1d2633; } .ds-tag__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 48px; padding: 8px 18px; box-sizing: border-box; border-bottom: 1px solid #e1e4e9; } .ds-tag__label { font-size: 16px; font-weight: 600; } .ds-tag__item { font-size: 11.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 9px; border-radius: 4px; border: 1.5px solid currentColor; color: #003da5; } .ds-tag__stamp { color: #59626e; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; } .ds-tag__stamp:has(+ .ds-tag__stamp)::after { content: \"·\"; margin-left: 12px; opacity: 0.5; } .ds-tag__done { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: #1d7a46; font-size: 13px; font-weight: 600; } .ds-tag__body { padding: 16px 18px; color: #59626e; }"
     },
     {
       "name": "Choice Card",
@@ -594,6 +598,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "cac6600fa339db267372d824793db70158fefbc44a0d73107f9fa52b00d12297"
+    "digest": "9625ec1d95d9bd372d6cd38f4f58b26e7aaef14ad59126a076d993d2745e85cf"
   }
 }

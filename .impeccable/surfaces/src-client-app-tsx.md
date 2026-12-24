@@ -2,7 +2,7 @@
 version: 1
 slug: "src-client-app-tsx"
 primary_target: "src/client/App.tsx"
-related_targets: ["src/client/styles.css","src/client/prototype-drawing/VariantA.tsx"]
+related_targets: ["src/client/styles.css"]
 ---
 
 # Surface: FW editor and sling drawing (screen)
