@@ -1,6 +1,6 @@
 // The labels on a sling's drawing (#96): one for each part, with an arrow to it. The wire rope's or chain's label
 // stands on its length dimension, which is its arrow. Which labels there are, and where each goes; SlingSvg.tsx draws them.
-import { CLUTCH_LABEL, CLUTCH_LEN, FIT_LEN, FITTING_LABEL, fittingName, gradeText, sized, type End, type FittingKind, type GNode, type Graph, type Leg } from "../../shared/sling";
+import { CLUTCH_LABEL, CLUTCH_LEN, FIT_LEN, fittingName, gradeText, sized, TERM_LABEL, TERM_LEN, type End, type FittingKind, type GNode, type Graph, type Leg, type TermKind } from "../../shared/sling";
 import { DIM, dimTail, eyeBox, eyeDimensions, fittingDrawn, legGeometry, lengthDimensions, lengthLine, nodeBox, outward, RING, sameRope, type LengthDimension, type Pt } from "./geometry";
 
 /** The space a part takes on the drawing: `long` along `u` and `wide` across it, about `c`. `round`: an oval that size. */
@@ -25,21 +25,23 @@ export type PartLabel = {
 };
 
 const short: Record<FittingKind, string> = { none: "", hammerlock: "hammerlock", link: "link", hook: "hook", "eye-hook": "eye hook", "clevis-hook": "clevis hook", "grab-hook": "grab hook", shackle: "shackle" };
+/** A part's size, or "?" in its unit when none is picked, like a rope's: a gap the workshop can see (#95). */
+const sizeOrGap = (size: string, unit = "mm") => sized(size) || `?${unit}`;
 /**
  * An end's fitting as labelled on the drawing, in two lines. A shackle or hook with a type (#54): the part and type,
  * then size and Type code ("Shackle Bow SP" / "4.75T Gunnebo"). Others, and an old FW's: size and part, then the code
  * ("16mm hammerlock" / "+ 3 link"), as before.
  */
-function endLines(e: End, size: number, chain: boolean): string[] {
+function endLines(e: End): string[] {
   if (e.fitting === "none") return [];
-  const sz = sized(e.fittingSize);
-  if (e.variant) return [fittingName(e), [sz, e.fittingCode].filter(Boolean).join(" ")].filter(Boolean);
-  const text = `${sz ? `${sz} ` : ""}${short[e.fitting]}${e.fittingCode ? ` ${e.fittingCode}` : ""}`.trim() || (chain && size ? `${size}mm` : FITTING_LABEL[e.fitting]);
+  // with no type either, "Shackle ?" already shows the gap
+  if (e.variant) return [fittingName(e), [e.variant.name.trim() ? sizeOrGap(e.fittingSize, e.variant.unit ?? "") : sized(e.fittingSize), e.fittingCode].filter(Boolean).join(" ")].filter(Boolean);
+  const text = `${sizeOrGap(e.fittingSize, e.fitting === "shackle" ? "T" : "mm")} ${short[e.fitting]} ${e.fittingCode}`.trim();
   const m = text.match(/^(.*?(?:hook|shackle|hammerlock|link))\s*(.*)$/);
   return (m ? [m[1]!, m[2]!] : [text]).filter(Boolean);
 }
 
-const nodeLines = (n: GNode) => [`${sized(n.size)} ${n.kind === "assembly" ? "masterlink assembly" : "masterlink"}`.trim(), n.code].filter(Boolean);
+const nodeLines = (n: GNode) => [`${sizeOrGap(n.size)} ${n.kind === "assembly" ? "masterlink assembly" : "masterlink"}`, n.code].filter(Boolean);
 /** "10mm × 2.4 mtr" and "alloy chain". A size or length not picked yet shows as "?". */
 const ropeLines = (l: Leg) => [
   `${l.rope.size || "?"}mm × ${l.length || "?"} mtr`,
@@ -74,11 +76,17 @@ function fittingAim(g: Graph, l: Leg, which: "a" | "b"): Area {
   return { c, u, long: x[1] - x[0], wide: y[1] - y[0], round: true };
 }
 
-/** A clipped eye's clips, which only the label counts in full (#95), and where they are drawn. */
-function clipsOn(g: Graph, l: Leg, which: "a" | "b"): { lines: string[]; area: Area } | null {
+/** The rope ends named on the drawing, as their small shapes are easy to mistake. Thimble and soft eyes and plain ends go without, as on C&C's own FWs (#95). */
+const NAMED: TermKind[] = ["solid-thimble", "closed-socket", "open-socket", "fused-tapered", "seizing", "stopper"];
+/** A rope end's own label and where the end is drawn: its name, or for a clipped eye its clips, which only the label counts in full (#95). */
+function ropeEnd(g: Graph, l: Leg, which: "a" | "b"): { lines: string[]; area: Area } | null {
   const { A, B, ux, uy } = legGeometry(g, l), e = which === "a" ? l.endA : l.endB, c = e.clips;
-  if (e.term !== "clipped-eye" || !c) return null;
   const u = which === "a" ? { x: ux, y: uy } : { x: -ux, y: -uy };
+  if (NAMED.includes(e.term)) {
+    const long = TERM_LEN[e.term];
+    return { lines: TERM_LABEL[e.term].toLowerCase().split(/ (?=socket)/), area: { c: along(which === "a" ? A : B, u, FIT_LEN[e.fitting] + long / 2), u, long, wide: 12 } };
+  }
+  if (e.term !== "clipped-eye" || !c) return null;
   return {
     lines: [`${c.count} clip${c.count === 1 ? "" : "s"} per eye`, `${sized(c.size.trim()) || "?"} ${c.type.trim() || "?"}`],
     // from 32 to 60 in from the eye's tip, as ClipMarks draws them
@@ -104,15 +112,15 @@ export function partLabels(g: Graph, apart = false): PartLabel[] {
     // a part every leg has is plain from one arrow; one that only some legs have gets an arrow to each
     for (const p of same.values()) labels.push({ ...p, arrows: p.legs.length === g.legs.length ? 1 : p.parts.length });
   };
-  const fitting = (l: Leg, which: "a" | "b") => ({ lines: endLines(which === "a" ? l.endA : l.endB, l.rope.size, l.rope.material === "chain"), area: fittingAim(g, l, which) });
+  const fitting = (l: Leg, which: "a" | "b") => ({ lines: endLines(which === "a" ? l.endA : l.endB), area: fittingAim(g, l, which) });
   perPart("top", (l) => fitting(l, "a"));
-  perPart("top", (l) => clipsOn(g, l, "a"), "top clips");
+  perPart("top", (l) => ropeEnd(g, l, "a"), "top end");
   perPart("clutch", (l) => {
     if (!l.clutch) return null;
     const { bodyA, ux, uy } = legGeometry(g, l), u = { x: ux, y: uy };
-    return { lines: [`${sized(l.clutch.size)} ${CLUTCH_LABEL.toLowerCase()}`.trim()], area: { c: along(bodyA, u, CLUTCH_LEN / 2), u, long: CLUTCH_LEN, wide: 20 } };
+    return { lines: [`${sizeOrGap(l.clutch.size)} ${CLUTCH_LABEL.toLowerCase()}`], area: { c: along(bodyA, u, CLUTCH_LEN / 2), u, long: CLUTCH_LEN, wide: 20 } };
   });
-  perPart("bottom", (l) => clipsOn(g, l, "b"), "bottom clips");
+  perPart("bottom", (l) => ropeEnd(g, l, "b"), "bottom end");
   perPart("bottom", (l) => fitting(l, "b"));
   // When every leg has one rope, a sling with inner legs has its size and material once, on an outer leg, and only a length
   // on the others: short enough to go beside an inner leg. So has a Custom leg that matches an earlier one.
@@ -243,6 +251,12 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
     const a = middle(old.box), o = base(old), n = base(label), x = a.x + n.x - o.x, y = a.y + n.y - o.y;
     return (b: Box) => MOVE * Math.hypot((b.l + b.r) / 2 - x, (b.t + b.b) / 2 - y);
   };
+  /** How far a rope end's label sticks out past a level leg: under the leg instead, the drawing isn't shrunk to fit it in print (#95). */
+  const sticksOut = (label: PartLabel, b: Box) => {
+    const l = /^(top|bottom) end /.test(label.id) ? legLines.get(label.legs[0]!)! : null;
+    if (!l || Math.abs(l.uy) > 0.2) return 0;
+    return Math.max(0, Math.min(l.A.x, l.B.x) - b.l) + Math.max(0, b.r - Math.max(l.A.x, l.B.x));
+  };
   const legLines = new Map(g.legs.map((l) => [l.id, legGeometry(g, l)]));
   const legCrosses = (l: Leg, a: Pt, b: Pt) => { const { A, B } = legLines.get(l.id)!; return cross(a, b, A, B); };
   /** A label's arrows from `box`: one to each part it names, or one to part number `by`. */
@@ -358,7 +372,7 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
       const anchor = v.x > 0.3 ? "start" : v.x < -0.3 ? "end" : "middle";
       const at = anchor === "middle" ? { x: from.x, y: from.y + Math.sign(v.y) * (h / 2 + 3) } : { x: from.x + (anchor === "start" ? 4 : -4), y: from.y };
       const box = boxOf(at, anchor, w, h);
-      const cost = Math.abs(v.y) * 12 + (v.x < 0 ? 8 : 0) + far(box) + (inside(box) ? 0 : 1000);
+      const cost = Math.abs(v.y) * 12 + (v.x < 0 ? 8 : 0) + sticksOut(label, box) + far(box) + (inside(box) ? 0 : 1000);
       if (!(best && cost + d >= (best as Best).cost) && clear(box)) tryAt(at, anchor, box, by, cost);
     }
     if (best) put((best as Best).p, label);
