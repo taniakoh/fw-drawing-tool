@@ -3,9 +3,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, isGuidedLine, layout, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
-  WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withRope, withRopeSize, withTerm,
-  type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
+  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, isGuidedLine, isPerLeg, layout, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
+  WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withPerLeg, withRope, withRopeSize, withTerm,
+  type Advice, type End, type EndQuestion, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
 import { useConfirm } from "../ui/aria";
 import { Icon } from "../ui/Icon";
@@ -155,7 +155,7 @@ function PerLegClutches({ spec, onChange }: { spec: Spec; onChange: (s: Spec) =>
             <select aria-label={`Leg ${i + 1} shortening clutch`} value={c ? "yes" : "no"} onChange={(x) => onChange(withClutch(spec, i, x.target.value === "yes", lists))}>
               <option value="no">No</option><option value="yes">Yes</option>
             </select>
-            {c ? <PartPicker hideLabel list="clutchSizes" label={`Leg ${i + 1} clutch size`} value={c.size} notStock={c.notStock} placeholder={String(spec.rope.size)}
+            {c ? <PartPicker hideLabel list="clutchSizes" label={`Leg ${i + 1} clutch size`} value={c.size} notStock={c.notStock} placeholder={String(spec.rope.size || "")}
               onChange={(v, n) => onChange(withClutchSize(spec, i, v, n))} /> : <span />}
           </div>
         );
@@ -219,6 +219,7 @@ function SameOrPerLeg({ perLeg, onChange, same = "Same for every leg", per = "Di
 /** Which Guided question a rule note sits beside. */
 function stepOf(a: Advice, chain: boolean): StepId {
   switch (a.about) {
+    case "size": return "size";
     case "head": return "top";
     case "top": return chain ? "join" : "top";
     case "bottom": return chain ? "ends" : "addons";
@@ -508,13 +509,12 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const usual = step === reachedIdx && !picked.has(cur);
     const chain = spec.rope.material === "chain";
     const multi = spec.legs > 1;
-    const perLeg = !!spec.bottomsPerLeg && multi;
+    /** Which part of the legs' bottoms this question asks about, and whether it asks leg by leg. */
+    const about: EndQuestion = cur === "bottomEnd" ? "term" : cur === "clutch" ? "clutch" : "fitting";
+    const perLeg = isPerLeg(spec, about);
     const setBottoms = (f: (e: End, i: number) => End) => setSpec({ ...spec, bottoms: spec.bottoms.map(f) });
-    // Back to the same for every leg: leg 1's bottom end, and its shortening clutch, go to every leg.
-    const setPerLeg = (on: boolean) => setSpec({
-      ...spec, bottomsPerLeg: on, bottoms: on ? spec.bottoms : spec.bottoms.map(() => spec.bottoms[0]!),
-      ...(spec.clutches && !on ? { clutches: spec.clutches.map(() => spec.clutches![0] ?? null) } : {}),
-    });
+    // Same for every leg changes this question's answers only
+    const setPerLeg = (on: boolean) => setSpec(withPerLeg(spec, about, on));
     // Another kind of fitting takes its size from another list, so whether it is stock is worked out again.
     const pickFitting = (e: End, f: FittingKind): End => withFitting(e, f, chain ? spec.rope.size : undefined, lists);
     const ns = (f: "size" | "construction" | "finish" | "grade") => !!spec.rope.notStock?.includes(f);
@@ -630,7 +630,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                 </Choices>
                 {spec.clutches?.[0] && (
                   <div className="guided__fields guided__fields--after">
-                    <PartPicker list="clutchSizes" label="Clutch size" value={spec.clutches[0].size} notStock={spec.clutches[0].notStock} placeholder={String(spec.rope.size)}
+                    <PartPicker list="clutchSizes" label="Clutch size" value={spec.clutches[0].size} notStock={spec.clutches[0].notStock} placeholder={String(spec.rope.size || "")}
                       onChange={(v, n) => setSpec(withClutchSize(spec, "all", v, n))} />
                   </div>
                 )}

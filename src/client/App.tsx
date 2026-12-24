@@ -9,6 +9,7 @@ import { FwPrint } from "./print/FwPrint";
 import { RowMenu, useConfirm, type ConfirmOpts } from "./ui/aria";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { useScreenEscape } from "./ui/escape";
+import { useWheelKeepsNumbers } from "./ui/wheel";
 import { UiKit } from "./ui/UiKit";
 import { PartSheet } from "./sling/PartSheet";
 import { hrefOf, useRoute } from "./route";
@@ -16,7 +17,7 @@ import { envLabel } from "./env";
 import { PartListsProvider } from "./parts";
 import { PartListsPage } from "./PartListsPage";
 import { drawingStamps } from "../shared/sling";
-import { emptyFw, MAX_SLINGS, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
+import { emptyFw, MAX_SLINGS, unfinishedSlings, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmtStamp = (iso: string) =>
@@ -31,6 +32,7 @@ export function App() {
 }
 
 function Screens() {
+  useWheelKeepsNumbers();
   const confirm = useConfirm();
   // What to ask before leaving the open FW: null when nothing is unsaved. The FW editor keeps it current,
   // so every way out (Cancel/Close, Esc, the C&C mark, Back) asks the same question.
@@ -221,11 +223,13 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
   // Printing a saved FW with no unsaved changes records which version was printed and when (Print, or Ctrl+P).
   // The browser doesn't say whether the print dialog was cancelled, so opening it counts as printing.
   const [printing, setPrinting] = useState<string | null>(null);
+  /** Print was used here, so unfinished slings are named even while changes are unsaved (Ctrl+P works then too). */
+  const [printTried, setPrintTried] = useState(false);
   const printFrom = useRef({ fw, dirty });
   printFrom.current = { fw, dirty };
   useEffect(() => {
     const before = () => {
-      flushSync(() => setPrinting(new Date().toISOString()));
+      flushSync(() => { setPrinting(new Date().toISOString()); setPrintTried(true); });
       const { fw: f, dirty: d } = printFrom.current;
       if (f && !d) api.print(f.id, f.currentVersion).then((next) => setFw((cur) => (cur?.id === next.id ? next : cur)), () => {});
     };
@@ -388,6 +392,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     <main className="page editor">
       {actionError && <p className="ui-note ui-note--warn action-error no-print" role="alert"><Icon name="warn" /><span>{actionError}</span></p>}
       {fw && <PrintedNote fw={fw} dirty={dirty} />}
+      {((fw && !dirty) || printTried) && <UnfinishedNote slings={data.slings} />}
       <div className="layout no-print">
         <section className="sheet">
           <div className="body">
@@ -434,6 +439,17 @@ export function PrintedNote({ fw, dirty }: { fw: FwDetail; dirty: boolean }) {
       : null;
   if (!text) return null;
   return <p className="ui-note ui-note--warn printed-note no-print" role="status"><Icon name="print" /><span>{text}</span></p>;
+}
+
+/** Under Print: the slings whose drawing the printed page leaves out. It shows once the FW is saved, when Print can be
+ *  used, or after a Ctrl+P. A reminder only: it never blocks printing, and never prints. */
+function UnfinishedNote({ slings }: { slings: FwData["slings"] }) {
+  const names = unfinishedSlings(slings).map(letter);
+  if (!names.length) return null;
+  const text = names.length === 1
+    ? `Sling ${names[0]} isn't finished, so its drawing won't print.`
+    : `Slings ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} aren't finished, so their drawings won't print.`;
+  return <p className="ui-note ui-note--warn printed-note no-print" role="status"><Icon name="warn" /><span>{text}</span></p>;
 }
 
 /** The bottom strip: one short card per sling (letter, status, spec line), plus Add sling. Screen only.

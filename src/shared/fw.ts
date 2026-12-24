@@ -21,6 +21,17 @@ export interface SlingDraft {
   drawing?: SlingDrawing | null;
 }
 
+/**
+ * The slings whose drawing doesn't print, by their place on the FW: the printed page leaves out a Guided drawing until
+ * it is finished, and one with nothing drawn. A sling that is only typed text has no drawing to miss.
+ */
+export const unfinishedSlings = (slings: SlingDraft[]): number[] =>
+  slings.flatMap((s, i) => {
+    const d = s.drawing;
+    const ok = d ? (d.source !== "guided" || d.finished) && d.graph.legs.length > 0 : s.description.trim() !== "";
+    return ok ? [] : [i];
+  });
+
 export interface FwData {
   date: string;
   doNo: string;

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SlingDraft } from "../../shared/fw";
-import { description, layout, SAMPLE_SPECS } from "../../shared/sling";
+import { description, layout, SAMPLE_SPECS, type Spec } from "../../shared/sling";
 import { ConfirmProvider } from "../ui/aria";
 import { SlingEditor } from "./SlingEditor";
 
@@ -869,5 +869,81 @@ describe("shortening clutches in Guided (#56)", () => {
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
     await nextUntil(user, "Finish");
     expect(screen.queryByRole("button", { name: /Clutch/ })).toBeNull();
+  });
+});
+
+describe("A finished sling with no size", () => {
+  it("shows a Check when its rope is changed to chain and no size is picked, and the Check goes to Size", async () => {
+    const user = userEvent.setup();
+    const spec = SAMPLE_SPECS.altechA;
+    render(<Harness start={{ description: description(spec), quantity: "2 sets", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(screen.getByRole("button", { name: "Step 2: Wire or chain" }));
+    await user.click(screen.getByRole("button", { name: /^Chain/ }));
+    await user.click(screen.getByRole("button", { name: "Step 9: Quantity" }));
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+    expect(screen.getByText("Legs 1-4: the chain has no size.")).toBeTruthy();
+    expect(materialRows()[0]).toContain("Chain, no size (alloy)");
+    await user.click(screen.getByRole("button", { name: "Go to Size" }));
+    expect(screen.getByRole("heading", { name: "Chain size" })).toBeTruthy();
+    await pick(user, "Size", "13");
+    expect(screen.queryByText("Legs 1-4: the chain has no size.")).toBeNull();
+  });
+});
+
+describe("Same for every leg", () => {
+  const perLegOn = (on: boolean) => screen.getByRole("button", { name: "Different per leg" }).getAttribute("aria-pressed") === String(on);
+  const step = (user: User, name: RegExp) => user.click(screen.getByRole("button", { name }));
+  const open = async (user: User, spec: Spec) => {
+    render(<Harness start={{ description: description(spec), quantity: "1 set", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+  };
+  const value = (label: string) => (screen.getByLabelText(label) as HTMLSelectElement).value;
+
+  it("on Add-ons keeps the bottom ends that differ per leg, and the other way round", async () => {
+    const user = userEvent.setup();
+    await open(user, SAMPLE_SPECS.altechA);
+    await step(user, /^Step 6: Bottom end/);
+    await user.click(screen.getByRole("button", { name: "Different per leg" }));
+    await user.selectOptions(screen.getByLabelText("Leg 2 bottom end"), "soft-eye");
+    await user.type(screen.getByLabelText("Leg 2 eye size in mm"), "300");
+    await step(user, /^Step 7: Add-ons/);
+    await user.selectOptions(screen.getByLabelText("Leg 3 fitting"), "none");
+    await user.click(screen.getByRole("button", { name: "Same for every leg" }));
+    expect(perLegOn(false)).toBe(true);
+
+    await step(user, /^Step 6: Bottom end/);
+    expect(perLegOn(true)).toBe(true);
+    expect([1, 2, 3, 4].map((n) => value(`Leg ${n} bottom end`))).toEqual(["thimble-eye", "soft-eye", "thimble-eye", "thimble-eye"]);
+    expect(value("Leg 2 eye size in mm")).toBe("300");
+
+    // the other way: Add-ons differ again, then Bottom end goes back to the same
+    await step(user, /^Step 7: Add-ons/);
+    await user.click(screen.getByRole("button", { name: "Different per leg" }));
+    expect([1, 2, 3, 4].map((n) => value(`Leg ${n} fitting`))).toEqual(["shackle", "shackle", "shackle", "shackle"]);
+    await user.selectOptions(screen.getByLabelText("Leg 4 fitting"), "none");
+    await step(user, /^Step 6: Bottom end/);
+    await user.click(screen.getByRole("button", { name: "Same for every leg" }));
+    await step(user, /^Step 7: Add-ons/);
+    expect([1, 2, 3, 4].map((n) => value(`Leg ${n} fitting`))).toEqual(["shackle", "shackle", "shackle", "none"]);
+  });
+
+  it("on Ends keeps a shortening clutch on leg 1 only", async () => {
+    const user = userEvent.setup();
+    await open(user, { ...SAMPLE_SPECS.altechB, clutches: [{ size: "16" }, null, null, null] });
+    await step(user, /^Step 7: Ends/);
+    await user.click(screen.getByRole("button", { name: "Same for every leg" }));
+    await step(user, /^Step 6: Clutch/);
+    expect([1, 2, 3, 4].map((n) => value(`Leg ${n} shortening clutch`))).toEqual(["yes", "no", "no", "no"]);
+  });
+
+  it("asks every question once again when nothing differs any more", async () => {
+    const user = userEvent.setup();
+    await open(user, SAMPLE_SPECS.altechA);
+    await step(user, /^Step 6: Bottom end/);
+    await user.click(screen.getByRole("button", { name: "Different per leg" }));
+    await user.click(screen.getByRole("button", { name: "Same for every leg" }));
+    await step(user, /^Step 7: Add-ons/);
+    expect(perLegOn(false)).toBe(true);
   });
 });
