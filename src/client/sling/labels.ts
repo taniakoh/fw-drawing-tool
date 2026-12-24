@@ -1,7 +1,7 @@
 // The labels on a sling's drawing (#96): one for each part, with an arrow to it. The wire rope's or chain's label
 // stands on its length dimension, which is its arrow. Which labels there are, and where each goes; SlingSvg.tsx draws them.
 import { CLUTCH_LABEL, CLUTCH_LEN, FIT_LEN, fittingName, gradeText, sized, TERM_LABEL, TERM_LEN, type End, type FittingKind, type GNode, type Graph, type Leg, type TermKind } from "../../shared/sling";
-import { DIM, dimTail, eyeBox, eyeDimensions, fittingDrawn, legGeometry, lengthDimensions, lengthLine, nodeBox, outward, RING, sameRope, type LengthDimension, type Pt } from "./geometry";
+import { CLIPS, DIM, dimTail, eyeBox, eyeDimensions, fittingDrawn, legGeometry, lengthDimensions, lengthLine, nodeBox, outward, RING, sameRope, type LengthDimension, type Pt } from "./geometry";
 
 /** The space a part takes on the drawing: `long` along `u` and `wide` across it, about `c`. `round`: an oval that size. */
 export type Area = { c: Pt; u: Pt; long: number; wide: number; round?: boolean };
@@ -20,13 +20,15 @@ export type PartLabel = {
   arrows: number;
   /** A wire rope's or chain's length dimension, which the label stands on. */
   dim?: LengthDimension;
+  /** Names the rope's own end (its termination or clips), not a fitting on it. */
+  ropeEnd?: boolean;
   /** Only a length, without the rope's size and material. */
   lengthOnly?: boolean;
 };
 
 const short: Record<FittingKind, string> = { none: "", hammerlock: "hammerlock", link: "link", hook: "hook", "eye-hook": "eye hook", "clevis-hook": "clevis hook", "grab-hook": "grab hook", shackle: "shackle" };
-/** A part's size, or "?" in its unit when none is picked, like a rope's: a gap the workshop can see (#95). */
-const sizeOrGap = (size: string, unit = "mm") => sized(size) || `?${unit}`;
+/** A part's size, or "?" in its unit when none is picked (or an FW was saved with a 0), like a rope's: a gap the workshop can see (#95). */
+const sizeOrGap = (size: string, unit = "mm") => (Number(size) === 0 ? `?${unit}` : sized(size));
 /**
  * An end's fitting as labelled on the drawing, in two lines. A shackle or hook with a type (#54): the part and type,
  * then size and Type code ("Shackle Bow SP" / "4.75T Gunnebo"). Others, and an old FW's: size and part, then the code
@@ -34,9 +36,10 @@ const sizeOrGap = (size: string, unit = "mm") => sized(size) || `?${unit}`;
  */
 function endLines(e: End): string[] {
   if (e.fitting === "none") return [];
-  // with no type either, "Shackle ?" already shows the gap
-  if (e.variant) return [fittingName(e), [e.variant.name.trim() ? sizeOrGap(e.fittingSize, e.variant.unit ?? "") : sized(e.fittingSize), e.fittingCode].filter(Boolean).join(" ")].filter(Boolean);
-  const text = `${sizeOrGap(e.fittingSize, e.fitting === "shackle" ? "T" : "mm")} ${short[e.fitting]} ${e.fittingCode}`.trim();
+  // shackles are sized in tonnes; a hook with no type, or one typed in, could be in either
+  const size = sizeOrGap(e.fittingSize, e.fitting === "shackle" ? "T" : e.variant ? e.variant.unit ?? "" : "mm");
+  if (e.variant) return [fittingName(e), [size, e.fittingCode].filter(Boolean).join(" ")];
+  const text = `${size} ${short[e.fitting]} ${e.fittingCode}`.trim();
   const m = text.match(/^(.*?(?:hook|shackle|hammerlock|link))\s*(.*)$/);
   return (m ? [m[1]!, m[2]!] : [text]).filter(Boolean);
 }
@@ -79,7 +82,7 @@ function fittingAim(g: Graph, l: Leg, which: "a" | "b"): Area {
 /** The rope ends named on the drawing, as their small shapes are easy to mistake. Thimble and soft eyes and plain ends go without, as on C&C's own FWs (#95). */
 const NAMED: TermKind[] = ["solid-thimble", "closed-socket", "open-socket", "fused-tapered", "seizing", "stopper"];
 /** A rope end's own label and where the end is drawn: its name, or for a clipped eye its clips, which only the label counts in full (#95). */
-function ropeEnd(g: Graph, l: Leg, which: "a" | "b"): { lines: string[]; area: Area } | null {
+function ropeEndLabel(g: Graph, l: Leg, which: "a" | "b"): { lines: string[]; area: Area } | null {
   const { A, B, ux, uy } = legGeometry(g, l), e = which === "a" ? l.endA : l.endB, c = e.clips;
   const u = which === "a" ? { x: ux, y: uy } : { x: -ux, y: -uy };
   if (NAMED.includes(e.term)) {
@@ -88,9 +91,8 @@ function ropeEnd(g: Graph, l: Leg, which: "a" | "b"): { lines: string[]; area: A
   }
   if (e.term !== "clipped-eye" || !c) return null;
   return {
-    lines: [`${c.count} clip${c.count === 1 ? "" : "s"} per eye`, `${sized(c.size.trim()) || "?"} ${c.type.trim() || "?"}`],
-    // from 32 to 60 in from the eye's tip, as ClipMarks draws them
-    area: { c: along(which === "a" ? A : B, u, FIT_LEN[e.fitting] + 46), u, long: 32, wide: 16 },
+    lines: [`${c.count} clip${c.count === 1 ? "" : "s"} per eye`, `${sizeOrGap(c.size)} ${c.type.trim() || "?"}`],
+    area: { c: along(which === "a" ? A : B, u, FIT_LEN[e.fitting] + (CLIPS.first + CLIPS.last) / 2), u, long: CLIPS.first - CLIPS.last + 2 * CLIPS.room, wide: 16 },
   };
 }
 
@@ -101,26 +103,26 @@ export function partLabels(g: Graph, apart = false): PartLabel[] {
     parts: [{ c: { x: n.x, y: n.y }, u: { x: 0, y: 1 }, long: RING[n.kind].h, wide: RING[n.kind].w }],
   }));
   /** One label for every leg whose part here reads the same. */
-  const perPart = (part: PartLabel["part"], of: (l: Leg) => { lines: string[]; area: Area } | null, id: string = part) => {
+  const perPart = (part: PartLabel["part"], of: (l: Leg) => { lines: string[]; area: Area } | null, ropeEnd = false) => {
     const same = new Map<string, PartLabel>();
     for (const l of g.legs) {
       const p = of(l);
       if (!p?.lines.length) continue;
       const key = p.lines.join("\n"), has = same.get(key);
-      if (has) { has.legs.push(l.id); has.parts.push(p.area); } else same.set(key, { id: `${id} ${l.id}`, part, lines: p.lines, legs: [l.id], parts: [p.area], arrows: 1 });
+      if (has) { has.legs.push(l.id); has.parts.push(p.area); } else same.set(key, { id: `${part}${ropeEnd ? " end" : ""} ${l.id}`, part, ropeEnd, lines: p.lines, legs: [l.id], parts: [p.area], arrows: 1 });
     }
     // a part every leg has is plain from one arrow; one that only some legs have gets an arrow to each
     for (const p of same.values()) labels.push({ ...p, arrows: p.legs.length === g.legs.length ? 1 : p.parts.length });
   };
   const fitting = (l: Leg, which: "a" | "b") => ({ lines: endLines(which === "a" ? l.endA : l.endB), area: fittingAim(g, l, which) });
   perPart("top", (l) => fitting(l, "a"));
-  perPart("top", (l) => ropeEnd(g, l, "a"), "top end");
+  perPart("top", (l) => ropeEndLabel(g, l, "a"), true);
   perPart("clutch", (l) => {
     if (!l.clutch) return null;
     const { bodyA, ux, uy } = legGeometry(g, l), u = { x: ux, y: uy };
     return { lines: [`${sizeOrGap(l.clutch.size)} ${CLUTCH_LABEL.toLowerCase()}`], area: { c: along(bodyA, u, CLUTCH_LEN / 2), u, long: CLUTCH_LEN, wide: 20 } };
   });
-  perPart("bottom", (l) => ropeEnd(g, l, "b"), "bottom end");
+  perPart("bottom", (l) => ropeEndLabel(g, l, "b"), true);
   perPart("bottom", (l) => fitting(l, "b"));
   // When every leg has one rope, a sling with inner legs has its size and material once, on an outer leg, and only a length
   // on the others: short enough to go beside an inner leg. So has a Custom leg that matches an earlier one.
@@ -253,7 +255,7 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
   };
   /** How far a rope end's label sticks out past a level leg: under the leg instead, the drawing isn't shrunk to fit it in print (#95). */
   const sticksOut = (label: PartLabel, b: Box) => {
-    const l = /^(top|bottom) end /.test(label.id) ? legLines.get(label.legs[0]!)! : null;
+    const l = label.ropeEnd ? legLines.get(label.legs[0]!)! : null;
     if (!l || Math.abs(l.uy) > 0.2) return 0;
     return Math.max(0, Math.min(l.A.x, l.B.x) - b.l) + Math.max(0, b.r - Math.max(l.A.x, l.B.x));
   };

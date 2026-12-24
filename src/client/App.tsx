@@ -455,7 +455,7 @@ function PrintedLine({ sling, onDescription, onQuantity }: { sling: FwData["slin
       {writing ? (
         <div className="printed-line__edit">
           <textarea aria-label="Printed line" aria-describedby="printed-line-hint" value={sling.description} autoFocus={editing}
-            onChange={(e) => onDescription(e.target.value)} placeholder="e.g. 16mm 6x36 IWRC 4-leg sling, 2 m, thimble eyes" />
+            onChange={(e) => onDescription(e.target.value)} placeholder="e.g. Tag in red, pack each set separately" />
           {editing && desc && <Button onClick={() => setEditing(false)}>Done</Button>}
         </div>
       ) : (

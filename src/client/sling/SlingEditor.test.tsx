@@ -12,11 +12,12 @@ import { SlingEditor } from "./SlingEditor";
 globalThis.CSS ??= {} as typeof CSS;
 CSS.escape ??= (s: string) => s.replace(/[^\w-]/g, (c) => `\\${c}`);
 
-function Harness({ start = { description: "", quantity: "" } }: { start?: SlingDraft }) {
+function Harness({ start = { description: "", quantity: "" }, line = false }: { start?: SlingDraft; line?: boolean }) {
   const [sling, setSling] = useState<SlingDraft>(start);
   return (
     <ConfirmProvider>
       <SlingEditor label="Sling A" sling={sling} onChange={setSling}>
+        {line && <input aria-label="Line" value={sling.description} onChange={(e) => setSling({ ...sling, description: e.target.value })} />}
         <p data-testid="description">{sling.description}</p>
         <p data-testid="finished">{sling.drawing?.finished ? "finished" : "not finished"}</p>
       </SlingEditor>
@@ -391,6 +392,29 @@ describe("Change answers", () => {
     await user.click(screen.getByRole("button", { name: /^Step 3:/ }));
     await pick(user, "Size", "24");
     expect(screen.getByTestId("description").textContent).toMatch(/^24mm /);
+  });
+
+  it("keeps a line typed after Finish through Start again and a second Finish (#95)", async () => {
+    const user = userEvent.setup();
+    const spec = SAMPLE_SPECS.singmar;
+    render(<Harness line start={{ description: description(spec), quantity: "2 lengths", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await nextUntil(user, "Finish");
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+    await user.clear(screen.getByLabelText("Line"));
+    await user.type(screen.getByLabelText("Line"), "Tag in red");
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    await user.click(screen.getByRole("button", { name: "Start again" }));
+    await user.click(await screen.findByRole("button", { name: "Clear drawing" }));
+    await pickGuided(user);
+    // the new sling starts at the first question, with nothing answered yet
+    expect(screen.getByRole("heading", { name: "How many legs?" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: /^Step 3:/ }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "2 legs" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    await nextUntil(user, "Finish");
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+    expect(screen.getByTestId("description").textContent).toBe("Tag in red");
   });
 
   it("keeps a hand-written description while answers change", async () => {

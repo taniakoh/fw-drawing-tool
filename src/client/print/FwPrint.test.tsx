@@ -173,6 +173,21 @@ describe("Printed FW", () => {
     for (const part of parts(printed(fwWith(slings)))) expect(part.querySelector(".fw-print__desc")).toBeNull();
   });
 
+  it("leaves off the line Guided wrote once every leg is deleted in Custom, and keeps a typed one (#95)", () => {
+    const own = drawn(SAMPLE_SPECS.singmar, "2 lengths");
+    const erased: SlingDraft = { ...own, drawing: { source: "custom", spec: SAMPLE_SPECS.singmar, graph: { nodes: [], legs: [] }, finished: true } };
+    const [a, b] = parts(printed(fwWith([erased, { ...erased, description: "Tag in red" }])));
+    expect(a!.textContent).toBe("Qty: 2 lengths");
+    expect(b!.textContent).toContain("Tag in red");
+  });
+
+  it("prints an unfinished Custom drawing with its heading, as nothing in it is a default answer (#95)", () => {
+    const half: SlingDraft = { description: "", quantity: "1 set", drawing: { source: "custom", spec: null, graph: layout(SAMPLE_SPECS.altechA), finished: false } };
+    const [a] = parts(printed(fwWith([half])));
+    expect(heading(a!)).toBe("4-legged wire rope sling");
+    expect(a!.querySelector("svg")).not.toBeNull();
+  });
+
   it("names both wire rope and chain in the heading of a sling with legs of each (#95)", () => {
     const wire = layout(SAMPLE_SPECS.altechA), chain = layout(SAMPLE_SPECS.altechB).legs[0]!.rope;
     const graph = { ...wire, legs: wire.legs.slice(0, 2).map((l, i) => (i ? { ...l, rope: chain } : l)) };

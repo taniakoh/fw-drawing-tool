@@ -66,13 +66,14 @@ const V = ({ children }: { children: React.ReactNode }) => <span className="fw-p
 
 /**
  * What prints for one sling: its drawing once it is done (an unfinished Guided drawing still holds default answers),
- * and the requestor's own words. The line Guided wrote only repeats the drawing, so it stays off the page (#95).
+ * and the requestor's own words. The line Guided wrote only repeats the drawing, so it stays off the page (#95), also
+ * once Custom has changed that drawing or cleared it.
  */
 export function printedParts({ drawing: d, description: line }: SlingDraft) {
   const done = d && (d.source !== "guided" || d.finished) ? d.graph : undefined;
   const graph = done && done.legs.length > 0 ? done : undefined;
   const text = line.trim();
-  return { graph, text: graph && d?.spec && isGuidedLine(text, d.spec) ? "" : text };
+  return { graph, text: (graph || d?.source === "custom") && d?.spec && isGuidedLine(text, d.spec) ? "" : text };
 }
 
 /** One sling's part of the drawing box: what kind of sling it is, how many to build, and its drawing (#95). */

@@ -5,7 +5,7 @@ import type { Shape } from "../../shared/parts";
 
 import { parseMetres, stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
 export type { Target };
-import { DIM, dimTail, EYE_OFF, eyeBox, eyeDimensions, FERRULE_LEN, legGeometry, lengthDimensions, lengthLine, outerLeft, outward, RING, type EyeDimension, type LengthDimension, type Pt } from "./geometry";
+import { CLIPS, DIM, dimTail, EYE_OFF, eyeBox, eyeDimensions, FERRULE_LEN, legGeometry, lengthDimensions, lengthLine, outerLeft, outward, RING, type EyeDimension, type LengthDimension, type Pt } from "./geometry";
 import { LINE, placeLabels, type Box, type PlacedLabel } from "./labels";
 
 // The part drawings. One look throughout: shapes like the real hardware (the catalogue pictures in
@@ -23,12 +23,12 @@ const THIMBLE = "M-28 0 L-10 -10 C-3 -10.5 0 -5.5 0 0 C0 5.5 -3 10.5 -10 10 Z";
 const basket = (to: number) => `M-38 -4 L${to} -8 L${to} 8 L-38 4 Z`;
 
 /**
- * A clipped eye's clips across the rope and its doubled-back tail, evenly along x = -60 to -32. As many as it takes,
+ * A clipped eye's clips across the rope and its doubled-back tail, evenly between CLIPS.first and CLIPS.last. As many as it takes,
  * up to 5 drawn (more would run together); their label has the count.
  */
 function ClipMarks({ count }: { count: number }) {
   const n = Math.min(5, Math.max(1, count));
-  const xs = Array.from({ length: n }, (_, i) => (n === 1 ? -46 : -58 + (i * 24) / (n - 1)));
+  const xs = Array.from({ length: n }, (_, i) => (n === 1 ? -(CLIPS.first + CLIPS.last) / 2 : -CLIPS.first + (i * (CLIPS.first - CLIPS.last)) / (n - 1)));
   // each a U-bolt over the rope and tail, on its saddle (docs/source/spreadsheet-images/wire-rope-clip.png)
   return <g>{xs.map((x) => <g key={x}><path d={`M${x - 2} 7 L${x - 2} -3 C${x - 2} -6 ${x + 2} -6 ${x + 2} -3 L${x + 2} 7`} /><rect x={x - 3} y={7} width={6} height={3} /></g>)}</g>;
 }

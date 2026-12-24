@@ -33,7 +33,7 @@ One assembly drawn on an FW: one or more legs of wire rope or chain, with their 
 One length of wire rope or chain in a sling. A sling has 1, 2, 3 or 4 legs, or an irregular layout ("Others").
 
 **Part label**:
-The name written beside a part on the drawing, with an arrow to it: the masterlink, a top or bottom fitting, a shortening clutch, a clipped eye's clips ("3 clips per eye" / "16mm GALVD"), and any other rope end but a thimble eye, soft eye or plain end ("solid thimble"). A size not picked yet shows as "?" ("?mm masterlink"). Matching parts share one label; parts that differ each get their own. The wire rope's or chain's label ("10mm × 2.4 mtr alloy chain") carries the length, so it stands beside the length's measuring line, or has an arrow to that line. When legs have a label each, every leg has its own measuring line, an inner leg's closer to its leg. Legs share it only when they match in both length and rope; otherwise every leg has its own. When all the legs have one rope, a sling with inner legs shows its size and material once, on an outer leg, and only the length ("2.4 mtr") on the others. In Custom every leg always has its own label, and there a leg that matches an earlier one also shows only its length.
+The name written beside a part on the drawing, with an arrow to it: the masterlink, a top or bottom fitting, a shortening clutch, a clipped eye's clips ("3 clips per eye" / "16mm GALVD"), and any other Termination but a thimble eye, soft eye or plain end ("solid thimble"). A size not picked yet shows as "?" ("?mm masterlink"). Matching parts share one label; parts that differ each get their own. The wire rope's or chain's label ("10mm × 2.4 mtr alloy chain") carries the length, so it stands beside the length's measuring line, or has an arrow to that line. When legs have a label each, every leg has its own measuring line, an inner leg's closer to its leg. Legs share it only when they match in both length and rope; otherwise every leg has its own. When all the legs have one rope, a sling with inner legs shows its size and material once, on an outer leg, and only the length ("2.4 mtr") on the others. In Custom every leg always has its own label, and there a leg that matches an earlier one also shows only its length.
 
 **Sling quantity**:
 How many identical finished slings to build, written on the FW as "Qty: 2 lengths" or "Qty: 1 set".
@@ -56,7 +56,7 @@ The strength class of an alloy chain (e.g. G80, G100). Not chosen on an FW while
 
 **Termination**:
 What finishes one end of a wire rope leg: soft eye, thimble eye, clipped eye, solid thimble, closed or open spelter socket, fused and tapered (plain, with nut, with padeye, with loop), seizing, stopper or plain.
-Each leg has a **top end** and a **bottom end**.
+Each leg has a **top end** and a **bottom end**. Shown on screen as "Rope ends".
 
 **Eye size**:
 How big a soft eye is, in whole millimetres (e.g. "500mm soft eye"), from the eye's tip to the ferrule. Optional: with none keyed in, the eye is the workshop's standard. Only soft eyes have one; a thimble eye's size comes from the thimble and the rope size. It doesn't change the cut length.
@@ -91,7 +91,7 @@ A remark the tool makes on a sling as it is drawn: a **Check** (something looks 
 The words above a sling's drawing on the printed FW: the kind of sling, read off all the legs of its drawing (e.g. "2-legged chain sling", "2-legged wire rope and chain sling").
 
 **Printed line**:
-The line of words kept with a sling. Guided writes one when it finishes, and that wording stays on screen ("Line, not printed") and goes when its drawing is cleared. It prints under the Heading only once the requestor has put it in their own words, or when there is no finished drawing.
+The line of words kept with a sling. Guided writes one when it finishes, and that wording stays on screen ("Line, not printed") and goes when its drawing is cleared. It prints under the Heading only once the requestor has put it in their own words, or when there is no drawing to print: none yet, or Guided still unfinished. A Custom drawing prints as it stands, once it has a leg; if its legs are all deleted, Guided's wording stays off the paper too.
 
 **Materials list**:
 What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity. Shown on screen, not on the printed FW.
@@ -110,7 +110,7 @@ _Avoid_: not stock (staff read it as "out of stock")
 ## Relationships
 
 - An **FW** belongs to one **D/O No.** and one customer, and holds one to four **Slings** (one A4 page), each with its own quantity
-- A **Sling** has one or more **Legs**; every leg in a sling is wire rope or chain
+- A **Sling** has one or more **Legs**; each leg is wire rope or chain. In Guided every leg of a sling has the same one; Custom can mix them
 - A wire rope **Leg** has a top-end and a bottom-end **Termination**; a chain leg has a top fitting and a bottom fitting
 - **Cut length** = **Finished length** + an allowance for each **Termination**
 - The **Materials list** is derived from the FW's slings and quantities

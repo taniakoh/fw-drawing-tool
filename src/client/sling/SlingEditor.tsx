@@ -355,9 +355,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const spec = drawing ? drawing.spec ?? null : startSpec(sling.quantity);
   const steps = spec ? stepsFor(spec) : [];
   const step = Math.max(0, steps.indexOf(stepId));
-  /** Whether Finish may rewrite the description, decided when Guided starts or reopens: yes if it was empty or still the
-   *  text Guided wrote. A hand-written one is kept. Unknown (null) after a reload mid-Guided: then only an empty one is filled. */
-  const autoDesc = useRef<boolean | null>(null);
+  /** Whether Guided may write the description: only while it is empty or still what Guided wrote from these answers. A typed one is kept (#95). */
+  const autoDesc = !sling.description.trim() || (!!drawing?.spec && isGuidedLine(sling.description, drawing.spec));
   const reachedIdx = Math.max(step, reached);
   const cur = steps[step];
 
@@ -367,7 +366,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) => {
     if (cur && !picked.has(cur)) setPicked(new Set(picked).add(cur));
     // While changing a finished sling, a description Guided wrote follows the answers, as Finish would leave it
-    const desc = changing && autoDesc.current && !("description" in extra) ? { description: description(s) } : {};
+    const desc = changing && autoDesc && !("description" in extra) ? { description: description(s) } : {};
     save(s, drawing?.finished ?? false, { ...desc, ...extra });
   };
   const goTo = (id: StepId, s: Spec) => {
@@ -394,7 +393,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   };
   const finish = () => {
     if (!spec) return;
-    save(spec, true, autoDesc.current || !sling.description.trim() ? { description: description(spec) } : {});
+    save(spec, true, autoDesc ? { description: description(spec) } : {});
     setChanging(false);
   };
   /** Reopen Guided without starting over: every step stays ticked and clickable. Lands on `at`, else the first open Check's step, else Legs. */
@@ -411,7 +410,6 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     }
     const chain = spec.rope.material === "chain";
     const check = notes.find((n) => n.level === "warn" && n.about !== "quantity");
-    autoDesc.current = !sling.description.trim() || isGuidedLine(sling.description, spec);
     // Every answer was given, so none shows as "Usual"
     setPicked(new Set(stepsFor(spec)));
     setStepId(at ?? (check ? stepOf(check, chain) : "legs"));
@@ -450,6 +448,11 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const ok = await confirm({ title: `Start ${label} again?`, body: "The drawing is cleared and you choose Guided or Custom again. Saved versions keep it.", confirm: "Clear drawing", danger: true });
     if (!ok) return;
     onChange({ ...sling, ...lineDropped, drawing: null });
+    // Guided starts from its first question, with nothing answered yet
+    setStepId("legs");
+    setReached(0);
+    setPicked(new Set());
+    setTried(new Set());
     setMethod(null);
     setEditing(false);
     setChanging(false);

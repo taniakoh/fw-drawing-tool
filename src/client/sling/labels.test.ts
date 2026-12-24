@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { addLeg, addNode, EMPTY_GRAPH } from "../../shared/custom";
-import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, TERM_LEN, withEyeSize, withTerm, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
+import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, TERM_LEN, withClutch, withEyeSize, withTerm, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
 import { eyeDimensions, legGeometry, lengthDimensions, lengthLine } from "./geometry";
 import { partLabels, placeLabels, type Box, type PlacedLabel } from "./labels";
 import { steadyViewBox } from "./SlingSvg";
@@ -30,7 +30,7 @@ describe("What a sling's labels name (#96)", () => {
   it("names a clipped eye's clips, with the full count when fewer are drawn, and ? for what isn't picked (#95)", () => {
     const rope = { ...SAMPLE_SPECS.singmar.rope, size: 40 }, eye = withTerm(end("thimble-eye"), "clipped-eye", rope);
     const spec: Spec = { ...SAMPLE_SPECS.singmar, rope, top: eye, bottoms: [{ ...eye, clips: { count: 1, type: "", size: "" } }] };
-    expect(named(layout(spec))).toEqual(["8 clips per eye 40mm GALVD [l1]", "1 clip per eye ? ? [l1]", "40mm × 4 mtr 6x24 FC galv [l1]"]);
+    expect(named(layout(spec))).toEqual(["8 clips per eye 40mm GALVD [l1]", "1 clip per eye ?mm ? [l1]", "40mm × 4 mtr 6x24 FC galv [l1]"]);
     const legs = named(layout({ ...SAMPLE_SPECS.altechA, bottoms: SAMPLE_SPECS.altechA.bottoms.map((b) => withTerm(b, "clipped-eye", SAMPLE_SPECS.altechA.rope)) }));
     expect(legs).toContain("3 clips per eye 16mm GALVD [l1,l2,l3,l4]");
   });
@@ -59,7 +59,20 @@ describe("What a sling's labels name (#96)", () => {
       "?mm masterlink []", "?mm hammerlock [l1,l2]", "?mm shortening clutch [l1]", "?T shackle [l1]", "Hook Safety eye Bk ?mm [l2]",
     ]);
     const untyped = layout({ ...client, head: "assembly", headSize: " ", bottoms: [0, 1].map(() => ({ ...end("none", "shackle"), variant: { name: "" } })) });
-    expect(named(untyped)).toEqual(expect.arrayContaining(["?mm masterlink assembly []", "Shackle ? [l1,l2]"])); // the missing type already shows the gap
+    expect(named(untyped)).toEqual(expect.arrayContaining(["?mm masterlink assembly []", "Shackle ? ?T [l1,l2]"]));
+    const coded = layout({ ...client, bottoms: [0, 1].map(() => ({ ...end("none", "hook", "", "Gunnebo"), variant: { name: "" } })) });
+    expect(named(coded)).toContain("Hook ? ? Gunnebo [l1,l2]");
+  });
+
+  it("shows ? on a clutch or clips picked before the rope or chain has a size, never 0mm (#95)", () => {
+    const noSize = { ...client, rope: { ...client.rope, size: 0 } };
+    expect(named(layout(withClutch(noSize, "all", true)))).toContain("?mm shortening clutch [l1,l2]");
+    const rope = { ...SAMPLE_SPECS.singmar.rope, size: 0 };
+    expect(named(layout({ ...SAMPLE_SPECS.singmar, rope, top: withTerm(end("thimble-eye"), "clipped-eye", rope) }))).toContain("3 clips per eye ?mm GALVD [l1]");
+    // an FW saved with the 0
+    const saved = layout(client);
+    saved.legs[0] = { ...saved.legs[0]!, clutch: { size: "0" } };
+    expect(named(saved)).toContain("?mm shortening clutch [l1]");
   });
 
   it("points one arrow at a part every leg has, and one at each when only some legs have it (Altech B)", () => {

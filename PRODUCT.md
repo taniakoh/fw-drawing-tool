@@ -40,7 +40,7 @@ Built around C&C's own paper form (Form 2026/10) and workshop habits: Guided que
 - Rule notes warn or suggest but never block saving or printing; notes show on screen only.
 - Screens are English only. The printed form keeps its English/Chinese footer.
 - The tool doesn't calculate cut lengths, show a sling's WLL, take digital approval or QC sign-off, or link to stock. The workshop works out cut lengths; signing and QC stay on paper.
-- Undecided: the Excel file's layout (one per FW or a running sheet, which columns) and where the workshop writes the cut length once its blank is gone.
+- Undecided: the Excel file's layout (one per FW or a running sheet, which columns).
 
 ## Brand Commitments
 
