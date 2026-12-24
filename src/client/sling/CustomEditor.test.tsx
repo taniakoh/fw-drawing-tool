@@ -563,6 +563,28 @@ describe("shortening clutches in Custom (#56)", () => {
   });
 });
 
+describe("a saved Guided drawing (#100)", () => {
+  const spec: Spec = { ...SAMPLE_SPECS.altechB, lengths: [0.8, 0.8, 3, 3], lengthsPerLeg: true };
+  /** As saved before short legs kept some chain showing. */
+  const old = () => { const s = finishedGuided(spec, "1 set"), g = s.drawing!.graph; return { ...s, drawing: { ...s.drawing!, graph: { ...g, legs: g.legs.map((l, i) => (i < 2 ? { ...l, b: [{ x: 234, y: 202 }, { x: 266, y: 218 }][i]! } : l)) } } }; };
+
+  it("keeps its drawing when only the quantity changes", async () => {
+    const user = userEvent.setup(), start = old();
+    render(<Harness start={start} />);
+    await user.type(screen.getByRole("spinbutton", { name: "Quantity" }), "2");
+    expect(latest.quantity).toBe("12 sets");
+    expect(latest.drawing!.graph).toEqual(start.drawing.graph);
+  });
+
+  it("is still drawn afresh from the answers when Custom changes are given up", async () => {
+    const user = userEvent.setup(), start = old();
+    render(<Harness start={{ ...start, drawing: { ...start.drawing, source: "custom" } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(await screen.findByRole("button", { name: "Discard Custom changes" }));
+    expect(latest.drawing!.graph).toEqual(layout(spec));
+  });
+});
+
 describe("legs to scale in Custom (#70)", () => {
   const span = (i: number) => {
     const g = latest.drawing!.graph, l = g.legs[i]!;
@@ -572,7 +594,7 @@ describe("legs to scale in Custom (#70)", () => {
 
   it("draws a leg longer or shorter as its length is typed, and undo puts it back", async () => {
     const user = userEvent.setup();
-    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", lengths: [6, 3] }, "1 set")} />);
+    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", bottoms: [end("thimble-eye")], lengths: [6, 3] }, "1 set")} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
     const before = span(1);
     await user.click(screen.getByRole("button", { name: /^Leg 2 length 3 m/ }));
@@ -585,7 +607,7 @@ describe("legs to scale in Custom (#70)", () => {
 
   it("redraws to scale from the arrow keys too", async () => {
     const user = userEvent.setup();
-    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", lengths: [6, 3] }, "1 set")} />);
+    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", bottoms: [end("thimble-eye")], lengths: [6, 3] }, "1 set")} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
     const before = span(1);
     screen.getByRole("slider", { name: "Leg 2 length" }).focus();

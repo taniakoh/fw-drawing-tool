@@ -3,8 +3,8 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Shape } from "../../shared/parts";
 import { addLeg, EMPTY_GRAPH } from "../../shared/custom";
-import { anchorPoint, CANVAS, end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
-import { eyeDimensions, fittingDrawn, lengthDimensions } from "./geometry";
+import { anchorPoint, CANVAS, end, endReach, FIT_LEN, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
+import { eyeDimensions, fittingDrawn, legGeometry, lengthDimensions } from "./geometry";
 import { placeLabels } from "./labels";
 import { FittingGlyph, SlingSvg, steadyViewBox } from "./SlingSvg";
 
@@ -48,8 +48,12 @@ describe("Sling drawing", () => {
 });
 
 describe("A length too short for its arrowheads (#98)", () => {
-  // 1 m legs beside a 6 m one: drawn as short as their parts allow, with 10 units of chain between them
-  const g = layout({ ...SAMPLE_SPECS.altechB, top: end("none", "hammerlock", "10"), bottoms: Array.from({ length: 4 }, () => end("none", "hook", "10")), lengths: [6, 1, 1, 1], lengthsPerLeg: true });
+  // 1 m legs beside a 6 m one, as saved before short legs kept some chain showing (#100): 10 units of it between their parts
+  const now = layout({ ...SAMPLE_SPECS.altechB, top: end("none", "hammerlock", "10"), bottoms: Array.from({ length: 4 }, () => end("none", "hook", "10")), lengths: [6, 1, 1, 1], lengthsPerLeg: true });
+  const g = { ...now, legs: now.legs.map((l, i) => {
+    const { A, ux, uy } = legGeometry(now, l), long = FIT_LEN.hammerlock + FIT_LEN.hook + 10;
+    return i ? { ...l, b: { x: A.x + ux * long, y: A.y + uy * long } } : l;
+  }) };
   /** Each arrowhead of a length: its tip and the middle of its back edge. */
   const heads = (dim: Element) => [...dim.querySelectorAll(":scope > g > .pd-dim__arrow")].map((p) => {
     const [tx, ty, ax, ay, bx, by] = p.getAttribute("d")!.match(/-?[\d.]+/g)!.map(Number) as [number, number, number, number, number, number];

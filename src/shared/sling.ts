@@ -291,7 +291,8 @@ export function reachToEdge(p: { x: number; y: number }, ux: number, uy: number)
 export const CLUTCH_LEN = 26;
 
 // Legs to scale within a sling (#70). Each sling has its own scale: its longest leg fills the space and the others
-// are drawn in proportion. Parts keep their fixed size, so a leg too short for its parts stops where they would touch.
+// are drawn in proportion. Parts keep their fixed size, so a leg too short for them is drawn longer than to scale, with
+// some rope or chain showing between them (#100); its written length is what counts.
 // A leg is scaled along its own line from its fixed end (the one on a masterlink). One hanging from a masterlink is
 // scaled by how far it hangs, so legs of one length end level, as on the paper FW.
 
@@ -299,19 +300,22 @@ export const CLUTCH_LEN = 26;
 const HANG = 290;
 /** How long a leg not hanging from a masterlink is drawn at the sling's longest length: Guided's 1-leg sling. */
 const FREE_SPAN = 460;
-/** The gap left between a leg's end parts when it is too short to draw to scale. */
+/** The least rope or chain drawn between a leg's end parts, however short the leg is (#100). */
+export const SHORT_ROPE = 40;
+/** The gap left between a leg's end parts where there is no room even for that. */
 const PARTS_GAP = 10;
 
 /** A leg on a masterlink hangs from it when it points down at least this steeply (the sine of its angle); flatter, it lies sideways. */
 export const HANGS = 0.2;
 /** Where a leg of the sling's longest length ends, hung from this masterlink: as far down as the drawing area lets it. */
 export const hangLevel = (node: GNode) => Math.min(node.y + HANG, CANVAS.height - END_MARGIN);
-/** The shortest a leg can be drawn: its parts, and a small gap. */
+/** The shortest a leg can be, its parts all but touching. One drawn to scale keeps SHORT_ROPE instead (`legReach`). */
 export const leastLength = (l: Leg) => endReach(l.endA) + endReach(l.endB) + (l.clutch ? CLUTCH_LEN : 0) + PARTS_GAP;
 
 /**
  * How a leg is drawn to scale: its fixed end, the way along its line to the end that moves (`which`), how long it is
- * drawn now, how long at the sling's longest length (`full`) and the least it can be (`least`, its parts touching).
+ * drawn now, how long at the sling's longest length (`full`) and the least it is drawn (`least`, with SHORT_ROPE showing
+ * if there is room). A hanging leg has room for that straight down, so short legs are level, and stay so when swung.
  * `hang` is how far below its fixed end a leg on a masterlink ends at the sling's longest length; null for any other leg.
  * Null for a leg hung between two masterlinks, or one with no length drawn. A free leg moves the end `held`.
  */
@@ -327,8 +331,9 @@ export function legReach(g: Graph, l: Leg, held: "a" | "b" = "b"): LegReach | nu
   const node = g.nodes.find((n) => n.id === (nodeA ?? nodeB));
   const span = node && uy > HANGS ? (node.y + HANG - fixed.y) / uy : FREE_SPAN;
   const depth = node && uy > HANGS ? hangLevel(node) - fixed.y : 0;
-  const least = leastLength(l);
-  return { hang: depth > least / 2 ? depth : null, which, fixed, ux, uy, drawn, full: Math.max(least, Math.min(span, reachToEdge(fixed, ux, uy))), least };
+  const parts = leastLength(l), short = parts - PARTS_GAP + SHORT_ROPE;
+  const hang = depth > parts / 2 ? depth : null, full = Math.max(parts, Math.min(span, reachToEdge(fixed, ux, uy)));
+  return { hang, which, fixed, ux, uy, drawn, full, least: hang ? Math.max(parts, Math.min(hang, short) / uy) : Math.min(full, short) };
 }
 
 /** The scale a drawing is at, read off its longest leg with a length: the share of a leg's full reach per metre. */
@@ -342,38 +347,68 @@ export function scaleOf(g: Graph): number | null {
   return best?.s ?? null;
 }
 
-/** A leg redrawn at scale `s`: its free end moved along its own line, its fixed end staying put. */
-function legToScale(g: Graph, l: Leg, s: number, held: "a" | "b"): Leg {
-  const r = l.length > 0 ? legReach(g, l, held) : null;
-  if (!r) return l;
+/** How long a leg is drawn, as legs are compared: how far down a hanging one ends, or along its line. */
+const extent = (r: LegReach) => (r.hang ? r.drawn * r.uy : r.drawn);
+/** The least a leg is drawn, and how long at scale `s`, as `extent` has it. */
+const leastExtent = (r: LegReach) => (r.hang ? r.least * r.uy : r.least);
+const scaledExtent = (r: LegReach, length: number, s: number) => (r.hang ? r.hang * Math.min(1, length * s) : Math.min(r.full, r.full * length * s));
+/** Whether a leg is drawn at its least, with only SHORT_ROPE showing. One saved before that, drawn shorter still, isn't. */
+export function drawnShort(g: Graph, l: Leg): boolean {
+  const r = l.length > 0 ? legReach(g, l) : null;
+  return !!r && Math.abs(extent(r) - leastExtent(r)) <= 1;
+}
+
+/** A leg redrawn `to` long: its free end moved along its own line, its fixed end staying put. */
+function legTo(l: Leg, r: LegReach, to: number): Leg {
   let x: number, y: number;
   if (r.hang) {
     // ends as far down as its length says, so legs of one length are level; at the side of the drawing area it goes straight down
-    const down = Math.max(r.least * r.uy, r.hang * Math.min(1, l.length * s));
     const now = r.fixed.x + r.ux * r.drawn, right = CANVAS.width - END_MARGIN;
-    x = Math.min(Math.max(right, now, r.fixed.x), Math.max(Math.min(END_MARGIN, now, r.fixed.x), r.fixed.x + (r.ux / r.uy) * down));
-    y = r.fixed.y + down;
+    x = Math.min(Math.max(right, now, r.fixed.x), Math.max(Math.min(END_MARGIN, now, r.fixed.x), r.fixed.x + (r.ux / r.uy) * to));
+    y = r.fixed.y + to;
   } else {
-    const t = Math.min(r.full, Math.max(r.least, r.full * l.length * s));
-    x = r.fixed.x + r.ux * t;
-    y = r.fixed.y + r.uy * t;
+    x = r.fixed.x + r.ux * to;
+    y = r.fixed.y + r.uy * to;
   }
-  const to = { x: Math.round(x), y: Math.round(y) };
-  return r.which === "a" ? { ...l, a: to } : { ...l, b: to };
+  const at = { x: Math.round(x), y: Math.round(y) };
+  return r.which === "a" ? { ...l, a: at } : { ...l, b: at };
 }
 
-/** Every leg with a length drawn at scale `s`. */
-export const drawToScale = (g: Graph, s: number, held: "a" | "b" = "b"): Graph => ({ ...g, legs: g.legs.map((l) => legToScale(g, l, s, held)) });
+/**
+ * Legs redrawn at scale `s`: those `changed`, or every leg with a length. A leg too short for its parts is drawn longer
+ * than to scale, so to keep a shorter leg from being drawn longer than a longer one (#100), a leg is at least as long
+ * as any shorter one has to be, and no longer than a longer one that stays put. Where its parts need more than that,
+ * the longer one is lengthened to match. Compared are legs hanging from one masterlink, or those that hang from none.
+ */
+export function drawToScale(g: Graph, s: number, held: "a" | "b" = "b", changed?: Leg[]): Graph {
+  const legs = g.legs.flatMap((l) => {
+    const r = l.length > 0 ? legReach(g, l, held) : null;
+    return r ? [{ l, r, on: r.hang ? hungOn(l) : "", moves: !changed || changed.includes(l), to: extent(r) }] : [];
+  });
+  for (const x of legs) if (x.moves) {
+    const beside = legs.filter((o) => o.on === x.on);
+    const least = Math.max(leastExtent(x.r), ...beside.filter((o) => o.l.length <= x.l.length).map((o) => leastExtent(o.r)));
+    const most = Math.min(Infinity, ...beside.filter((o) => !o.moves && o.l.length > x.l.length).map((o) => o.to));
+    x.to = Math.min(x.r.hang ?? x.r.full, Math.max(least, Math.min(most, scaledExtent(x.r, x.l.length, s))));
+  }
+  for (const o of legs) if (!o.moves) {
+    const to = Math.max(o.to, ...legs.filter((x) => x.moves && x.on === o.on && x.l.length < o.l.length).map((x) => x.to));
+    // a unit is rounding
+    if (to > o.to + 1) { o.moves = true; o.to = Math.min(o.r.hang ?? o.r.full, to); }
+  }
+  const drawn = new Map(legs.filter((x) => x.moves).map((x) => [x.l, legTo(x.l, x.r, x.to)]));
+  return { ...g, legs: g.legs.map((l) => drawn.get(l) ?? l) };
+}
 
 /** The masterlinks a leg hangs from. */
 const hungOn = (l: Leg) => [l.a, l.b].map((a) => ("node" in a ? a.node : "")).join("|");
 
 /**
  * The sling redrawn to scale after lengths changed, or a leg was hung on a masterlink (`before` is how it was). Only
- * those legs are redrawn, at the scale the sling was at: no other leg moves (#100). There are two exceptions. A leg
- * that would run off the drawing rescales the whole sling to fit; and when every leg changed, so there is no other
- * leg to keep still, a sling whose longest would fill less than half its space fills it again. A free leg moves its
- * end `held`.
+ * those legs are redrawn, at the scale the sling was at: no other leg moves (#100). There are three exceptions. A leg
+ * that would run off the drawing rescales the whole sling to fit; when every leg changed, so there is no other leg to
+ * keep still, a sling whose longest would fill less than half its space fills it again; and a longer leg is lengthened
+ * where a short one's parts need more than it has (`drawToScale`). A free leg moves its end `held`.
  */
 export function toScale(before: Graph, after: Graph, held: "a" | "b" = "b"): Graph {
   const legs = after.legs.filter((l) => l.length > 0 && legReach(after, l));
@@ -387,7 +422,7 @@ export function toScale(before: Graph, after: Graph, held: "a" | "b" = "b"): Gra
   const s = scaleOf(before);
   const fits = s && changed.every((l) => s * l.length <= 1.001) && (changed.length < legs.length || s * longest >= 0.5);
   if (!fits) return drawToScale(after, 1 / longest, held);
-  return { ...after, legs: after.legs.map((l) => (changed.includes(l) ? legToScale(after, l, s, held) : l)) };
+  return drawToScale(after, s, held, changed);
 }
 
 /** Lay a Guided spec out as a drawing, its legs to scale within the sling (#70). */
@@ -418,6 +453,20 @@ export function layout(s: Spec): Graph {
     });
   }
   return scaled({ nodes: [head], legs });
+}
+
+/**
+ * A Guided sling laid out again after an answer. Its legs stay as they were drawn unless a length, the number of legs,
+ * the masterlink or how much room a leg's parts take has changed, so an old FW keeps its drawing (#100, ADR 0003).
+ */
+export function layoutAgain(was: Graph | undefined, s: Spec): Graph {
+  const g = layout(s);
+  const drawnFrom = (x: Graph) => JSON.stringify([x.nodes.map((n) => n.kind), x.legs.map((l) => [l.id, l.length, leastLength(l), hungOn(l)])]);
+  if (!was || drawnFrom(was) !== drawnFrom(g)) return g;
+  return {
+    nodes: g.nodes.map((n, i) => ({ ...n, x: was.nodes[i]!.x, y: was.nodes[i]!.y })),
+    legs: g.legs.map((l, i) => ({ ...l, a: was.legs[i]!.a, b: was.legs[i]!.b })),
+  };
 }
 
 /** The grade every new chain leg gets: C&C only builds with alloy chain, so nobody picks one (CONTEXT.md, #46). */

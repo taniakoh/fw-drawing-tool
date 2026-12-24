@@ -1,6 +1,6 @@
 // The labels on a sling's drawing (#96): one for each part, with an arrow to it. The wire rope's or chain's label
 // stands on its length dimension, which is its arrow. Which labels there are, and where each goes; SlingSvg.tsx draws them.
-import { CLUTCH_LABEL, CLUTCH_LEN, FIT_LEN, fittingName, gradeText, sized, TERM_LABEL, TERM_LEN, type End, type FittingKind, type GNode, type Graph, type Leg, type TermKind } from "../../shared/sling";
+import { CLUTCH_LABEL, CLUTCH_LEN, drawnShort, FIT_LEN, fittingName, gradeText, sized, TERM_LABEL, TERM_LEN, type End, type FittingKind, type GNode, type Graph, type Leg, type TermKind } from "../../shared/sling";
 import { CLIPS, DIM, dimTail, eyeBox, eyeDimensions, fittingDrawn, legGeometry, lengthDimensions, lengthLine, nodeBox, outward, RING, sameRope, type LengthDimension, type Pt } from "./geometry";
 
 /** The space a part takes on the drawing: `long` along `u` and `wide` across it, about `c`. `round`: an oval that size. */
@@ -259,6 +259,7 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
     if (!l || Math.abs(l.uy) > 0.2) return 0;
     return Math.max(0, Math.min(l.A.x, l.B.x) - b.l) + Math.max(0, b.r - Math.max(l.A.x, l.B.x));
   };
+  const shortLegs = new Set(g.legs.filter((l) => drawnShort(g, l)).map((l) => l.id));
   const legLines = new Map(g.legs.map((l) => [l.id, legGeometry(g, l)]));
   const legCrosses = (l: Leg, a: Pt, b: Pt) => { const { A, B } = legLines.get(l.id)!; return cross(a, b, A, B); };
   /** A label's arrows from `box`: one to each part it names, or one to part number `by`. */
@@ -339,7 +340,7 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
         const len = Math.hypot(m.from.x - m.tip.x, m.from.y - m.tip.y) || 1;
         cost += len + (label.part === "rope" ? Math.max(0, len - 110) * 2 : 0);
         if (label.part !== "node") cost += (label.part === "rope" ? 800 : 200) * rings.filter((r) => through(m.from, m.tip, r, -4)).length;
-        for (const s of solids) cost += crossing(label, label.arrows > 1 ? i : by, m, s);
+        for (const s of solids) cost += crossing(label, label.arrows > 1 ? i : by, m, s, shortLegs);
         for (const o of placed) for (const q of o.leaders) if (cross(m.from, m.tip, q.from, q.tip)) cost += 200;
         if (label.part === "rope") {
           // a rope's arrow meets it from the side, and is long enough to see: one that runs along it is hard to tell from a dimension
@@ -401,15 +402,18 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
 
 /**
  * What an arrow `m` to a label's part number `i` costs for crossing `s`, or passing through a leg's end. A length's
- * crossing another leg costs most: it would look like that leg's.
+ * crossing another leg costs most: it would look like that leg's. So does one of the `short` legs' (#100) that ends on
+ * another's rope or chain, as they are close there; other legs' arrows are as they were, so a saved FW reprints the same.
  */
-function crossing(label: PartLabel, i: number, m: { from: Pt; tip: Pt }, s: Solid) {
+function crossing(label: PartLabel, i: number, m: { from: Pt; tip: Pt }, s: Solid, short: Set<string>) {
   if (s.line) return cross(m.from, m.tip, s.a, s.b) ? 25 : 0;
   // the part it points at, and the tops of legs, which hang together from one masterlink
   if (s.end && (label.part === "bottom" ? s.end === "b" && s.leg === label.legs[i] : s.end === "a" && (label.part === "top" || label.part === "clutch"))) return 0;
   // a length's arrow may come over its own leg to the measuring line, at a pinch
   if (label.part === "rope" && !s.end && s.leg === label.legs[0]) return cross(m.from, m.tip, s.a, s.b) ? 300 : 0;
-  return s.end && label.part !== "node" ? (gap(m.from, m.tip, s.a, s.b) < 9 ? (label.part === "rope" ? 1000 : 150) : 0) : cross(m.from, m.tip, s.a, s.b) ? (label.part === "rope" ? 5000 : 120) : 0;
+  if (s.end && label.part !== "node") return gap(m.from, m.tip, s.a, s.b) < 9 ? (label.part === "rope" ? 1000 : 150) : 0;
+  if (cross(m.from, m.tip, s.a, s.b)) return label.part === "rope" ? 5000 : 120;
+  return label.part === "rope" && short.has(label.legs[0]!) ? Math.max(0, 1 - gap(m.from, m.tip, s.a, s.b) / s.room) * 5000 : 0;
 }
 
 /** Places for a length beside its leg, `room` clear of it, from two-thirds of the way down, on each of `sides` in turn. */

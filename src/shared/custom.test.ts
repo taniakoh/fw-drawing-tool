@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, EMPTY_GRAPH, dragPart, endAt, fitView, legsShrunk, nudgeLength, nudgePart, partUnder, stepLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
-import { anchorPoint, end, endReach, layout, legReach, materials, SAMPLE_SPECS, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
+import { anchorPoint, end, endReach, layout, legReach, materials, SAMPLE_SPECS, SHORT_ROPE, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
 function handDrawnSingmar(): Graph {
@@ -223,13 +223,10 @@ describe("Dragging a length arrow", () => {
     const r = dragLength(g, { legs: [lone], which: "b" }, DOUBLE_EVERY); // past its full reach: 4 m
     const reachOf = (x: typeof g, id: string) => legReach(x, x.legs.find((l) => l.id === id)!)!;
     expect(r.legs[0]!.length).toBe(4);
-    // the pulled leg fills its reach; the others, still 2 m, now take about half theirs
+    // the pulled leg fills its reach; the others, still 2 m, now take about half theirs, or what their parts and some rope need
     expect(reachOf(r, lone).drawn).toBeCloseTo(reachOf(r, lone).full, -1);
     const other = r.legs[1]!.id;
-    // about half: never shorter than its own parts allow
-    const share = reachOf(r, other).drawn / reachOf(r, other).full;
-    expect(share).toBeGreaterThan(0.45);
-    expect(share).toBeLessThan(0.6);
+    expect(reachOf(r, other).drawn).toBeCloseTo(Math.max(reachOf(r, other).full / 2, reachOf(r, other).least), -0.5);
   });
 
   it("stretches every leg on a masterlink together when they share one dimension, from their free ends, still level (Altech A)", () => {
@@ -253,13 +250,13 @@ describe("Dragging a length arrow", () => {
     }
   });
 
-  it("never goes below 0.5 m, and the drawn leg stops at its full reach or where its ends would touch", () => {
+  it("never goes below 0.5 m, and the drawn leg stops at its full reach or with a little rope between its ends", () => {
     const g = handDrawnSingmar(); // thimble eyes both ends: 40 units each
     const held = { legs: ["l1"], which: "b" as const };
     // the longest leg already fills its space: the number keeps growing, the end stays at the edge
     expect(dragLength(g, held, 240).legs[0]).toMatchObject({ length: 16, b: { x: 530, y: 150 } });
-    // far back: 0.5 m at the least, and the leg no shorter than its two eyes and a small gap
-    expect(dragLength(g, held, -1000).legs[0]).toMatchObject({ length: 0.5, b: { x: 70 + 80 + 10, y: 150 } });
+    // far back: 0.5 m at the least, and the leg no shorter than its two eyes and the rope kept between them (#100)
+    expect(dragLength(g, held, -1000).legs[0]).toMatchObject({ length: 0.5, b: { x: 70 + 80 + SHORT_ROPE, y: 150 } });
   });
 
   it("starts a leg with no length yet from 0, so a drag never leaves it at \"? m\"", () => {
@@ -313,7 +310,9 @@ describe("Dragging moves, and never changes a length (#100)", () => {
   });
 
   it("never squashes a short leg's parts together: swung under its masterlink it hangs straight down", () => {
-    const g = client(), top = tip(g, "l1", "a");
+    // as saved before short legs kept some chain showing: its parts all but touching
+    const now = client(), top = tip(now, "l1", "a");
+    const g = { ...now, legs: now.legs.map((l) => (l.id === "l1" ? { ...l, b: { x: 234, y: 202 } } : l)) };
     const r = dragPart(g, leg("l1"), { x: top.x - tip(g, "l1").x, y: 0 });
     expect(drawn(r, "l1")).toBeGreaterThanOrEqual(drawn(g, "l1") - 1);
     expect(tip(r, "l1").y).toBeGreaterThan(top.y);
@@ -470,7 +469,7 @@ describe("typing a length (#69)", () => {
 describe("Legs to scale within a sling (#70)", () => {
   /** How long a leg is drawn, anchor to anchor. */
   const drawn = (g: Graph, i: number) => { const l = g.legs[i]!; const a = anchorPoint(g, l.a), b = anchorPoint(g, l.b); return Math.hypot(b.x - a.x, b.y - a.y); };
-  const two = (lengths: number[]) => layout({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", lengths });
+  const two = (lengths: number[]) => layout({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", bottoms: [end("thimble-eye"), end("thimble-eye")], lengths });
 
   it("draws Guided legs in proportion: a 3 m leg half as long as a 6 m one beside it", () => {
     const g = two([3, 6]);
@@ -500,11 +499,12 @@ describe("Legs to scale within a sling (#70)", () => {
     expect(drawn(shorter, 0)).toBeCloseTo(drawn(g, 0), 0); // both 1 m: they fill the space again
   });
 
-  it("stops a leg too short to draw to scale where its parts would touch, its number still right", () => {
+  it("keeps some rope showing on a leg too short to draw to scale, its number still right (#100)", () => {
     const g = two([10, 0.1]);
     expect(g.legs[1]!.length).toBe(0.1);
-    // a thimble eye each end, the shackle on the bottom one, and a small gap
-    expect(drawn(g, 1)).toBeCloseTo(endReach(g.legs[1]!.endA) + endReach(g.legs[1]!.endB) + 10, -0.5);
+    // a thimble eye each end and SHORT_ROPE between them, straight down
+    const l = g.legs[1]!, down = anchorPoint(g, l.b).y - anchorPoint(g, l.a).y;
+    expect(down).toBeCloseTo(endReach(l.endA) + endReach(l.endB) + SHORT_ROPE, -0.5);
   });
 
   it("leaves a leg with no length, or hung between two masterlinks, where it is", () => {
