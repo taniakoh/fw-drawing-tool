@@ -49,8 +49,8 @@ export const sameRope = (m: Leg, l: Leg) =>
   (["material", "size", ...(l.rope.material === "chain" ? ["grade"] as const : ["construction", "finish"] as const)] as const).every((k) => m.rope[k] === l.rope[k]);
 
 /** One length dimension on the drawing: the legs it stands for, its text, and the two points it measures between. */
-/** An inner leg among mixed lengths or ropes gets a label instead: its dimension would cross the outer leg near the masterlink. */
-export type LengthDimension = { legs: string[]; text: string; kind: "dimension" | "label"; from: Pt; to: Pt };
+/** `inner`: an inner leg's, whose line keeps close to its leg, as the next leg is near it at the masterlink. */
+export type LengthDimension = { legs: string[]; text: string; kind: "outer" | "inner"; from: Pt; to: Pt };
 
 /**
  * The finished-length dimensions a sling gets (CONTEXT.md "Finished length", #44). `apart`, in Custom: every leg keeps
@@ -66,10 +66,10 @@ export function lengthDimensions(g: Graph, apart = false): LengthDimension[] {
     const set = node ? g.legs.filter((m) => nodeOf(m) === node) : [l];
     // Legs on one masterlink, all one length of one rope, share one dimension on the outer left leg. Otherwise each leg gets its own.
     const shared = !apart && set.length > 1 && set.every((m) => m.length === l.length && sameRope(m, l));
-    if (shared) out.push({ ...measure(g, outerLeft(g, set)), legs: set.map((s) => s.id), kind: "dimension" });
+    if (shared) out.push({ ...measure(g, outerLeft(g, set)), legs: set.map((s) => s.id), kind: "outer" });
     else {
       const outer = set.length > 2 ? [outerLeft(g, set), outerRight(g, set)] : set;
-      for (const m of set) out.push({ ...measure(g, m), legs: [m.id], kind: outer.includes(m) ? "dimension" : "label" });
+      for (const m of set) out.push({ ...measure(g, m), legs: [m.id], kind: outer.includes(m) ? "outer" : "inner" });
     }
     set.forEach((m) => done.add(m.id));
   }
@@ -134,9 +134,16 @@ export const DIM = { GAP: 6, PAST: 5, AH: 9, AW: 3.5 };
 export const dimTail = (d: { from: Pt; to: Pt }) => (Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) < 2 * DIM.AH + 4 ? DIM.AH + 8 : 0);
 /** Half an eye's size as printed (where the lettering is largest), measured along the unit direction v: it has a tight spot. */
 const printedHalf = (text: string, v: Pt) => (Math.abs(v.x) * (text.length * 14 + 10) + Math.abs(v.y) * 30) / 2;
-/** How far out a leg's length dimension sits; further when an eye dimension sits under it. */
-export const LENGTH_OFF = 34, LENGTH_OFF_OVER_EYE = 56;
-export const lengthOff = (d: LengthDimension, eyes: EyeDimension[]) => (eyes.some((e) => d.legs.includes(e.leg)) ? LENGTH_OFF_OVER_EYE : LENGTH_OFF);
+/** How far out a leg's length dimension sits; further when an eye dimension sits under it; just clear of its eyes on an inner leg. */
+const LENGTH_OFF = 34, LENGTH_OFF_OVER_EYE = 56, LENGTH_OFF_INNER = 18;
+/** Where a length's dimension line goes: `off` from its leg towards `n`, from `a` to `b`. An inner leg's is on its other side when it has eye dimensions. */
+export function lengthLine(d: LengthDimension, eyes: EyeDimension[], cx: number) {
+  const over = eyes.some((e) => d.legs.includes(e.leg)), inner = d.kind === "inner";
+  const o = outward(d.from, d.to, cx), n = inner && over ? { x: -o.x, y: -o.y } : o;
+  const off = inner ? LENGTH_OFF_INNER : over ? LENGTH_OFF_OVER_EYE : LENGTH_OFF;
+  const at = (p: Pt) => ({ x: p.x + n.x * off, y: p.y + n.y * off });
+  return { n, off, a: at(d.from), b: at(d.to) };
+}
 
 /** How far out an eye's dimension line sits: closer in than the length. */
 export const EYE_OFF = 14;

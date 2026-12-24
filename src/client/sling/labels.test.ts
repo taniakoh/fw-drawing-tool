@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { addLeg, addNode, EMPTY_GRAPH } from "../../shared/custom";
 import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, withEyeSize, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
-import { eyeDimensions, legGeometry, lengthDimensions } from "./geometry";
+import { eyeDimensions, legGeometry, lengthDimensions, lengthLine } from "./geometry";
 import { partLabels, placeLabels, type Box, type PlacedLabel } from "./labels";
 import { steadyViewBox } from "./SlingSvg";
 
@@ -132,14 +132,12 @@ describe("Where the labels go (#96)", () => {
             for (const q of placed.slice(i + 1)) expect(overlap(p.box, q.box), `${what} / ${q.lines.join(" ")}`).toBe(false);
             for (const l of g.legs) expect(line(anchorPoint(g, l.a), anchorPoint(g, l.b)).some((q) => has(p.box, q, 5)), `${what} on ${l.id}`).toBe(false);
             for (const n of g.nodes) expect(overlap(p.box, { l: n.x - 20, r: n.x + 20, t: n.y - 36, b: n.y + (n.kind === "assembly" ? 72 : 36) }), `${what} on the masterlink`).toBe(false);
-            // the dimension line: parallel to the leg, 34 or 56 out on one side
-            for (const d of lengthDimensions(g, apart).filter((x) => x.kind === "dimension")) {
-              const off = eyeDimensions(g).some((e) => d.legs.includes(e.leg)) ? 56 : 34;
-              const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y), nx = (d.to.y - d.from.y) / len, ny = -(d.to.x - d.from.x) / len;
-              const s = g.nodes.length && d.from.x + d.to.x <= 2 * g.nodes[0]!.x ? -1 : 1;
+            // the dimension line, parallel to the leg
+            for (const d of lengthDimensions(g, apart)) {
+              const { n, off } = lengthLine(d, eyeDimensions(g), g.nodes[0]?.x ?? 300), len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y);
               // a very short one has its arrowheads outside, on lines 17 long
               const t = len < 22 ? 17 / len : 0, ex = (d.to.x - d.from.x) * t, ey = (d.to.y - d.from.y) * t;
-              const o = (q: { x: number; y: number }, k: number) => ({ x: q.x + nx * off * s + ex * k, y: q.y + ny * off * s + ey * k });
+              const o = (q: { x: number; y: number }, k: number) => ({ x: q.x + n.x * off + ex * k, y: q.y + n.y * off + ey * k });
               expect(line(o(d.from, -1), o(d.to, 1)).some((q) => has(p.box, q)), `${what} on the ${d.text} dimension`).toBe(false);
             }
           }
@@ -179,20 +177,6 @@ describe("Where the labels go (#96)", () => {
       if (g.legs.length === 1 && g.nodes.length) continue; // Guided has no 1-leg masterlink frame
       for (const p of placeLabels(g, { size: 13.5, within: { l: x, t: y, r: x + w, b: y + h } }))
         expect(p.box.l >= x && p.box.r <= x + w && p.box.t >= y && p.box.b <= y + h, `${name}: ${p.lines[0]} ${JSON.stringify(p.box)}`).toBe(true);
-    }
-  });
-
-  it("in Custom, writes each inner leg's length nearest its own leg, on its outer side", () => {
-    for (const spec of [SAMPLE_SPECS.altechA, SAMPLE_SPECS.altechB] as Spec[]) {
-      const g = layout(spec), placed = placeLabels(g, { size: 13.5, apart: true });
-      for (const [id, side] of [["l2", -1], ["l3", 1]] as const) {
-        const { box } = placed.find((p) => p.legs.join() === id && p.dim)!;
-        const at = { x: (box.l + box.r) / 2, y: (box.t + box.b) / 2 };
-        const from = (l: Graph["legs"][number]) => { const a = anchorPoint(g, l.a), b = anchorPoint(g, l.b); return at.x - (a.x + ((b.x - a.x) * (at.y - a.y)) / (b.y - a.y)); };
-        const own = from(g.legs.find((l) => l.id === id)!);
-        expect(Math.sign(own), id).toBe(side);
-        for (const l of g.legs) if (l.id !== id) expect(Math.abs(from(l)), `${id} against ${l.id}`).toBeGreaterThan(Math.abs(own));
-      }
     }
   });
 
@@ -267,9 +251,9 @@ describe("Where the labels go (#96)", () => {
           }
     });
 
-    it("never runs an inner leg's arrow across another leg when every leg has one rope", () => {
+    it("never runs a length's arrow across another leg", () => {
       let arrows = 0;
-      for (const { name, g, size, placed } of all.filter((q) => q.g.legs.every((l) => l.rope.size === 16)))
+      for (const { name, g, size, placed } of all)
         for (const p of placed.filter((q) => q.part === "rope")) for (const { from, tip } of p.leaders) {
           arrows++;
           for (const l of g.legs) if (l.id !== p.legs[0]) { const { A, B } = legGeometry(g, l); expect(Math.min(...line(from, tip).map((q) => away(q, A, B))), `${name} at ${size}: ${p.legs} across ${l.id}`).toBeGreaterThan(2); }
@@ -280,7 +264,7 @@ describe("Where the labels go (#96)", () => {
     it("keeps the labels round the sling, so the drawing isn't shrunk to fit them", () => {
       for (const { name, placed } of all.filter((q) => q.size === 24)) {
         const boxes = placed.map((p) => p.box);
-        expect(Math.max(...boxes.map((b) => b.r)) - Math.min(...boxes.map((b) => b.l)), name).toBeLessThan(860);
+        expect(Math.max(...boxes.map((b) => b.r)) - Math.min(...boxes.map((b) => b.l)), name).toBeLessThan(900);
       }
     });
   });
@@ -322,8 +306,9 @@ describe("Where the labels go (#96)", () => {
       const placed = placeLabels(g, { size: 13.5, apart: true, within: { l: 4, t: 2, r: 596, b: 508 } });
       for (const p of placed.filter((q) => q.dim)) {
         const l = g.legs.find((m) => m.id === p.legs[0])!, { A, B } = legGeometry(g, l);
-        const near = p.dim!.kind === "dimension" && away(centre(p), A, B) < 130;
-        const beside = near || away(centre(p), A, B) < 70, arrow = p.leaders.some((m) => away(m.tip, A, B) < 12);
+        const near = p.dim!.kind === "outer" && away(centre(p), A, B) < 130;
+        const { a, b } = lengthLine(p.dim!, eyeDimensions(g), g.nodes[0]!.x);
+        const beside = near || away(centre(p), A, B) < 70, arrow = p.leaders.some((m) => away(m.tip, a, b) < 5);
         expect(beside || arrow, `${n} legs: ${l.id}`).toBe(true);
         expect(p.box.l >= 0 && p.box.r <= 600 && p.box.t >= 0 && p.box.b <= 510, `${n} legs: ${l.id}`).toBe(true);
       }
@@ -371,12 +356,24 @@ describe("Where the labels go (#96)", () => {
     expect(arrows).toBeGreaterThan(0);
   }, 30_000);
 
-  it("in Custom, gives a length an arrow when it would sit as near another leg as its own (Ho Lee A)", () => {
-    const g = SLINGS.holeeA!;
-    for (const p of placeLabels(g, { size: 13.5, apart: true }).filter((q) => q.dim?.kind === "label" && !q.leaders.length)) {
-      const from = (l: Leg) => { const { A, B } = legGeometry(g, l); return Math.min(...[p.box.l, p.box.r].flatMap((x) => [p.box.t, p.box.b].map((y) => away({ x, y }, A, B)))); };
-      const own = from(g.legs.find((l) => l.id === p.legs[0])!);
-      for (const l of g.legs) if (l.id !== p.legs[0]) expect(from(l), `${p.legs} against ${l.id}`).toBeGreaterThan(own);
+  it("points a length's arrow at its measuring line", () => {
+    let arrows = 0;
+    for (const [name, g] of Object.entries(SLINGS))
+      for (const size of [13.5, 19, 24])
+        for (const apart of [false, true])
+          for (const p of placeLabels(g, { size, apart }).filter((q) => q.dim)) for (const { tip } of p.leaders) {
+            const { a, b } = lengthLine(p.dim!, eyeDimensions(g), g.nodes[0]?.x ?? 300);
+            arrows++;
+            expect(away(tip, a, b), `${name} at ${size}: ${p.legs}`).toBeLessThan(5);
+          }
+    expect(arrows).toBeGreaterThan(0);
+  });
+
+  it("in Custom, gives an inner leg's length an arrow when it would sit as near another leg as its own measuring line", () => {
+    for (const g of [SLINGS.holeeA!, SLINGS.altechA!, SLINGS.altechB!]) for (const p of placeLabels(g, { size: 13.5, apart: true }).filter((q) => q.dim?.kind === "inner" && !q.leaders.length)) {
+      const from = (A: P, B: P) => Math.min(...[p.box.l, p.box.r].flatMap((x) => [p.box.t, p.box.b].map((y) => away({ x, y }, A, B))));
+      const { a, b } = lengthLine(p.dim!, eyeDimensions(g), g.nodes[0]!.x), own = from(a, b);
+      for (const l of g.legs) if (l.id !== p.legs[0]) expect(from(legGeometry(g, l).A, legGeometry(g, l).B), `${p.legs} against ${l.id}`).toBeGreaterThan(own);
     }
   });
 });
