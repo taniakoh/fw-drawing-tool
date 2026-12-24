@@ -10,7 +10,7 @@ web
 
 - **Requestors** (office and sales staff at C&C International Trading, e.g. Terrence): fill in a Fabrication Worksheet (FW) for each customer order and draw the slings to be built. Computer comfort is mixed, with some older staff, so screens use plain words, clear 40px+ controls, compact text so a whole FW fits on one screen, and nothing hidden in menus.
 - **Technical / Approving Manager:** checks and signs the printed FW before work starts.
-- **Workshop and QC:** build from the printed FW, write the cut length by hand. They read the paper, not the screen.
+- **Workshop and QC:** build from the printed FW, write the cut length on it by hand (there is no blank for it). They read the paper, not the screen.
 
 Requestors use office computers and tablets. Every task has to work by touch as well as by mouse and keyboard, including dragging in Custom.
 
@@ -27,7 +27,7 @@ Built around C&C's own paper form (Form 2026/10) and workshop habits: Guided que
 - Each FW has a D/O No., customer, date and required-by, test ticks (MOM Test, In-House Test, Supplier Item(s), Tag Only), one or more slings with quantities, a requestor, and four boxes filled in on paper (Approving Manager, Received & Passed Out By, Rigger, QC).
 - Staff pick **Guided** or **Custom** for each sling. Guided asks one question at a time with selection buttons.
 - The printed FW must stay exactly like the paper form (A4, bilingual footer). Screen design changes never change the print.
-- The printed FW carries each sling's drawing and quantity, not its description, materials list or a cut-length blank. The materials list stays on screen and goes out as a separate Excel file (C&C, 20 Dec 2026; not on main yet: #95 and #97).
+- The printed FW carries each sling's heading, drawing and quantity, not the line Guided wrote, the materials list or a cut-length blank; a line the requestor typed still prints. The materials list stays on screen and goes out as a separate Excel file (C&C, 20 Dec 2026; the Excel file is not on main yet: #97).
 - Every save is a new version; old versions can be restored. Deleting an FW removes it and all its versions for good, after asking first (ADR 0003).
 - Printing a saved FW records which version was printed. Editing it afterwards warns staff to print again and replace the paper in the workshop; it never locks.
 - Staff keep the part lists (sizes, codes and Variants) up to date themselves: anyone can add, rename or hide an entry, and saved FWs don't change. A part that isn't listed can be typed in and is flagged "Not on list".
@@ -40,7 +40,7 @@ Built around C&C's own paper form (Form 2026/10) and workshop habits: Guided que
 - Rule notes warn or suggest but never block saving or printing; notes show on screen only.
 - Screens are English only. The printed form keeps its English/Chinese footer.
 - The tool doesn't calculate cut lengths, show a sling's WLL, take digital approval or QC sign-off, or link to stock. The workshop works out cut lengths; signing and QC stay on paper.
-- Undecided: the Excel file's layout (one per FW or a running sheet, which columns) and where the workshop writes the cut length once its blank is gone.
+- Undecided: the Excel file's layout (one per FW or a running sheet, which columns).
 
 ## Brand Commitments
 

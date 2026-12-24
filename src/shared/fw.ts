@@ -14,7 +14,7 @@ export const TEST_TICKS: { key: TestTick; label: string }[] = [
 export const MAX_SLINGS = 4;
 
 export interface SlingDraft {
-  /** The description line printed for this sling. */
+  /** The Printed line: words kept with this sling. The wording Guided wrote stays off the paper; the requestor's own prints (#95). */
   description: string;
   quantity: string;
   /** The drawing, once the sling has been started in Guided. */
