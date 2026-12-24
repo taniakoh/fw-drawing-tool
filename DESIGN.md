@@ -273,18 +273,18 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 
 | Component | File | Use it for |
 |---|---|---|
-| `Button` (`primary` · `secondary` · `quiet` · `danger`, optional `icon`, `size="big"`) | `ui/controls.tsx` | every action; one primary per area |
-| `IconButton` (`icon`, required `label`) | `ui/controls.tsx` | drawing toolbar (undo, zoom) |
-| `Icon` | `ui/Icon.tsx` | Lucide (`lucide-react`, bundled so it works offline), mapped to our names; the one icon set, never emoji or hand-drawn UI icons |
-| `ToggleChip` | `ui/controls.tsx` | test ticks (keeps the paper's word-then-box order in print) |
-| `Note` (`warn` · `suggest` · `info` · `done`) | `ui/controls.tsx` | rule notes; screen only |
-| `ChoiceCard` (`title`, optional `description`, `glyph`, `hint`) | `ui/controls.tsx` | Guided answers |
-| `StepRail` | `ui/controls.tsx` | Guided steps |
-| `SlingTag` (`item` wire/chain/null, `stamps`, `done`, `actions`) | `ui/controls.tsx` | each sling on an FW |
-| `Picker` (type to filter, "Use '30mm' (not on list)") | `ui/aria.tsx` | every part-list pick |
-| `useConfirm()` + `ConfirmProvider` | `ui/aria.tsx` | "Are you sure?" questions; never `window.confirm` |
-| `ErrorBoundary` (`fallback`, optional `resetOn`) | `ui/ErrorBoundary.tsx` | a message in place of a part that crashes; put it below the state that holds unsaved work |
-| `PopoverButton` | `ui/aria.tsx` | small panels such as History |
+| `Button` (`primary` · `secondary` · `quiet` · `danger`, optional `icon`, `size="big"`) | `src/client/ui/controls.tsx` | every action; one primary per area |
+| `IconButton` (`icon`, required `label`) | `src/client/ui/controls.tsx` | drawing toolbar (undo, zoom) |
+| `Icon` | `src/client/ui/Icon.tsx` | Lucide (`lucide-react`, bundled so it works offline), mapped to our names; the one icon set, never emoji or hand-drawn UI icons |
+| `ToggleChip` | `src/client/ui/controls.tsx` | test ticks (keeps the paper's word-then-box order in print) |
+| `Note` (`warn` · `suggest` · `info` · `done`) | `src/client/ui/controls.tsx` | rule notes; screen only |
+| `ChoiceCard` (`title`, optional `description`, `glyph`, `hint`) | `src/client/ui/controls.tsx` | Guided answers |
+| `StepRail` | `src/client/ui/controls.tsx` | Guided steps |
+| `SlingTag` (`item` wire/chain/null, `stamps`, `done`, `actions`) | `src/client/ui/controls.tsx` | each sling on an FW |
+| `Picker` (type to filter, "Use '30mm' (not on list)") | `src/client/ui/aria.tsx` | every part-list pick |
+| `useConfirm()` + `ConfirmProvider` | `src/client/ui/aria.tsx` | "Are you sure?" questions; never `window.confirm` |
+| `ErrorBoundary` (`fallback`, optional `resetOn`) | `src/client/ui/ErrorBoundary.tsx` | a message in place of a part that crashes; put it below the state that holds unsaved work |
+| `PopoverButton` | `src/client/ui/aria.tsx` | small panels such as History |
 
 `Picker`, the confirm dialog and `PopoverButton` take their keyboard and screen-reader behaviour from React Aria Components (ADR 0002); everything else is plain React. New hard controls (menus, tooltips, tabs) also come from React Aria, styled here.
 
