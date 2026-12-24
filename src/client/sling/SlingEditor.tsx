@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, layout, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
+  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, isGuidedLine, layout, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
   WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withRope, withRopeSize, withTerm,
   type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
@@ -389,7 +389,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
       return;
     }
     const fixed = fixSpec(spec, fix);
-    const autoText = drawing.finished && sling.description === description(spec);
+    const autoText = drawing.finished && isGuidedLine(sling.description, spec);
     setSpec(fixed, autoText ? { description: description(fixed) } : {});
   };
   const finish = () => {
@@ -411,7 +411,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     }
     const chain = spec.rope.material === "chain";
     const check = notes.find((n) => n.level === "warn" && n.about !== "quantity");
-    autoDesc.current = !sling.description.trim() || sling.description === description(spec);
+    autoDesc.current = !sling.description.trim() || isGuidedLine(sling.description, spec);
     // Every answer was given, so none shows as "Usual"
     setPicked(new Set(stepsFor(spec)));
     setStepId(at ?? (check ? stepOf(check, chain) : "legs"));
