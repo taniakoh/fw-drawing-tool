@@ -3,12 +3,12 @@
 // With the keyboard, pressing a part places it in a sensible spot (or on the selected leg end).
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  addLeg, addNode, CANVAS, stretchEnd, defaultSpot, dragLength, dropEnd, endAt, endUnder, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveNode, pullEnd,
+  addLeg, addNode, CANVAS, canMove, defaultSpot, dragLength, dragPart, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, legsShrunk, MOVE_STEP, nudgePart, partUnder, stepLength,
   legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, zoomPercent, zoomTo, zoomView,
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
-  anchorPoint, legReach, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, toScale, withFinish, NODE_LABEL, offered, TERM_LABEL, TERM_LEN, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
+  anchorPoint, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, toScale, withFinish, NODE_LABEL, offered, TERM_LABEL, TERM_LEN, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
   type Clutch, type End, type FittingKind, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
@@ -61,9 +61,9 @@ function missWhy(g: Graph, t: Tool) {
   return "Drop it on the end of a leg (the circles).";
 }
 
-function hintFor(tool: Tool | null, legStart: boolean) {
+function hintFor(tool: Tool | null, legStart: boolean, drawn: boolean) {
   if (legStart) return "Now click where the leg ends.";
-  if (!tool) return "Drag a part onto the drawing, or pick one and click where it goes. Click a part to change it. Drag a wire, its end or its length arrow to change its length, or click a length to type it.";
+  if (!tool) return drawn ? "Drag a leg to move it. Click a length to change it." : "Drag a part onto the drawing, or pick one and click where it goes.";
   switch (tool.t) {
     case "node": return `Click the drawing to place the ${toolName(tool)}. Esc cancels.`;
     case "leg": return "Click where the leg starts (on a masterlink to hang it there), then where it ends. Esc cancels.";
@@ -88,6 +88,30 @@ const CARRY_LEG_REACH = 28;
 const NOTICE_MS = 4500;
 /** How far the pointer moves before a press on a part becomes a drag, not a click. */
 const DRAG_START = 4;
+/** The same for a finger, which is less steady. */
+const DRAG_START_TOUCH = 10;
+/** What one press of − or + changes a length by, in metres. */
+const LENGTH_NUDGE = 0.1;
+/** How near the selected leg a drag still moves it though another leg is nearer, in drawing units. */
+const OWN_REACH = 16;
+
+/** A press on the drawing that may become a drag: where it was, and the drawing's scale on screen. */
+type Hold = { x: number; y: number; slack: number; scale: number; moved: boolean };
+/**
+ * How far a held part has been dragged, in drawing units; null while the press is still a click. Counted from where the
+ * pointer left that allowance, so the part sets off from where it is and never jumps to the pointer.
+ */
+function pulledBy(h: Hold, e: { clientX: number; clientY: number }): Point | null {
+  const dx = e.clientX - h.x, dy = e.clientY - h.y;
+  if (!h.moved) {
+    const far = Math.hypot(dx, dy);
+    if (far < h.slack) return null;
+    h.moved = true;
+    h.x += (dx / far) * h.slack;
+    h.y += (dy / far) * h.slack;
+  }
+  return { x: (e.clientX - h.x) / h.scale, y: (e.clientY - h.y) / h.scale };
+}
 
 function PartButton({ armed, onPick, onCarry, carried, label, glyph }: {
   armed: boolean; onPick: (keyboard: boolean) => void; onCarry: (e: RPointerEvent<HTMLButtonElement>) => void;
@@ -152,23 +176,24 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const hover = useRef<Point | null>(null);
   const legLine = useRef<SVGLineElement>(null);
   const [say, setSay] = useState("");
-  /** Why the last part didn't go in, shown where the hint is, for a few seconds. */
-  const [notice, setNotice] = useState<{ text: string; n: number } | null>(null);
+  /** Why the last part didn't go in, or (`calm`) what else a change did, shown where the hint is, for a few seconds. */
+  const [notice, setNotice] = useState<{ text: string; n: number; calm: boolean } | null>(null);
   const noticeN = useRef(0);
-  const warn = (text: string) => {
+  const warn = (text: string, calm = false) => {
     setSay(text);
     const n = ++noticeN.current;
-    setNotice({ text, n });
+    setNotice({ text, n, calm });
     window.setTimeout(() => setNotice((x) => (x?.n === n ? null : x)), NOTICE_MS);
   };
   /** While a part is held, the details panel waits: opening it would narrow the drawing under the pointer. */
   const [holding, setHolding] = useState(false);
-  const drag = useRef<{ target: Target; start: Graph; moved: boolean; group: string } | null>(null);
-  /** The leg end whose length a drag is changing, its length shown beside it as it goes. */
+  /** A part held: what a drag moves, what a click selects, and the drawing when it was taken hold of. */
+  const drag = useRef<{ target: Target; click: Target; start: Graph; hold: Hold; group: string } | null>(null);
+  /** The leg end a drag is moving, its leg's length shown beside it as it goes. */
   const [pulling, setPulling] = useState<{ id: string; which: "a" | "b" } | null>(null);
   const drags = useRef(0);
   /** A length arrow held (#45): the drawing when it was taken hold of, where, and which way along the leg is longer. */
-  const lenDrag = useRef<{ h: LengthHandle; start: Graph; from: Point; along: Point; key: string; group: string } | null>(null);
+  const lenDrag = useRef<{ h: LengthHandle; start: Graph; hold: Hold; along: Point; key: string; group: string } | null>(null);
   /** The length arrow last changed from the keyboard, kept focused if the change redraws its dimension. */
   const lenFocus = useRef<string | null>(null);
   /**
@@ -194,6 +219,11 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     h.group = group;
     onGraph(next);
   };
+  /** An edit that may have changed a length: says so when the other legs were drawn smaller to make room for it. */
+  const editLength = (next: Graph, group: string | null = null, before = g, moved?: string) => {
+    edit(next, group);
+    if (legsShrunk(before, next, moved)) warn("Drawing made smaller to fit.", true);
+  };
   const step = (back: boolean) => {
     const h = hist.current;
     const to = (back ? h.past : h.future).at(-1);
@@ -208,7 +238,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
 
   /** The part of the drawing on screen. Fit shows the whole sling; zoom and pan move about it. */
   const [view, setView] = useState<View>(WHOLE);
-  const pan = useRef<{ x: number; y: number; view: View; scale: number; moved: boolean; to?: View } | null>(null);
+  const pan = useRef<{ x: number; y: number; view: View; scale: number; slack: number; moved: boolean; to?: View } | null>(null);
   const [panning, setPanning] = useState(false);
   /** The drawing's width on screen, for the zoom level (100% is a drawing unit to a pixel). Without layout (tests), the drawing's own width. */
   const [screenW, setScreenW] = useState(0);
@@ -364,46 +394,34 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     pending.current = { next, frame: requestAnimationFrame(applyPending) };
   };
   /** A drag ends: its last move is applied, and the drawing it made becomes one step on the FW. */
-  const endDrag = (group: string, last?: (from: Graph) => Graph) => {
+  const endDrag = ({ group, start, target }: { group: string; start: Graph; target?: Target }, last?: (from: Graph) => Graph) => {
     applyPending();
     const base = draftRef.current ?? graph;
     const next = last ? last(base) : base;
     draftRef.current = null;
     setDraft(null);
-    edit(next, group);
+    editLength(next, group, start, target?.id);
   };
 
+  const holdAt = (e: RPointerEvent): Hold =>
+    ({ x: e.clientX, y: e.clientY, slack: e.pointerType === "touch" ? DRAG_START_TOUCH : DRAG_START, scale: svgRef.current?.getScreenCTM?.()?.a || 1, moved: false });
   const onItemDown = (e: RPointerEvent, hit: Target) => {
     if (tool) return; // placing: the drawing's own handler takes the click
     e.stopPropagation();
-    // ends crowded at a masterlink overlap: the one nearest the pointer, not the one drawn on top
-    const near = hit.type === "end" && svgRef.current?.getScreenCTM?.() ? endUnder(g, pt(e)) : null;
-    const target: Target = near ? { type: "end", ...near } : hit;
-    setSel(target);
+    // parts overlap, above all where legs crowd at a masterlink: a click selects the nearest leg, not the one drawn on
+    // top, while a drag moves the selected leg if it is within reach
+    const onLeg = hit.type !== "node" && !!svgRef.current?.getScreenCTM?.();
+    const click = (onLeg && partUnder(g, pt(e))) || hit;
+    const own = onLeg && selected && selected.type !== "node" && click.id !== selected.id ? partUnder(g, pt(e), selected.id, OWN_REACH) : null;
+    if (!own) setSel(click);
     setHolding(true);
-    // the wire itself pulls the leg longer or shorter along its own line, as its length arrow does
-    const leg = target.type === "leg" ? g.legs.find((l) => l.id === target.id) : undefined;
-    const from = leg && at(e);
-    if (leg && from) {
-      const A = anchorPoint(g, leg.a), B = anchorPoint(g, leg.b);
-      const nearer = Math.hypot(from.x - A.x, from.y - A.y) < Math.hypot(from.x - B.x, from.y - B.y) ? "a" : "b";
-      const which = stretchEnd(leg, nearer);
-      const r = which && legReach(g, leg, which);
-      if (which && r) {
-        const h = { legs: [leg.id], which };
-        lenDrag.current = { h, start: g, from, along: { x: r.ux, y: r.uy }, key: lengthDragKey(g, h), group: `drag${++drags.current}` };
-        setPulling({ id: leg.id, which });
-        svgRef.current?.setPointerCapture?.(e.pointerId);
-        return;
-      }
-    }
-    drag.current = { target, start: g, moved: false, group: `drag${++drags.current}` };
+    drag.current = { target: own ?? click, click, start: g, hold: holdAt(e), group: `drag${++drags.current}` };
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
   const onDown = (e: RPointerEvent) => {
     if (!tool) {
       // Dragging the background pans; a click on it lets go of the selection.
-      pan.current = { x: e.clientX, y: e.clientY, view, scale: svgRef.current?.getScreenCTM?.()?.a ?? 0, moved: false };
+      pan.current = { x: e.clientX, y: e.clientY, view, scale: svgRef.current?.getScreenCTM?.()?.a ?? 0, slack: holdAt(e).slack, moved: false };
       (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
       return;
     }
@@ -422,16 +440,13 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     set: (legs, metres) => {
       const nos = legs.map((id) => g.legs.findIndex((l) => l.id === id) + 1);
       const who = nos.length === 1 ? `Leg ${nos[0]} is` : nos.length === g.legs.length ? "Every leg is" : `Legs ${nos.join(", ")} are`;
-      edit(toScale(g, setLengths(g, legs, metres)));
       setSay(`${who} now ${metres} m.`);
+      editLength(toScale(g, setLengths(g, legs, metres)));
     },
     down: (e, h, along) => {
       if (tool) return; // placing: the drawing's own handler takes the click
       e.stopPropagation();
-      const from = at(e);
-      if (!from) return;
-      lenDrag.current = { h, start: g, from, along, key: lengthDragKey(g, h), group: `drag${++drags.current}` };
-      setPulling({ id: h.legs[0]!, which: h.which });
+      lenDrag.current = { h, start: g, hold: holdAt(e), along, key: lengthDragKey(g, h), group: `drag${++drags.current}` };
       // on the drawing, not the arrow: the arrow is redrawn as the length changes
       svgRef.current?.setPointerCapture?.(e.pointerId);
     },
@@ -443,7 +458,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       const run = lenRun.current;
       const going = run && hist.current.group === run.group && h.legs.includes(run.legs[0]!) ? run : { ...h, group: `length:${lengthKey(h)}` };
       lenRun.current = going;
-      edit(toScale(g, nudgeLength(g, going.legs, by * (e.shiftKey ? LENGTH_BIG_STEP : LENGTH_STEP)), h.which), going.group);
+      editLength(toScale(g, nudgeLength(g, going.legs, by * (e.shiftKey ? LENGTH_BIG_STEP : LENGTH_STEP)), h.which), going.group);
       lenFocus.current = `${going.legs[0]}|${going.which}`;
     },
   };
@@ -463,9 +478,10 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const onMove = (e: RPointerEvent) => {
     const ld = lenDrag.current;
     if (ld) {
-      const p = at(e);
-      if (!p) return;
-      const distance = (p.x - ld.from.x) * ld.along.x + (p.y - ld.from.y) * ld.along.y;
+      const held = ld.hold.moved, by = pulledBy(ld.hold, e);
+      if (!by) return;
+      if (!held) setPulling({ id: ld.h.legs[0]!, which: ld.h.which });
+      const distance = by.x * ld.along.x + by.y * ld.along.y;
       const next = dragLength(ld.start, ld.h, distance);
       // only when the length or the drawing changes: the pointer moves far more often than a step
       const key = lengthDragKey(next, ld.h);
@@ -477,7 +493,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const p0 = pan.current;
     if (p0) {
       const dx = e.clientX - p0.x, dy = e.clientY - p0.y;
-      if (!p0.moved && Math.hypot(dx, dy) < 4) return;
+      if (!p0.moved && Math.hypot(dx, dy) < p0.slack) return;
       if (!p0.moved) { p0.moved = true; setPanning(true); }
       // the view is written straight onto the drawing while panning, and kept when the pan ends: no redraw per move
       if (p0.scale) {
@@ -492,12 +508,15 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     if (line) { line.setAttribute("x2", String(p.x)); line.setAttribute("y2", String(p.y)); line.removeAttribute("visibility"); }
     const d = drag.current;
     if (!d) return;
-    const t = d.target;
-    if (!d.moved && t.type === "end") setPulling({ id: t.id, which: t.which });
-    d.moved = true;
-    if (t.type === "node") dragTo((from) => moveNode(from, t.id, p));
-    // the drawing is to scale: an end dragged changes the leg's length with it
-    else if (t.type === "end") dragTo(() => pullEnd(d.start, t.id, t.which, p));
+    const t = d.target, held = d.hold.moved, by = pulledBy(d.hold, e);
+    if (!by) return;
+    if (!held && t.type !== "node") {
+      const l = d.start.legs.find((x) => x.id === t.id);
+      if (l && !canMove(d.start, t)) warn(`Leg ${d.start.legs.indexOf(l) + 1} hangs between two masterlinks. Move a masterlink to move it.`);
+      // its length beside the end that moves, unchanged
+      else if (l) setPulling({ id: l.id, which: "node" in l.b || (t.type === "end" && t.which === "a" && !("node" in l.a)) ? "a" : "b" });
+    }
+    dragTo(() => dragPart(d.start, t, by, p));
   };
   /** A length arrow let go of, by the pointer or by the browser (the pointer taken away): the length stays where it got to, the sling redrawn to scale. */
   const endLength = () => {
@@ -509,7 +528,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     // a click, or a drag that changed nothing: no step to undo
     if (ld.key === lengthDragKey(ld.start, ld.h)) { applyPending(); draftRef.current = null; setDraft(null); return true; }
     // let go: the sling rescaled if the drag took a leg off the drawing, or left the longest too short (#70)
-    endDrag(ld.group, (from) => toScale(ld.start, from, ld.h.which));
+    endDrag(ld, (from) => toScale(ld.start, from, ld.h.which));
     return true;
   };
   const endPan = () => {
@@ -520,7 +539,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     if (p0.to) setView(p0.to);
     return p0;
   };
-  const onUp = (e: RPointerEvent) => {
+  const onUp = () => {
     if (endLength()) return;
     const p0 = endPan();
     if (p0) {
@@ -531,10 +550,10 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     drag.current = null;
     setHolding(false);
     setPulling(null);
-    if (!d?.moved) return;
-    const t = d.target;
-    if (t.type === "end") endDrag(d.group, (from) => endLetGo(d.start, from, t.id, t.which, pt(e)));
-    else endDrag(d.group);
+    if (!d) return;
+    // still a click: it selects, and moves nothing
+    if (!d.hold.moved) setSel(d.click);
+    else endDrag(d);
   };
   /** The browser took the pointer away mid-drag: whatever was being dragged stays where it got to. */
   const onCancel = () => {
@@ -543,7 +562,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     drag.current = null;
     setHolding(false);
     setPulling(null);
-    if (d?.moved) endDrag(d.group);
+    if (d?.hold.moved) endDrag(d);
   };
   /** Dropping a part on the drawing. A dropped leg hangs straight down from where it was dropped. */
   const drop = (t: Tool, p: Point) => {
@@ -702,6 +721,17 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     onCarry: onCarry(t, label, glyph),
   });
 
+  /** The selected part moved without dragging, by a Move button or an arrow key. A run of them is one step to undo. */
+  const nudge = (way: "left" | "right" | "up" | "down") => {
+    if (!selected) return;
+    const n = MOVE_STEP;
+    const next = nudgePart(g, selected, { left: { x: -n, y: 0 }, right: { x: n, y: 0 }, up: { x: 0, y: -n }, down: { x: 0, y: n } }[way]);
+    const what = selected.type === "node" ? NODE_LABEL[g.nodes.find((x) => x.id === selected.id)!.kind] : `Leg ${g.legs.findIndex((l) => l.id === selected.id) + 1}`;
+    edit(next, `move:${JSON.stringify(selected)}`);
+    setSay(next === g ? `${what} can't go further ${way}.` : `${what} moved ${way}.`);
+  };
+  const moves = selected ? canMove(g, selected) : null;
+
   const removeSel = () => {
     if (!selected) return;
     const what = selected.type === "node" ? NODE_LABEL[g.nodes.find((n) => n.id === selected.id)!.kind]
@@ -720,6 +750,13 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
         if (tool || legStart) { e.preventDefault(); setTool(null); setLegStart(null); } else if (!typing && selected) { e.preventDefault(); setSel(null); }
       }
       if (!typing && (e.key === "Delete" || e.key === "Backspace") && selected) { e.preventDefault(); removeSel(); }
+      // the arrow keys move what is selected, unless what has the focus uses them itself (a length arrow, a menu)
+      const way = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" } as const)[e.key];
+      if (way && moves && !typing && !drag.current && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey
+        && (!el || el === document.body || rootRef.current?.contains(el)) && (moves === "any" || way === "left" || way === "right")) {
+        e.preventDefault();
+        nudge(way);
+      }
       // Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z); in a field they undo the typing instead, as usual
       const key = e.key.toLowerCase();
       if (!typing && (e.ctrlKey || e.metaKey) && !e.altKey && (key === "z" || key === "y")) {
@@ -745,6 +782,20 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const start = legStart && tool?.t === "leg" ? legStart : null;
   /** An edit in the details panel: typing on in one field is one step to undo. */
   const panelEdit = (field: string) => (next: Graph) => edit(next, `panel:${JSON.stringify(details)}:${field}`);
+  /** A length changed in the details panel: only this leg is redrawn. */
+  const setLength = (l: Leg, metres: number) => editLength(toScale(g, setLengths(g, [l.id], metres)), `panel:${JSON.stringify(details)}:length`);
+  /** Moving the selected part without dragging it, near the top of its details. */
+  const moveRow = moves ? (
+    <div className="cust__move" role="group" aria-label="Move">
+      <span aria-hidden="true">Move</span>
+      <IconButton icon="left" label="Move left" title="Move left (←)" onClick={() => nudge("left")} />
+      <IconButton icon="right" label="Move right" title="Move right (→)" onClick={() => nudge("right")} />
+      {moves === "any" && (<>
+        <IconButton icon="up" label="Move up" title="Move up (↑)" onClick={() => nudge("up")} />
+        <IconButton icon="down" label="Move down" title="Move down (↓)" onClick={() => nudge("down")} />
+      </>)}
+    </div>
+  ) : <p className="cust__fixed">This leg hangs between two masterlinks. Move a masterlink to move it.</p>;
   const { lists } = usePartLists();
   const setNode = (field: "kind" | "size" | "code", patch: Partial<{ kind: NodeKind; size: string; code: string; notStock: boolean }>) =>
     node && panelEdit(field)({ ...g, nodes: g.nodes.map((n) => {
@@ -791,8 +842,8 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       <div className="cust__canvas">
         <div className="cust__bar">
           {notice
-            ? <p className="cust__hint is-warn" key={notice.n}>{notice.text}</p>
-            : <p className="cust__hint">{hintFor(tool, !!start)}</p>}
+            ? <p className={`cust__hint${notice.calm ? "" : " is-warn"}`} key={notice.n}>{notice.text}</p>
+            : <p className="cust__hint">{hintFor(tool, !!start, g.legs.length > 0)}</p>}
           <div className="cust__tools" role="group" aria-label="Drawing tools">
             <IconButton icon="undo" label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled={!canUndo} onClick={() => step(true)} />
             <IconButton icon="redo" label="Redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y" disabled={!canRedo} onClick={() => step(false)} />
@@ -853,6 +904,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           <IconButton icon="close" label="Close" title="Close (Esc)" className="ui-iconbtn cust__close" onClick={() => setSel(null)} />
           {node && (<>
             <h3 className="cust__title">{NODE_LABEL[node.kind]}</h3>
+            {moveRow}
             <label>Kind
               <select value={node.kind} onChange={(e) => {
                 const kind = e.target.value as NodeKind;
@@ -869,9 +921,14 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           </>)}
           {leg && details.type === "leg" && (<>
             <h3 className="cust__title">Leg {legNo}</h3>
-            <label>Finished length (m)
-              <input type="number" min={0} step={0.5} value={leg.length || ""} onChange={(e) => panelEdit("length")(toScale(g, updateLeg(g, leg.id, (l) => ({ ...l, length: Number(e.target.value) }))))} />
-            </label>
+            <div className="cust__len">
+              <label>Finished length (m)
+                <input type="number" min={0} step={LENGTH_NUDGE} value={leg.length || ""} onChange={(e) => setLength(leg, Number(e.target.value))} />
+              </label>
+              <IconButton icon="minus" label="0.1 m shorter" disabled={!(leg.length > LENGTH_STEP)} onClick={() => setLength(leg, stepLength(leg.length, -LENGTH_NUDGE))} />
+              <IconButton icon="plus" label="0.1 m longer" onClick={() => setLength(leg, stepLength(leg.length, LENGTH_NUDGE))} />
+            </div>
+            {moveRow}
             {/* chain takes no rope ends; a clipped eye's clips follow the rope */}
             <RopeFields rope={leg.rope} onChange={(r) => panelEdit("rope")(updateLeg(g, leg.id, (l) => ropeOnLeg(l, r, lists)))} />
             {g.legs.length > 1 && <Button onClick={() => done(toScale(g, ropeForAll(g, leg.id, lists)), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
@@ -886,6 +943,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           </>)}
           {leg && details.type === "end" && (<>
             <h3 className="cust__title">Leg {legNo}, {details.which === "a" ? "top" : "bottom"} end</h3>
+            {moveRow}
             <EndFields e={details.which === "a" ? leg.endA : leg.endB} rope={leg.rope} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined}
               onChange={(x) => panelEdit("end")(setEnd(g, leg.id, details.which, () => x))} />
           </>)}
@@ -898,18 +956,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   );
 }
 
-/**
- * A dragged end let go: on a masterlink it hangs there; elsewhere, if the drag changed the leg's length, the sling is
- * redrawn to scale as after a length arrow's drag (the leg may have outgrown the drawing, #70).
- */
-function endLetGo(start: Graph, from: Graph, id: string, which: "a" | "b", p: Point): Graph {
-  const dropped = dropEnd(from, id, which, p);
-  if (dropped !== from) return dropped;
-  const was = start.legs.find((l) => l.id === id)?.length, now = from.legs.find((l) => l.id === id)?.length;
-  return was === now ? from : toScale(start, from, which);
-}
-
-/** The length of the leg being dragged, beside its moving end, so the number can be watched as it changes. */
+/** The length of the leg being dragged, beside its moving end, so the number can be watched: changing under its arrow, staying as it is while the leg moves. */
 function PullLength({ g, id, which }: { g: Graph; id: string; which: "a" | "b" }) {
   const l = g.legs.find((x) => x.id === id);
   if (!l || !(l.length > 0)) return null;

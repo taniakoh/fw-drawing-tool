@@ -232,10 +232,10 @@
   .cust__tools > .ui-btn--quiet { margin: 0 8px 0 6px; }
   .pd-svg .is-sel path, .pd-svg .is-sel ellipse, .pd-svg .is-sel circle:not(.pd-hit), .pd-svg .is-sel rect:not(.pd-hit), .pd-svg .is-sel line:not(.pd-hit) { stroke: var(--cc-sky); }
   .pd-svg .pd-label.is-sel { fill: var(--cc-blue); }
-  .pd-svg--edit .pd-part, .pd-svg--edit .pd-leg { cursor: pointer; }
+  .pd-svg--edit .pd-part { cursor: move; }
   /* legs are thin lines: a wide invisible strip along each one makes them easy to click */
   .pd-svg--edit .pd-hit--line { stroke-width: 16px; }
-  .pd-svg--edit.is-placing, .pd-svg--edit.is-placing * { cursor: crosshair; }
+  .pd-svg--edit.is-placing, .pd-svg--edit.is-placing * { cursor: crosshair !important; }
   /* a length arrow in Custom can be taken hold of (#45): it catches the pointer and lights up when pointed at; focused, it gets the usual focus ring */
   .pd-svg--edit .pd-dim__handle { pointer-events: all; }
   .pd-svg--edit.is-placing .pd-dim__handle { pointer-events: none; }
@@ -300,6 +300,11 @@
   .cust__check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
   .cust__check input { width: 20px; height: 20px; margin: 0; }
   .cust__details > .ui-btn { justify-self: start; }
+  /* the length with − and + beside its field, and the Move buttons: what a drag does, without dragging (#100) */
+  .cust__len { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: end; }
+  .cust__move { display: flex; align-items: center; gap: 6px; }
+  .cust__move > span { margin-right: auto; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
+  .cust__fixed { margin: 0; font-size: var(--t-label); color: var(--cc-ink-2); }
   .cust__details .ui-picker { min-width: 0; }
 
   @media (max-width: 1100px) {
