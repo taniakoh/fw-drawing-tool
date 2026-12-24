@@ -1,4 +1,4 @@
-/* The printed FW (Form 2026/06) on one A4 page. Black ink only; sizes in mm and pt so the page is the same in every browser.
+/* The printed FW (Form 2026/10, "Rev 4": docs/source/template-fw-rev4.pdf) on one A4 page. The form and drawings are black, what the requestor filled in is blue; sizes in mm and pt so the page is the same in every browser.
    Page 210 × 297mm less 12mm margins = 186 × 273mm. */
 
 /* On screen the sheet is laid out but invisible and out of the way: the drawings still measure themselves to crop. */
@@ -30,10 +30,8 @@
 .fw-print__ticks > div > span:first-child { padding: 1.5mm 2mm; align-self: center; }
 .fw-print__box { width: 8mm; border-left: 0.3mm solid #000; display: grid; place-items: center; font-weight: 700; }
 
-/* The drawing box with the QC column; it takes whatever height the header and footer leave. */
-.fw-print__body { flex: 1; min-height: 0; margin-top: 4mm; display: grid; grid-template-columns: 1fr 30mm; border: 0.3mm solid #000; }
-.fw-print__qc { border-left: 0.3mm solid #000; padding: 1.5mm 2mm; display: flex; flex-direction: column; font-size: 8pt; }
-.fw-print__qc b { font-size: 10.5pt; }
+/* The drawing box, full width; it takes whatever height the header and footer leave. */
+.fw-print__body { flex: 1; min-height: 0; margin-top: 4mm; display: grid; grid-template-columns: 1fr; border: 0.3mm solid #000; }
 .fw-print__slings { display: grid; min-height: 0; min-width: 0; }
 .fw-print__body--whole .fw-print__slings { grid-template: 1fr / 1fr; }
 .fw-print__body--halves .fw-print__slings { grid-template: 1fr 1fr / 1fr; }
@@ -49,6 +47,8 @@
 .fw-print__body--whole .fw-print__sling:not(.fw-print__sling--strip), .fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) { flex-direction: row; gap: 4mm; }
 .fw-print__body--whole .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text,
 .fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text { flex: 0 0 62mm; justify-content: flex-end; }
+/* Half the height, so a wider column: a long description and materials list would otherwise run off its top (#94). */
+.fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text { flex-basis: 87mm; }
 .fw-print__drawing { flex: 1; min-height: 0; display: flex; justify-content: center; }
 .fw-print__drawing .pd-svg { width: 100%; height: 100%; max-height: 100%; color: #000; }
 .fw-print__missing { align-self: center; font-size: 12pt; font-weight: 700; }
@@ -68,8 +68,11 @@
 .fw-print__body--quarters .fw-print__mnote { font-size: 6pt; }
 .fw-print__body--quarters .fw-print__cut { font-size: 8.5pt; }
 
-.fw-print__foot { grid-template-columns: 1fr 1fr; margin-top: 4mm; }
-.fw-print__foot > div { height: 12mm; }
+/* Five sign-off boxes in the template's proportions, tall enough to sign in. */
+.fw-print__foot { grid-template-columns: 1.05fr 1.37fr 1.29fr 1.05fr 1fr; margin-top: 4mm; }
+.fw-print__foot > div { height: 22mm; overflow: hidden; }
+/* A long requestor name prints smaller, so it stays in its box and off the note below. */
+.fw-print__foot .fw-print__long { display: block; font-size: 8pt; line-height: 1.2; }
 .fw-print__note { margin: 1.5mm 0 0; font-style: italic; font-size: 9pt; }
 
 @media print {

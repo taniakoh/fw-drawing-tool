@@ -7,7 +7,7 @@ Ink colours carry meaning on the paper form:
 - **Red / pink:** the workshop or QC: the starred **cut length** (e.g. "*10mtr"), the QC tick, and the time and date the job was done.
 - **Manager's signature** at the bottom: required before work starts.
 
-All four use form "Form: 2026/06".
+All four use form "Form: 2026/06". The tool now prints its replacement, [Form 2026/10 (Rev 4)](template-fw-rev4.pdf), which has no QC column and five sign-off boxes.
 
 ## 1. Singmar, D/O 09/0974 ([scan](worksheets/fw-09-0974-singmar.jpg))
 
