@@ -146,6 +146,21 @@ describe("Where the labels go (#96)", () => {
         }
   });
 
+  it("wraps every long rope name when one would leave no room inside the frame for the next (#99)", () => {
+    const thimble = end("thimble-eye"), soft = withEyeSize(end("soft-eye"), 500);
+    for (const head of ["masterlink", "assembly"] as const)
+      for (const [top, bottom] of [[soft, thimble], [thimble, soft], [soft, soft], [soft, end("thimble-eye", "shackle", "4.75T", "Bow SP")], [soft, end("thimble-eye", "hook", "16", "Bk")]] as const)
+        for (const lengths of [[2.5, 3.5, 4.5, 5.5], [12.5, 10.5, 10.75, 12.25]]) {
+          const s = SAMPLE_SPECS.altechA;
+          const g = layout({ ...s, head, rope: { ...s.rope, construction: "35x7 IWRC Right Hand", finish: "PVC Coated" }, top, bottoms: lengths.map(() => bottom), lengths, lengthsPerLeg: true });
+          const [x, y, w, h] = steadyViewBox(4).split(" ").map(Number) as [number, number, number, number];
+          for (const p of placeLabels(g, { size: 13.5, within: { l: x, t: y, r: x + w, b: y + h } })) {
+            const what = `${head}, ${top.term} to ${bottom.term} ${bottom.fitting}, ${lengths.join("/")}: ${p.lines.join(" | ")} ${JSON.stringify(p.box)}`;
+            expect(p.box.l >= x && p.box.r <= x + w && p.box.t >= y && p.box.b <= y + h, what).toBe(true);
+          }
+        }
+  });
+
   it("keeps a rope name on one line where there is room", () => {
     const g = layout({ ...SAMPLE_SPECS.altechA, rope: { ...SAMPLE_SPECS.altechA.rope, construction: "35x7 IWRC Right Hand", finish: "PVC Coated" } });
     expect(placeLabels(g, { size: 13.5 }).find((p) => p.part === "rope")!.lines).toEqual(["16mm × 2 mtr", "35x7 IWRC Right Hand PVC Coated"]);

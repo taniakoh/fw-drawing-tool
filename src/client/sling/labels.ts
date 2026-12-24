@@ -41,14 +41,15 @@ const ropeLines = (l: Leg) => [
   `${l.rope.size || "?"}mm × ${l.length || "?"} mtr`,
   l.rope.material === "chain" ? `${gradeText(l.rope.grade)} chain` : `${l.rope.construction} ${l.rope.finish}`,
 ];
-/** A wire rope's lines made narrower (#99): the finish on its own line, then a long construction over two ("35x7 IWRC" / "Right Hand"). */
+/** A wire rope's lines made narrower (#99): the finish on its own line, then a long construction over two ("35x7 IWRC" / "Right Hand"), then the length under the size. */
 function narrowerRope(l: Leg): string[][] {
   const { construction, finish, material } = l.rope;
   if (material === "chain" || !construction || !finish) return [];
   const length = ropeLines(l)[0]!, mid = construction.length / 2;
   const spaces = [...construction.matchAll(/ /g)].map((m) => m.index).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
-  const at = spaces[0];
-  return [[length, construction, finish], ...(at ? [[length, construction.slice(0, at), construction.slice(at + 1), finish]] : [])];
+  const at = spaces[0], name = at ? [construction.slice(0, at), construction.slice(at + 1)] : [construction];
+  const [size, metres] = length.split(/(?<=×) /) as [string, string];
+  return [[length, construction, finish], ...(at ? [[length, ...name, finish]] : []), [size, metres, ...name, finish]];
 }
 
 /** Where along an inner leg its arrow points: far enough down that the legs have spread apart. */
@@ -178,7 +179,24 @@ const WRAP = 60;
  * the parts, the dimensions and each other, with the shortest arrow that crosses least. `size` is the lettering's,
  * in drawing units. `within`: a frame to stay inside where there is room, over more lines if that is what it takes.
  */
-export function placeLabels(g: Graph, { size, apart = false, within }: { size: number; apart?: boolean; within?: Box }): PlacedLabel[] {
+export function placeLabels(g: Graph, opts: PlaceOptions): PlacedLabel[] {
+  const { within } = opts;
+  let placed = placeAll(g, opts, 0);
+  if (!within) return placed;
+  // Each label takes its best place in turn, so a wide one can use up the room the next needs. When that pushes one out of
+  // the frame, all are placed again with the wide lines left out, and the drawing with the least outside is kept (#99).
+  const outside = (ls: PlacedLabel[]) => ls.reduce((sum, { box: b }) => sum + Math.max(0, within.l - b.l, b.r - within.r, within.t - b.t, b.b - within.b), 0);
+  const most = Math.max(0, ...placed.map((l) => l.narrower?.length ?? 0));
+  for (let wrap = 1; wrap <= most && outside(placed) > 0; wrap++) {
+    const again = placeAll(g, opts, wrap);
+    if (outside(again) < outside(placed)) placed = again;
+  }
+  return placed;
+}
+
+type PlaceOptions = { size: number; apart?: boolean; within?: Box };
+/** Places every label once, in turn. `wrap`: how many of each label's widest wrappings to leave out. */
+function placeAll(g: Graph, { size, apart = false, within }: PlaceOptions, wrap: number): PlacedLabel[] {
   const labels = partLabels(g, apart);
   const cx = g.nodes[0]?.x ?? 300;
   const solids: Solid[] = g.nodes.map((n) => ({ a: { x: n.x, y: n.y - 16 }, b: { x: n.x, y: n.y + (n.kind === "assembly" ? 56 : 16) }, room: 22 }));
@@ -197,7 +215,10 @@ export function placeLabels(g: Graph, { size, apart = false, within }: { size: n
   const free = (b: Box) => !taken.some((t) => touch(b, t)) && !solids.some((s) => through(s.a, s.b, b, s.room));
   const inside = (b: Box) => !within || (b.l >= within.l && b.r <= within.r && b.t >= within.t && b.b <= within.b);
   /** A label's lines to try, widest first: narrower ones only where there is a frame to fit. */
-  const ways = (label: PartLabel) => [label.lines, ...(within ? label.narrower ?? [] : [])];
+  const ways = (label: PartLabel) => {
+    const all = [label.lines, ...(within ? label.narrower ?? [] : [])];
+    return all.slice(Math.min(wrap, all.length - 1));
+  };
   const out = new Map<PartLabel, PlacedLabel>();
   const put = (p: PlacedLabel, of: PartLabel) => { out.set(of, p); taken.push(p.box); };
 
