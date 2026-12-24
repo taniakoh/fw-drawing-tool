@@ -1,7 +1,7 @@
 // The printed FW: one A4 page laid out like C&C's paper form (Form 2026/10, "Rev 4").
 // Print only. The screen editor never prints; this sheet is all the printer sees.
 import { TEST_TICKS, type FwData, type SlingDraft } from "../../shared/fw";
-import { materials } from "../../shared/sling";
+import { isGuidedLine, slingKind } from "../../shared/sling";
 import { SlingSvg } from "../sling/SlingSvg";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import "./print.css";
@@ -64,28 +64,33 @@ export function FwPrint({ data, fwLabel }: { data: FwData; fwLabel: string }) {
 /** What the requestor fills in prints in their blue, as on the paper form; the form itself and the drawings are black. */
 const V = ({ children }: { children: React.ReactNode }) => <span className="fw-print__val">{children}</span>;
 
-/** One sling's part of the drawing box: drawing, description, quantity, materials and the cut-length blank. */
+/**
+ * What prints for one sling: its drawing once it is done (an unfinished Guided drawing still holds default answers),
+ * and the requestor's own words. The line Guided wrote only repeats the drawing, so it stays off the page (#95), also
+ * once Custom has changed that drawing or cleared it.
+ */
+export function printedParts({ drawing: d, description: line }: SlingDraft) {
+  const done = d && (d.source !== "guided" || d.finished) ? d.graph : undefined;
+  const graph = done && done.legs.length > 0 ? done : undefined;
+  const text = line.trim();
+  return { graph, text: (graph || d?.source === "custom") && d?.spec && isGuidedLine(text, d.spec) ? "" : text };
+}
+
+/** One sling's part of the drawing box: what kind of sling it is, how many to build, and its drawing (#95). */
 function PrintSling({ sling, labelSize }: { sling: SlingDraft; labelSize: number }) {
-  // Only a drawing the screen shows as done prints: an unfinished Guided drawing still holds default answers.
-  const d = sling.drawing;
-  const graph = d && (d.source !== "guided" || d.finished) ? d.graph : undefined;
-  const lines = graph ? materials(graph, sling.quantity) : [];
+  const { graph, text } = printedParts(sling);
+  const qty = sling.quantity.trim();
   return (
-    // A 1-leg sling draws as a wide strip, so its words go underneath; a multi-leg drawing is tall, so they go beside it when there's room.
-    <div className={`fw-print__sling${graph && graph.legs.length > 1 ? "" : " fw-print__sling--strip"}`}>
-      <div className="fw-print__drawing">{graph && graph.legs.length > 0 && (
+    <div className="fw-print__sling">
+      <div className="fw-print__text">
+        {graph && <h2 className="fw-print__kind">{slingKind(graph)}</h2>}
+        {qty && <p className="fw-print__qty"><b>Qty:</b> <V>{qty}</V></p>}
+        {text && <p className="fw-print__desc"><V>{text}</V></p>}
+      </div>
+      <div className="fw-print__drawing">{graph && (
         // a drawing that crashes must not take the page, or the unsaved FW, with it (#93)
         <ErrorBoundary fallback={() => <p className="fw-print__missing">This drawing didn't print. Please print the FW again.</p>}><SlingSvg graph={graph} labelSize={labelSize} /></ErrorBoundary>
       )}</div>
-      <div className="fw-print__text">
-        <p className="fw-print__desc"><V>{sling.description}</V>{sling.quantity.trim() && <> – <b>Qty:</b> <span className="fw-print__qty"><V>{sling.quantity.trim()}</V></span></>}</p>
-        {lines.length > 0 && (
-          <table className="fw-print__materials">
-            <tbody>{lines.map((l) => <tr key={l.item}><td>{l.item}{l.notStock && <b> *not on list</b>}{l.note && <span className="fw-print__mnote"> ({l.note})</span>}</td><td>{l.qty}</td></tr>)}</tbody>
-          </table>
-        )}
-        <p className="fw-print__cut">Cut length: ______________</p>
-      </div>
     </div>
   );
 }

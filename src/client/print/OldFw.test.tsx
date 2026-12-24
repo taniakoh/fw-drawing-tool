@@ -3,8 +3,9 @@
 // - the drawing's labels and length dimensions, which every FW prints the way C&C asked for later (#96);
 // - what a chain's length measures: the chain only, on the drawing and the materials list (#98). Changing FWs saved
 //   earlier too is our choice, to be confirmed with C&C.
-// - the form around the slings: an old FW reprints on the current form (#94), so only its slings are compared here.
-//   FwPrint.test.tsx covers the form.
+// - the page around the drawings: an old FW reprints on the current form (#94), with a heading and quantity in place of
+//   the description, materials list and cut-length blank (#95), so of the printed page only the drawings are compared.
+//   FwPrint.test.tsx covers the rest.
 // The fixture and the snapshots were made from the code before #54, then edited for #98. Never regenerate them just to
 // make a failing test pass: change them only for a decision that covers old FWs, and list it here.
 import { cleanup, render } from "@testing-library/react";
@@ -17,22 +18,23 @@ import printedBefore from "./fixtures/fw-before-variants.print.html?raw";
 
 afterEach(cleanup);
 const data = before as unknown as FwData;
-/** The HTML of a printed sheet, or part of one, without the words, arrows and dimensions on its drawings. */
-const unlabelled = (sheet: Element) => {
-  const s = sheet.cloneNode(true) as Element;
+/** The HTML of a printed drawing, without its words, arrows and dimensions. */
+const unlabelled = (drawing: Element) => {
+  const s = drawing.cloneNode(true) as Element;
   s.querySelectorAll("svg text, svg .pd-dim").forEach((e) => e.remove());
   return s.outerHTML;
 };
 
 describe("An FW saved before types (#54)", () => {
-  it("prints its slings exactly as before, but for the drawing's labels and lengths", () => {
-    const slings = (root: ParentNode) => unlabelled(root.querySelector(".fw-print__slings")!);
+  it("prints its drawings exactly as before, but for the drawing's labels and lengths", () => {
+    const drawings = (root: ParentNode) => [...root.querySelectorAll(".fw-print__drawing svg")].map(unlabelled);
     const then = document.createElement("div");
     then.innerHTML = printedBefore;
-    const now = slings(render(<FwPrint data={data} fwLabel="FW-4 · version 3" />).container);
-    expect(now).toBe(slings(then));
-    // the parts are compared, not only the words round them
-    expect(now).toMatch(/<svg.*<path/);
+    const now = drawings(render(<FwPrint data={data} fwLabel="FW-4 · version 3" />).container);
+    expect(now).toHaveLength(data.slings.length);
+    expect(now).toEqual(drawings(then));
+    // the parts are compared, not empty drawings
+    for (const d of now) expect(d).toMatch(/<svg.*<path/);
   });
 
   it("draws its chain lengths over the chain only (#98)", () => {

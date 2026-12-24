@@ -107,9 +107,11 @@ export function withTerm(e: End, term: TermKind, rope?: RopeSpec, lists?: Fittin
 }
 /** The clip type that goes with a rope finish: S/S 304 for stainless rope, GALVD for any other (galv, ungalv, PVC Coated). */
 export const clipTypeFor = (finish: string) => (ropeSizeList(finish) === "stainlessWireSizes" ? "S/S 304" : "GALVD");
+/** A rope's or chain's size as a part takes it: none while none is picked (0), so it shows as missing, not as "0mm" (#95). */
+const sizeText = (mm: number) => (mm ? String(mm) : "");
 /** A new clipped eye's clips, from the rope: its finish's type and its size. */
 function clipsFor(rope?: RopeSpec, lists?: FittingLists): Clips {
-  const c: Clips = { count: (rope && clipsPerEye(rope.size)) || CLIPS_PER_EYE, type: rope ? clipTypeFor(rope.finish) : "", size: rope ? String(rope.size) : "" };
+  const c: Clips = { count: (rope && clipsPerEye(rope.size)) || CLIPS_PER_EYE, type: rope ? clipTypeFor(rope.finish) : "", size: rope ? sizeText(rope.size) : "" };
   return lists ? reflagClips(c, lists) : c;
 }
 const findClipType = (lists: FittingLists, name: string) =>
@@ -144,7 +146,7 @@ export const withClipSize = (e: End, size: string, notStock: boolean): End =>
 export function clipsFollow(e: End, from: RopeSpec, to: RopeSpec, lists?: FittingLists): End {
   if (!e.clips) return e;
   const c = e.clips;
-  const size = !c.size.trim() || c.size.trim() === String(from.size) ? String(to.size) : c.size;
+  const size = !c.size.trim() || c.size.trim() === String(from.size) ? sizeText(to.size) : c.size;
   const type = !c.typeNotStock && (!c.type.trim() || c.type === clipTypeFor(from.finish)) ? clipTypeFor(to.finish) : c.type;
   const count = c.countSet || to.size === from.size ? c.count : clipsPerEye(to.size) ?? c.count;
   if (size === c.size && type === c.type && count === c.count) return e;
@@ -728,7 +730,7 @@ export function withRopeSize(s: Spec, size: number, lists?: FittingLists): Spec 
   const follow = (e: End): End => {
     // a fitting rated in tonnes doesn't go by the chain's size
     if (e.fitting === "none" || e.fitting === "shackle" || e.variant?.unit === "T" || (e.fittingSize !== "" && e.fittingSize !== String(s.rope.size))) return e;
-    const moved = { ...e, fittingSize: String(size) };
+    const moved = { ...e, fittingSize: sizeText(size) };
     return lists ? reflagFitting(moved, lists) : moved;
   };
   const clutches = s.clutches?.map((c) => (c ? clutchFollow(c, s.rope.size, size, lists) : c));
@@ -852,7 +854,7 @@ function clutchAt(size: string, lists?: Pick<FittingLists, "clutchSizes">): Clut
 }
 /** A clutch after the chain size changed: it follows while it was the old chain's size (or had none). */
 export function clutchFollow(c: Clutch, from: number, to: number, lists?: Pick<FittingLists, "clutchSizes">): Clutch {
-  return !c.size.trim() || c.size.trim() === String(from) ? clutchAt(String(to), lists) : c;
+  return !c.size.trim() || c.size.trim() === String(from) ? clutchAt(sizeText(to), lists) : c;
 }
 /** Which legs: one leg's index, or "all". */
 type Which = number | "all";
@@ -863,7 +865,7 @@ const onClutches = (s: Spec, which: Which, f: (c: Clutch | null, i: number) => C
 /** Put a shortening clutch on a chain leg (or all of them), at the chain's size; or take it off. Wire rope takes none. */
 export function withClutch(s: Spec, which: Which, on: boolean, lists?: Pick<FittingLists, "clutchSizes">): Spec {
   if (s.rope.material !== "chain") return s;
-  return onClutches(s, which, (c) => (!on ? null : c ?? clutchAt(String(s.rope.size), lists)));
+  return onClutches(s, which, (c) => (!on ? null : c ?? clutchAt(sizeText(s.rope.size), lists)));
 }
 /** A clutch's size, picked from the list or typed in (not stock). Legs without one stay without. */
 export function withClutchSize(s: Spec, which: Which, size: string, notStock: boolean): Spec {
@@ -871,7 +873,7 @@ export function withClutchSize(s: Spec, which: Which, size: string, notStock: bo
 }
 /** A leg's clutch, for Custom: put on at the chain's size, or resized. */
 export const clutchOnLeg = (l: Leg, lists?: Pick<FittingLists, "clutchSizes">): Leg =>
-  l.rope.material !== "chain" || l.clutch ? l : { ...l, clutch: clutchAt(String(l.rope.size), lists) };
+  l.rope.material !== "chain" || l.clutch ? l : { ...l, clutch: clutchAt(sizeText(l.rope.size), lists) };
 
 /** The clutches in the description: "13mm shortening clutch on each leg", or by leg ("leg 1 13mm shortening clutch"). */
 function clutchTexts(s: Spec): string[] {
@@ -927,8 +929,20 @@ export function lineAfterLengths(text: string, from: Spec, to: Spec): string {
   return text.slice(0, at) + mtr(now) + text.slice(at + old.length);
 }
 
-/** Whether a sling's line is still the one Guided wrote from these answers, as written now or with lengths rounded as before. */
-export const isGuidedLine = (text: string, s: Spec): boolean => text === description(s) || text === describe(s, roundedMtr);
+/**
+ * Whether a sling's line is still the one Guided wrote from these answers: as written now, with lengths rounded as
+ * before, or with "Alloy chain" as before 8 Dec 2026. Capitals and spaces around it don't make it the requestor's own.
+ */
+export const isGuidedLine = (text: string, s: Spec): boolean => {
+  const plain = (t: string) => t.trim().toLowerCase();
+  return [description(s), describe(s, roundedMtr)].some((line) => plain(line) === plain(text));
+};
+
+/** The kind of sling a drawing shows, as it heads the drawing on the printed FW: "2-legged chain sling". Custom can mix the two. */
+export const slingKind = (g: Graph) => {
+  const has = (m: RopeSpec["material"]) => g.legs.some((l) => l.rope.material === m);
+  return `${g.legs.length}-legged ${has("wire") && has("chain") ? "wire rope and chain" : has("chain") ? "chain" : "wire rope"} sling`;
+};
 
 /** The FW description line from the Guided answers, in the words requestors write on the paper form. */
 export const description = (s: Spec): string => describe(s, mtr);

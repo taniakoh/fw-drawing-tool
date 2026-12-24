@@ -69,6 +69,12 @@ describe("A shortening clutch's materials and words", () => {
     expect(clutchLines(s)).toEqual([["Shortening clutch 11mm", "4", "not stock"]]);
   });
 
+  it("has no size while the chain has none, so the Check asks for it, and takes the chain's once picked (#95)", () => {
+    const none = withClutch({ ...chain2(), rope: { ...chain2().rope, size: 0 } }, "all", true, lists);
+    expect(none.clutches).toEqual([{ size: "" }, { size: "" }]);
+    expect(withRopeSize(none, 13, lists).clutches).toEqual([{ size: "13" }, { size: "13" }]);
+  });
+
   it("reads after the top fitting in the description", () => {
     expect(description(withClutch(chain2(), "all", true, lists)))
       .toBe("2-leg 13mm alloy chain, 16B7 masterlink, 13mm hammerlock, 13mm shortening clutch on each leg, hook ? 13mm on each leg, 2 mtr");

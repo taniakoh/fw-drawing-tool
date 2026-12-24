@@ -22,6 +22,8 @@ export type Pt = { x: number; y: number };
 
 /** A masterlink's top ring, and an assembly's, as drawn about the node's point. */
 export const RING = { masterlink: { w: 40, h: 72 }, assembly: { w: 36, h: 60 } };
+/** Where a clipped eye's clips are drawn, in from the eye's tip: the first and last one's middle, and the room each takes to a side. */
+export const CLIPS = { first: 58, last: 34, room: 4 };
 /** The space a masterlink takes, down to where its legs hang: an assembly's sub-links reach further. */
 export function nodeBox(n: GNode) {
   const { w, h } = RING[n.kind];
