@@ -88,10 +88,10 @@ Building a sling by clicking and dragging parts onto a canvas. Shown on screen a
 A remark the tool makes on a sling as it is drawn: a **Check** (something looks wrong or missing, e.g. a hook that doesn’t match the chain size), a **Suggestion** (the usual part, e.g. a hammerlock between chain and masterlink, or a masterlink's bar size from a maker table while its size is blank) or a **Note** (e.g. how many ferrules were added). Some carry a one-click **Fix**. Rule notes never block saving or printing, and never print.
 
 **Heading**:
-The words above a sling's drawing on the printed FW: the kind of sling, read off its drawing (e.g. "2-legged chain sling").
+The words above a sling's drawing on the printed FW: the kind of sling, read off all the legs of its drawing (e.g. "2-legged chain sling", "2-legged wire rope and chain sling").
 
 **Printed line**:
-The requestor's own words about a sling. Guided writes one when it finishes, and that wording stays on screen; it prints under the Heading only once the requestor has changed it, or when there is no finished drawing.
+The line of words kept with a sling. Guided writes one when it finishes, and that wording stays on screen ("Line, not printed") and goes when its drawing is cleared. It prints under the Heading only once the requestor has put it in their own words, or when there is no finished drawing.
 
 **Materials list**:
 What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity. Shown on screen, not on the printed FW.

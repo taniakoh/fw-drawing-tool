@@ -465,7 +465,8 @@ function PrintedLine({ sling, onDescription, onQuantity }: { sling: FwData["slin
         </div>
       )}
       <p className="printed-line__hint muted" id="printed-line-hint">
-        {!text ? "Not printed: the FW has the drawing, its heading and the quantity. Write here anything the drawing doesn’t show, and it prints."
+        {!text && !graph ? "No drawing prints for this sling yet. Write here what to build, and it prints."
+          : !text ? "Not printed: the FW has the drawing, its heading and the quantity. Write here anything the drawing doesn’t show, and it prints."
           : graph ? "Prints above the drawing on the FW, under the heading." : "Prints on the FW."}
       </p>
       {textOnly && <label className="qty">Qty <input value={sling.quantity} onChange={(e) => onQuantity(e.target.value)} placeholder="2 lengths" /></label>}

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyFw, type FwData, type FwDetail } from "../shared/fw";
 import { SAMPLES } from "../shared/samples";
-import { description, SAMPLE_SPECS } from "../shared/sling";
+import { description, layout, SAMPLE_SPECS } from "../shared/sling";
 import { api } from "./api";
 import { App } from "./App";
 import { ConfirmProvider } from "./ui/aria";
@@ -731,6 +731,15 @@ describe("Each sling's printed line, and removing a sling from the strip", () =>
     await user.type(screen.getByRole("textbox", { name: "Printed line" }), ", tag in red");
     expect(screen.getByRole("heading", { name: "Printed line" })).toBeTruthy();
     expect(screen.getByText(/^Prints above the drawing/)).toBeTruthy();
+  });
+
+  it("doesn't promise a drawing on the FW when a Custom drawing has no leg to print (#95)", async () => {
+    const graph = { ...layout(SAMPLE_SPECS.altechA), legs: [] };
+    fws.set(3, detail(3, { ...emptyFw("2026-11-30"), doNo: "09/0974", customer: "Singmar",
+      slings: [{ description: "", quantity: "2 sets", drawing: { source: "custom", spec: null, graph, finished: true } }] }));
+    start("/fw/3");
+    expect(await screen.findByText(/^No drawing prints/)).toBeTruthy();
+    expect(screen.queryByText(/the FW has the drawing/)).toBeNull();
   });
 
   it("puts the bin on the selected sling's card only, and asks before removing a drawn sling", async () => {

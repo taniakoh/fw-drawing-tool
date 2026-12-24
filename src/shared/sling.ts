@@ -927,11 +927,20 @@ export function lineAfterLengths(text: string, from: Spec, to: Spec): string {
   return text.slice(0, at) + mtr(now) + text.slice(at + old.length);
 }
 
-/** Whether a sling's line is still the one Guided wrote from these answers, as written now or with lengths rounded as before. */
-export const isGuidedLine = (text: string, s: Spec): boolean => text === description(s) || text === describe(s, roundedMtr);
+/**
+ * Whether a sling's line is still the one Guided wrote from these answers: as written now, with lengths rounded as
+ * before, or with "Alloy chain" as before 8 Dec 2026. Capitals and spaces around it don't make it the requestor's own.
+ */
+export const isGuidedLine = (text: string, s: Spec): boolean => {
+  const plain = (t: string) => t.trim().toLowerCase();
+  return [description(s), describe(s, roundedMtr)].some((line) => plain(line) === plain(text));
+};
 
-/** The kind of sling a drawing shows, as it heads the drawing on the printed FW: "2-legged chain sling". */
-export const slingKind = (g: Graph) => `${g.legs.length}-legged ${g.legs[0]?.rope.material === "chain" ? "chain" : "wire rope"} sling`;
+/** The kind of sling a drawing shows, as it heads the drawing on the printed FW: "2-legged chain sling". Custom can mix the two. */
+export const slingKind = (g: Graph) => {
+  const has = (m: RopeSpec["material"]) => g.legs.some((l) => l.rope.material === m);
+  return `${g.legs.length}-legged ${has("wire") && has("chain") ? "wire rope and chain" : has("chain") ? "chain" : "wire rope"} sling`;
+};
 
 /** The FW description line from the Guided answers, in the words requestors write on the paper form. */
 export const description = (s: Spec): string => describe(s, mtr);

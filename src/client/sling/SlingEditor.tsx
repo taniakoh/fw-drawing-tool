@@ -427,9 +427,11 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     return { name: stepName(id, spec), go: () => void changeAnswers(id) };
   };
 
+  /** Dropping the drawing drops the line Guided wrote for it too, or it would print beside the next drawing (#95). A typed line stays. */
+  const lineDropped: Partial<SlingDraft> = drawing?.spec && isGuidedLine(sling.description, drawing.spec) ? { description: "" } : {};
   /** A blank Custom drawing: from the start screen, or Guided's "Other shape". */
   const startCustom = () => {
-    onChange({ ...sling, drawing: { source: "custom", spec: null, graph: EMPTY_GRAPH, finished: false } });
+    onChange({ ...sling, ...lineDropped, drawing: { source: "custom", spec: null, graph: EMPTY_GRAPH, finished: false } });
     setEditing(true);
     setChanging(false);
   };
@@ -447,7 +449,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const startAgain = async () => {
     const ok = await confirm({ title: `Start ${label} again?`, body: "The drawing is cleared and you choose Guided or Custom again. Saved versions keep it.", confirm: "Clear drawing", danger: true });
     if (!ok) return;
-    onChange({ ...sling, drawing: null });
+    onChange({ ...sling, ...lineDropped, drawing: null });
     setMethod(null);
     setEditing(false);
     setChanging(false);

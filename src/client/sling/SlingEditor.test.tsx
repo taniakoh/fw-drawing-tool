@@ -383,6 +383,16 @@ describe("Change answers", () => {
     expect(screen.getByTestId("description").textContent).toMatch(/, 5 mtr$/);
   });
 
+  it("keeps a description Guided wrote up to date when a stray space was typed after it (#95)", async () => {
+    const user = userEvent.setup();
+    const spec = SAMPLE_SPECS.singmar;
+    render(<Harness start={{ description: `${description(spec)} `, quantity: "2 lengths", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(screen.getByRole("button", { name: /^Step 3:/ }));
+    await pick(user, "Size", "24");
+    expect(screen.getByTestId("description").textContent).toMatch(/^24mm /);
+  });
+
   it("keeps a hand-written description while answers change", async () => {
     const user = userEvent.setup();
     const singmar = SAMPLE_SPECS.singmar;

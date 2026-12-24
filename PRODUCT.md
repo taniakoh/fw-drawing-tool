@@ -27,7 +27,7 @@ Built around C&C's own paper form (Form 2026/10) and workshop habits: Guided que
 - Each FW has a D/O No., customer, date and required-by, test ticks (MOM Test, In-House Test, Supplier Item(s), Tag Only), one or more slings with quantities, a requestor, and four boxes filled in on paper (Approving Manager, Received & Passed Out By, Rigger, QC).
 - Staff pick **Guided** or **Custom** for each sling. Guided asks one question at a time with selection buttons.
 - The printed FW must stay exactly like the paper form (A4, bilingual footer). Screen design changes never change the print.
-- The printed FW carries each sling's drawing and quantity, not its description, materials list or a cut-length blank. The materials list stays on screen and goes out as a separate Excel file (C&C, 20 Dec 2026; not on main yet: #95 and #97).
+- The printed FW carries each sling's heading, drawing and quantity, not the line Guided wrote, the materials list or a cut-length blank; a line the requestor typed still prints. The materials list stays on screen and goes out as a separate Excel file (C&C, 20 Dec 2026; the Excel file is not on main yet: #97).
 - Every save is a new version; old versions can be restored. Deleting an FW removes it and all its versions for good, after asking first (ADR 0003).
 - Printing a saved FW records which version was printed. Editing it afterwards warns staff to print again and replace the paper in the workshop; it never locks.
 - Staff keep the part lists (sizes, codes and Variants) up to date themselves: anyone can add, rename or hide an entry, and saved FWs don't change. A part that isn't listed can be typed in and is flagged "Not on list".

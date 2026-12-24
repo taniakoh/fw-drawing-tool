@@ -163,6 +163,23 @@ describe("Printed FW", () => {
     expect(a!.textContent).not.toContain("10.8");
   });
 
+  it("leaves off Guided's line with a stray space, or in the capitals it was saved with before 8 Dec 2026 (#95)", () => {
+    const spaced = drawn(SAMPLE_SPECS.singmar, "2 lengths"), chain = drawn(SAMPLE_SPECS.altechB, "1 set");
+    const capital = { ...chain, description: chain.description.replace("alloy chain", "Alloy chain") };
+    expect(capital.description).toContain("Alloy chain");
+    // a Type code typed with a space after it ends Guided's own wording in one
+    const spec: Spec = { ...SAMPLE_SPECS.altechB, legs: 1, lengths: [0], bottoms: [{ ...end("none", "hook", "10"), fittingCode: "LHS " }] };
+    const slings = [{ ...spaced, description: `${spaced.description} ` }, capital, drawn(spec, "1 length")];
+    for (const part of parts(printed(fwWith(slings)))) expect(part.querySelector(".fw-print__desc")).toBeNull();
+  });
+
+  it("names both wire rope and chain in the heading of a sling with legs of each (#95)", () => {
+    const wire = layout(SAMPLE_SPECS.altechA), chain = layout(SAMPLE_SPECS.altechB).legs[0]!.rope;
+    const graph = { ...wire, legs: wire.legs.slice(0, 2).map((l, i) => (i ? { ...l, rope: chain } : l)) };
+    const mixed: SlingDraft = { description: "", quantity: "1 set", drawing: { source: "custom", spec: null, graph, finished: true } };
+    expect(heading(parts(printed(fwWith([mixed])))[0]!)).toBe("2-legged wire rope and chain sling");
+  });
+
   it("heads a Custom drawing by its legs, with no Qty line until there is a quantity", () => {
     const graph = layout(SAMPLE_SPECS.altechB);
     const custom: SlingDraft = { description: "", quantity: "", drawing: { source: "custom", spec: null, graph: { ...graph, legs: graph.legs.slice(0, 2) }, finished: true } };
