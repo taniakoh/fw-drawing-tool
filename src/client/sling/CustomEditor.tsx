@@ -914,7 +914,7 @@ function PullLength({ g, id, which }: { g: Graph; id: string; which: "a" | "b" }
   const l = g.legs.find((x) => x.id === id);
   if (!l || !(l.length > 0)) return null;
   const p = anchorPoint(g, which === "a" ? l.a : l.b);
-  return <text x={p.x + 22} y={p.y - 18} className="pd-pull-len" aria-hidden="true">{l.length} m</text>;
+  return <text x={p.x + 22} y={p.y - 18} className="pd-pull-len" aria-hidden="true">{l.length} mtr</text>;
 }
 
 /** What a length drag has changed so far: the lengths and ends of the legs it stretches. */

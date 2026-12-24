@@ -16,6 +16,14 @@ const printed = (data: FwData) => render(<FwPrint data={data} fwLabel="FW-4 · v
 const parts = (sheet: Element) => [...sheet.querySelectorAll(".fw-print__sling")];
 
 describe("Printed FW", () => {
+  it("names every leg's rope on a 4-sling FW when Custom has changed two of them (#96)", () => {
+    const sling = drawn(SAMPLE_SPECS.altechA, "1 set"), g = sling.drawing!.graph;
+    const custom: SlingDraft = { ...sling, drawing: { source: "custom", finished: true, graph: { ...g, legs: g.legs.map((l, i) => ({ ...l, rope: { ...l.rope, size: [16, 13, 20, 16][i]! } })) } } as SlingDraft["drawing"] };
+    const sheet = printed(fwWith([custom, sling, sling, sling]));
+    const first = [...parts(sheet)[0]!.querySelectorAll(".pd-label")].map((t) => t.querySelector("tspan")!.textContent);
+    expect(first.filter((t) => t!.includes("mtr")).sort()).toEqual(["13mm × 2 mtr", "16mm × 2 mtr", "16mm × 2 mtr", "20mm × 2 mtr"]);
+  });
+
   it("prints a chain leg's length over the chain only, without its hammerlock and hook (#98)", () => {
     const spec: Spec = { ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [end("none", "hook", "10")], lengths: [2.4] };
     const sheet = printed(fwWith([drawn(spec, "1 length")]));
@@ -56,7 +64,7 @@ describe("Printed FW", () => {
     }
   });
 
-  it("prints a separate arrowed label for each part, lettered larger the smaller the drawing prints (#96)", () => {
+  it("prints a separate arrowed label for each part, lettered largest with three or four slings (#96)", () => {
     const labels = (sheet: Element) => [...parts(sheet)[0]!.querySelectorAll<SVGTextElement>("svg .pd-label")];
     const one = labels(printed(fwWith([drawn(SAMPLE_SPECS.altechB, "1 set")])));
     expect(one.map((t) => [...t.querySelectorAll("tspan")].map((l) => l.textContent).join(" "))).toEqual([
