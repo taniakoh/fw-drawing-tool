@@ -401,7 +401,9 @@ const listItem = (label: string, size: string, code: string) => [label, size ? s
 const partText = (label: string, size: string, code: string) => [size ? sized(size) : "", label.toLowerCase(), code].filter(Boolean).join(" ");
 /** "16" → "16mm"; "4.75T" stays as typed. */
 export const sized = (size: string) => (/^\d+(\.\d+)?$/.test(size.trim()) ? `${size.trim()}mm` : size.trim());
-const metres = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} m`;
+/** A length as entered, never rounded (10.75 stays 10.75), without floating-point noise in totals (0.1 + 0.2 is 0.3). */
+const exact = (m: number) => Number(m.toPrecision(12));
+const metres = (m: number) => `${exact(m)} m`;
 
 /** Materials for one sling, multiplied by its quantity. Ferrules and thimbles are added for every eye. */
 export function materials(g: Graph, qtyText: string): MaterialLine[] {
@@ -888,7 +890,9 @@ function clutchTexts(s: Spec): string[] {
   });
   return groups.map((g) => `${g.from === g.to ? `leg ${g.from + 1}` : `legs ${g.from + 1}-${g.to + 1}`} ${g.t}`);
 }
-const mtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
+const mtr = (m: number) => `${exact(m)} mtr`;
+/** How the description wrote a length until Dec 2026, rounded to 10 cm. Only for knowing a line saved back then. */
+const roundedMtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
 
 /**
  * A Guided sling's lengths after Custom changed its drawing's (dragging or typing a length): Guided leg i is drawn as
@@ -909,22 +913,27 @@ export function lengthsFromGraph(s: Spec, g: Graph): Spec | null {
  * every leg had one length and still has; a line that says it twice, or not at all, is left for the requestor.
  */
 export function lineAfterLengths(text: string, from: Spec, to: Spec): string {
-  if (text === description(from)) return description(to);
+  if (isGuidedLine(text, from)) return description(to);
   const one = (x: Spec) => {
     const lens = x.lengths.slice(0, x.lengthsPerLeg ? x.legs : 1);
     return lens.length && lens.every((m) => m === lens[0]) && lens[0]! > 0 ? lens[0]! : null;
   };
   const was = one(from), now = one(to);
   if (was === null || now === null) return text;
-  const old = mtr(was);
+  const old = text.includes(mtr(was)) ? mtr(was) : roundedMtr(was);
   const at = text.indexOf(old);
   // just once, and as a whole number: "16 mtr" isn't "6 mtr"
   if (at < 0 || text.indexOf(old, at + 1) >= 0 || /[\d.]/.test(text[at - 1] ?? "")) return text;
   return text.slice(0, at) + mtr(now) + text.slice(at + old.length);
 }
 
+/** Whether a sling's line is still the one Guided wrote from these answers, as written now or with lengths rounded as before. */
+export const isGuidedLine = (text: string, s: Spec): boolean => text === description(s) || text === describe(s, roundedMtr);
+
 /** The FW description line from the Guided answers, in the words requestors write on the paper form. */
-export function description(s: Spec): string {
+export const description = (s: Spec): string => describe(s, mtr);
+
+function describe(s: Spec, lengthText: (m: number) => string): string {
   const isWire = s.rope.material === "wire";
   const bottoms = s.bottoms.slice(0, s.legs);
   const out = [`${s.legs > 1 ? `${s.legs}-leg ` : ""}${ropeShort(s.rope)}`];
@@ -952,8 +961,8 @@ export function description(s: Spec): string {
   const lens = s.lengths.slice(0, s.legs).filter((m) => m > 0);
   const counts = new Map<number, number>();
   lens.forEach((m) => counts.set(m, (counts.get(m) ?? 0) + 1));
-  if (counts.size === 1) out.push(mtr(lens[0]!));
-  else if (counts.size > 1) out.push([...counts].map(([m, c]) => `${c} × ${mtr(m)}`).join(" + "));
+  if (counts.size === 1) out.push(lengthText(lens[0]!));
+  else if (counts.size > 1) out.push([...counts].map(([m, c]) => `${c} × ${lengthText(m)}`).join(" + "));
   return out.join(", ");
 }
 

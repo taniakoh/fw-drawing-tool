@@ -137,6 +137,36 @@ describe("description line", () => {
   });
 });
 
+describe("lengths print as entered", () => {
+  const holeeA = SAMPLE_SPECS.holeeA;
+  const uneven: Spec = { ...holeeA, lengths: [12.5, 10.5, 10.75, 12.25], lengthsPerLeg: true };
+
+  it("keeps the centimetres in the description and the materials", () => {
+    expect(description(uneven)).toMatch(/, 1 × 12\.5 mtr \+ 1 × 10\.5 mtr \+ 1 × 10\.75 mtr \+ 1 × 12\.25 mtr$/);
+    expect(materials(layout(uneven), "1 set")[0]).toMatchObject({
+      qty: "46 m total", note: "1 leg × 12.5 m + 1 leg × 10.5 m + 1 leg × 10.75 m + 1 leg × 12.25 m, measured end to end",
+    });
+    expect(description({ ...SAMPLE_SPECS.singmar, lengths: [10.75] })).toMatch(/, 10\.75 mtr$/);
+    expect(materials(layout({ ...SAMPLE_SPECS.singmar, lengths: [10.75] }), "3 lengths")[0]!.qty).toBe("32.25 m total");
+  });
+
+  it("adds lengths up without floating-point noise", () => {
+    const legs2: Spec = { ...holeeA, legs: 2, lengths: [0.1, 0.2], lengthsPerLeg: true };
+    expect(materials(layout(legs2), "1 set")[0]!.qty).toBe("0.3 m total");
+    expect(materials(layout({ ...legs2, lengths: [1.1, 2.2] }), "3 sets")[0]!.qty).toBe("9.9 m total");
+  });
+
+  it("still knows a line saved when lengths were rounded to 10 cm as Guided's own", () => {
+    const from: Spec = { ...SAMPLE_SPECS.singmar, lengths: [10.75] }, to: Spec = { ...from, lengths: [12.25] };
+    const saved = description(from).replace("10.75 mtr", "10.8 mtr");
+    expect(lineAfterLengths(saved, from, to)).toBe(description(to));
+    expect(lineAfterLengths("Spare rope, 10.8 mtr", from, to)).toBe("Spare rope, 12.25 mtr");
+    const savedUneven = description(uneven).replace("10.75", "10.8").replace("12.25", "12.3");
+    const next: Spec = { ...uneven, lengths: [12.5, 10.5, 10.75, 13] };
+    expect(lineAfterLengths(savedUneven, uneven, next)).toBe(description(next));
+  });
+});
+
 describe("alloy chain (#46)", () => {
   it("starts new chain as alloy chain: nobody picks a grade", () => {
     expect(withMaterial(newSpec(), "chain").rope.grade).toBe("Alloy");
