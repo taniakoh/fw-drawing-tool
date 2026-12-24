@@ -171,9 +171,9 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     expect(within(tag).getByText("Chain")).toBeTruthy();
     expect(within(tag).getByText("Drawn")).toBeTruthy();
     expect(stampsOf()).toEqual(["16mm Alloy", "4 legs", "6 m", "Qty 1 set"]);
-    expect(screen.getByText("4 × 16mm alloy chain")).toBeTruthy();
+    expect(screen.getByText("16mm × 6 mtr")).toBeTruthy();
     expect(materialRows()).toEqual([
-      "Chain, 16mm thick (alloy)4 legs × 6 m, measured end to end24 m total",
+      "Chain, 16mm thick (alloy)4 legs × 6 m, chain only, without fittings24 m total",
       "Masterlink assembly 38mmNot on list1",
       "Hammerlock 16mm + 3 link4",
       "Clevis grab hook 16mm (LHS)2",

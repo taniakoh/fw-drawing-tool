@@ -5,7 +5,7 @@ A tool for C&C International Trading Pte Ltd to draw wire rope and chain slings 
 ## Language
 
 **Fabrication Worksheet (FW)**:
-The printed instruction for the workshop to build one or more sling assemblies for a customer order. Carries the date, D/O No., customer, required-by date and time, test ticks, the drawing, quantities, requestor and approving manager's signature.
+The printed instruction for the workshop to build one or more sling assemblies for a customer order. Carries the date, D/O No., customer, required-by date and time, test ticks, the drawing, quantities, the requestor, and four boxes filled in on paper: Approving Manager, Received & Passed Out By, Rigger and QC.
 _Avoid_: job sheet, work order
 
 **D/O No.**:
@@ -17,6 +17,15 @@ The person who creates the FW (e.g. Terrence).
 **Approving Manager**:
 The technical manager who signs the printed FW. Work must not start until it is signed.
 
+**Received & Passed Out By**:
+A box on the printed FW (Form 2026/10), starred like Approving Manager. Printed blank and filled in on paper.
+
+**Rigger**:
+A box on the printed FW (Form 2026/10). Printed blank and filled in on paper.
+
+**QC**:
+The quality check of the finished slings, recorded in the QC box on the printed FW, which is filled in on paper. Up to Form 2026/06 it was a tick in a column beside the drawing.
+
 **Sling**:
 One assembly drawn on an FW: one or more legs of wire rope or chain, with their terminations and add-ons.
 
@@ -27,7 +36,7 @@ One length of wire rope or chain in a sling. A sling has 1, 2, 3 or 4 legs, or a
 How many identical finished slings to build, written on the FW as "Qty: 2 lengths" or "Qty: 1 set".
 
 **Finished length**:
-The length of a leg as written on the drawing (e.g. "4 mtr"). For wire rope it runs from the outer tip of the top-end termination to the outer tip of the bottom-end termination; fittings beyond them (shackles, hooks) are not included. For chain it runs from the masterlink to the tip of the bottom fitting, fittings included. (Both to be confirmed with C&C.)
+The length of a leg as written on the drawing (e.g. "4 mtr"). For wire rope it runs from the outer tip of the top-end termination to the outer tip of the bottom-end termination; fittings beyond them (shackles, hooks) are not included (to be confirmed with C&C). For chain it is the chain only, from its first link to its last: the top fitting (e.g. a hammerlock) and bottom fitting (e.g. a hook) are not included (C&C, 20 Dec 2026), nor is a shortening clutch (to be confirmed with C&C).
 
 **Cut length**:
 The length of wire rope taken from stock for a leg: finished length plus an allowance for each termination. Written on the FW in red with a star (e.g. "*33mtr" for all legs of one size added together). The workshop works it out and writes it by hand; the tool doesn't calculate it.

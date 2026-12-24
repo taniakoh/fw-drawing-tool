@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { emptyFw, type FwData, type SlingDraft } from "../../shared/fw";
-import { description, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
+import { description, end, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
 import { SlingStrip } from "../App";
 import { FwPrint } from "./FwPrint";
 
@@ -16,6 +16,14 @@ const printed = (data: FwData) => render(<FwPrint data={data} fwLabel="FW-4 · v
 const parts = (sheet: Element) => [...sheet.querySelectorAll(".fw-print__sling")];
 
 describe("Printed FW", () => {
+  it("prints a chain leg's length over the chain only, without its hammerlock and hook (#98)", () => {
+    const spec: Spec = { ...SAMPLE_SPECS.altechB, legs: 1, head: "none", top: end("none", "hammerlock", "10"), bottoms: [end("none", "hook", "10")], lengths: [2.4] };
+    const sheet = printed(fwWith([drawn(spec, "1 length")]));
+    // the leg is drawn from x 70 to 530; the hammerlock takes the first 22 and the hook the last 46
+    expect([...sheet.querySelectorAll(".pd-dim__ext")].map((e) => Number(e.getAttribute("x1")))).toEqual([92, 484]);
+    expect(sheet.textContent).toContain("chain only, without fittings");
+  });
+
   it("gives one sling the whole drawing box, with its drawing, description, quantity, materials and cut-length blank", () => {
     const sheet = printed(fwWith([drawn(SAMPLE_SPECS.singmar, "2 lengths")]));
     expect(sheet.querySelector(".fw-print__body--whole")).not.toBeNull();
@@ -36,6 +44,29 @@ describe("Printed FW", () => {
     expect(b!.querySelector(".fw-print__materials")!.textContent).toContain("500mm soft eye both ends");
   });
 
+  it("settles on a crop when a drawing's measured size flips between two values (#93)", () => {
+    const proto = SVGElement.prototype as unknown as { getBBox?: () => { x: number; y: number; width: number; height: number } };
+    let n = 0;
+    proto.getBBox = () => ({ x: 0, y: 0, width: n++ % 2 ? 301 : 300, height: 200 });
+    try {
+      const sheet = printed(fwWith([drawn(SAMPLE_SPECS.altechA, "2 sets")]));
+      expect(sheet.querySelector("svg")!.getAttribute("viewBox")).toBe("-20 -16 340 232");
+    } finally {
+      delete proto.getBBox;
+    }
+  });
+
+  it("prints a separate arrowed label for each part, lettered larger the smaller the drawing prints (#96)", () => {
+    const labels = (sheet: Element) => [...parts(sheet)[0]!.querySelectorAll<SVGTextElement>("svg .pd-label")];
+    const one = labels(printed(fwWith([drawn(SAMPLE_SPECS.altechB, "1 set")])));
+    expect(one.map((t) => [...t.querySelectorAll("tspan")].map((l) => l.textContent).join(" "))).toEqual([
+      "38mm masterlink assembly", "16mm hammerlock + 3 link", "16mm grab hook (LHS)", "16mm clevis hook Bk", "16mm × 6 mtr alloy chain",
+    ]);
+    cleanup();
+    const four = labels(printed(fwWith(Array.from({ length: 4 }, () => drawn(SAMPLE_SPECS.altechB, "1 set")))));
+    expect(parseFloat(four[0]!.style.fontSize)).toBeGreaterThan(parseFloat(one[0]!.style.fontSize));
+  });
+
   it("splits into halves for two slings and quarters for three or four", () => {
     expect(printed(fwWith([drawn(SAMPLE_SPECS.holeeA, "1 set"), drawn(SAMPLE_SPECS.holeeB, "4 lengths")])).querySelector(".fw-print__body--halves")).not.toBeNull();
     cleanup();
@@ -51,14 +82,47 @@ describe("Printed FW", () => {
   it("keeps the paper form's fields and carries the FW and version", () => {
     const data = { ...fwWith([{ description: "20mm galv, 4 mtr", quantity: "2 lengths" }]), ticks: { momTest: true, inHouseTest: false, supplierItems: true, tagOnly: false } };
     const sheet = printed(data);
-    for (const text of ["C & C International Trading Pte Ltd", "Internal Fabrication Worksheet", "Form: 2026/06", "D/O No: 09/1561", "Customer: Altech",
-      "Tick relevant box(s)", "QC", "Requestor: Terrence", "Approving Manager*:", "必须看到有经理的签名才可以始工", "FW-4 · version 3", "20mm galv, 4 mtr"]) {
+    for (const text of ["C & C International Trading Pte Ltd", "Internal Fabrication Worksheet", "Form: 2026/10", "D/O No: 09/1561", "Customer: Altech",
+      "Tick relevant box(s)", "*Must see signature before start work, 必须看到有经理的签名才可以始工.", "FW-4 · version 3", "20mm galv, 4 mtr"]) {
       expect(sheet.textContent).toContain(text);
     }
     // a sling with no drawing still prints its description and blank, with no materials table
     expect(sheet.querySelector(".fw-print__materials")).toBeNull();
     const ticks = [...sheet.querySelectorAll(".fw-print__ticks > div")].map((d) => d.textContent);
     expect(ticks).toEqual(["MOM Test✓", "In-House Test", "Supplier Item(s)✓", "Tag Only"]);
+  });
+
+  it("has five sign-off boxes, with only the Requestor filled in, and no QC column beside the drawing (#94)", () => {
+    const sheet = printed(fwWith([drawn(SAMPLE_SPECS.singmar, "2 lengths")]));
+    const boxes = [...sheet.querySelectorAll(".fw-print__foot > div")].map((d) => d.textContent!.trim());
+    expect(boxes).toEqual(["Requestor: Terrence", "Approving Manager*:", "Received & Passed Out By*:", "Rigger:", "QC:"]);
+    expect(sheet.textContent).not.toContain("Item/ Size");
+    expect(sheet.textContent).not.toContain("Quantity / Others");
+  });
+
+  it("prints Date and Required by, with its time in am or pm", () => {
+    const head = (requiredTime: string) => {
+      const sheet = printed({ ...fwWith([drawn(SAMPLE_SPECS.singmar, "2 lengths")]), requiredBy: "2026-09-28", requiredTime });
+      const boxes = [...sheet.querySelectorAll(".fw-print__head > div")].map((d) => d.textContent!.trim());
+      cleanup();
+      return boxes;
+    };
+    expect(head("")).toEqual(["Date: 25/09/2026", "D/O No: 09/1561", "Customer: Altech", "Required by: 28/09/2026"]);
+    const times = { "00:05": "12:05 am", "11:00": "11:00 am", "11:59": "11:59 am", "12:00": "12:00 pm", "14:30": "2:30 pm" };
+    for (const [time, shown] of Object.entries(times)) expect(head(time)[3]).toBe(`Required by: 28/09/2026 ${shown}`);
+  });
+
+  it("prints a long requestor name in full, in the smaller type that fits its box", () => {
+    const requestor = "Muhammad Terrence Abdullah bin Rahman Krishnan (Sales Department)";
+    const box = (name: string) => printed({ ...fwWith([]), requestor: name }).querySelector(".fw-print__foot > div")!;
+    expect(box(requestor).textContent).toBe(`Requestor: ${requestor}`);
+    expect(box(requestor).querySelector(".fw-print__long")).not.toBeNull();
+    cleanup();
+    expect(box("Terrence").querySelector(".fw-print__long")).toBeNull();
+    cleanup();
+    expect(box("Terrence Lim Boon Hu").querySelector(".fw-print__long")).toBeNull(); // 20 characters
+    cleanup();
+    expect(box("Terrence Lim Boon Hua").querySelector(".fw-print__long")).not.toBeNull(); // 21
   });
 
   it("prints the same materials lines as the screen, for Guided and Custom drawings", () => {

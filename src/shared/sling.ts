@@ -433,7 +433,9 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
     const eyes = eyesByRope.get(name) ?? [];
     const same = eyes.every((e) => e.text === eyes[0]?.text);
     const eyeNote = (same ? [eyes[0]?.text ?? ""] : eyes.filter((e) => e.text).map((e) => `leg ${e.leg + 1} ${e.text}`)).filter(Boolean);
-    lines.push({ item: name, qty: `${metres(total)} total`, note: [`${desc}${times}`, "measured end to end", ...eyeNote].join(", "), ...(notStock.has(name) ? { notStock: true } : {}) });
+    // what the length measures (CONTEXT.md "Finished length"); a rope name is all wire rope or all chain
+    const measured = g.legs.find((l) => ropeName(l.rope) === name)!.rope.material === "chain" ? "chain only, without fittings" : "measured end to end";
+    lines.push({ item: name, qty: `${metres(total)} total`, note: [`${desc}${times}`, measured, ...eyeNote].join(", "), ...(notStock.has(name) ? { notStock: true } : {}) });
   }
   for (const n of g.nodes) add(listItem(NODE_LABEL[n.kind], n.size, n.code), !!n.notStock);
   for (const l of g.legs) {
