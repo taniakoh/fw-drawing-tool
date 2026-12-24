@@ -35,12 +35,23 @@ describe("What a sling's labels name (#96)", () => {
     ]);
   });
 
-  it("gives each leg of mixed lengths its own label, with an arrow where the leg has no dimension line (Ho Lee A)", () => {
-    const ropes = partLabels(layout(SAMPLE_SPECS.holeeA)).filter((l) => l.part === "rope");
-    expect(ropes.map((l) => [l.legs.join(), l.lines, l.arrows])).toEqual([
-      ["l1", ["24mm × 6 mtr", "6x36 IWRC galv"], 0], ["l2", ["24mm × 6 mtr", "6x36 IWRC galv"], 1],
-      ["l3", ["24mm × 8.5 mtr", "6x36 IWRC galv"], 1], ["l4", ["24mm × 8.5 mtr", "6x36 IWRC galv"], 0],
-    ]);
+  it("gives each leg of mixed lengths its own label, the one rope's size and material written once (Ho Lee A)", () => {
+    for (const apart of [false, true]) {
+      const ropes = partLabels(layout(SAMPLE_SPECS.holeeA), apart).filter((l) => l.part === "rope");
+      expect(ropes.map((l) => [l.legs.join(), l.lines])).toEqual([
+        ["l1", ["24mm × 6 mtr", "6x36 IWRC galv"]], ["l2", ["6 mtr"]], ["l3", ["8.5 mtr"]], ["l4", ["8.5 mtr"]],
+      ]);
+    }
+  });
+
+  it("writes the size and material on an outer leg, whichever leg comes first", () => {
+    const g = layout(SAMPLE_SPECS.holeeA);
+    const [l1, l2, l3, l4] = g.legs as [Leg, Leg, Leg, Leg];
+    expect(named({ ...g, legs: [l2, l1, l3, l4] }).filter((t) => t.includes("mtr"))).toEqual(["6 mtr [l2]", "24mm × 6 mtr 6x36 IWRC galv [l1]", "8.5 mtr [l3]", "8.5 mtr [l4]"]);
+  });
+
+  it("writes both legs' size and material on a 2-leg sling of two lengths, which has no inner leg", () => {
+    expect(named(layout({ ...client, lengths: [2.4, 3], lengthsPerLeg: true })).filter((t) => t.includes("mtr"))).toEqual(["10mm × 2.4 mtr alloy chain [l1]", "10mm × 3 mtr alloy chain [l2]"]);
   });
 
   it("in Custom, where every leg keeps its own length, writes matching legs' size and material once", () => {
@@ -138,7 +149,9 @@ describe("Where the labels go (#96)", () => {
     for (const [name, g] of Object.entries(SLINGS)) {
       const placed = placeLabels(g, { size: 19 });
       for (const p of placed) {
-        expect(p.leaders).toHaveLength(p.arrows);
+        // a length with no room beside its leg gets an arrow after all
+        if (p.part === "rope" && !p.arrows) expect(p.leaders.length).toBeLessThanOrEqual(1);
+        else expect(p.leaders).toHaveLength(p.arrows);
         for (const { from, tip } of p.leaders) {
           const near = p.parts.some((a) => Math.hypot(tip.x - a.c.x, tip.y - a.c.y) <= Math.hypot(a.long, a.wide) / 2 + 3);
           expect(near, `${name}: ${p.lines[0]}`).toBe(true);
@@ -254,6 +267,16 @@ describe("Where the labels go (#96)", () => {
           }
     });
 
+    it("never runs an inner leg's arrow across another leg when every leg has one rope", () => {
+      let arrows = 0;
+      for (const { name, g, size, placed } of all.filter((q) => q.g.legs.every((l) => l.rope.size === 16)))
+        for (const p of placed.filter((q) => q.part === "rope")) for (const { from, tip } of p.leaders) {
+          arrows++;
+          for (const l of g.legs) if (l.id !== p.legs[0]) { const { A, B } = legGeometry(g, l); expect(Math.min(...line(from, tip).map((q) => away(q, A, B))), `${name} at ${size}: ${p.legs} across ${l.id}`).toBeGreaterThan(2); }
+        }
+      expect(arrows).toBeGreaterThan(0);
+    });
+
     it("keeps the labels round the sling, so the drawing isn't shrunk to fit them", () => {
       for (const { name, placed } of all.filter((q) => q.size === 24)) {
         const boxes = placed.map((p) => p.box);
@@ -322,6 +345,31 @@ describe("Where the labels go (#96)", () => {
       }
     expect(jumps).toBeLessThanOrEqual(18); // nine drags: about two each, when a label's place is taken
   }, 90_000); // over a thousand placements: well inside the usual limit, but not on a busy machine
+
+  it("never leaves a length without an arrow between its leg and the next one in, where two would look alike", () => {
+    let arrows = 0;
+    for (const spec of [SAMPLE_SPECS.altechA, SAMPLE_SPECS.altechB, SAMPLE_SPECS.holeeA] as Spec[])
+      for (const [dx, dy] of [[-1, 0], [-0.8, -0.8], [0.8, -1], [-1, 0.2]] as const) {
+        const g = layout(spec), last = g.legs.at(-1)!, to = anchorPoint(g, last.b), cx = g.nodes[0]!.x;
+        for (const i of [0, 40, 80, 120, 160]) {
+          const now = { ...g, legs: g.legs.map((l) => (l === last ? { ...l, b: { x: to.x + i * dx, y: to.y + i * dy } } : l)) };
+          for (const p of placeLabels(now, { size: 13.5, apart: true, within: { l: 4, t: 2, r: 596, b: 508 } }).filter((q) => q.dim && q.by !== -1 && q.leaders.length)) {
+            arrows++;
+            for (const { from, tip } of p.leaders) expect(Math.hypot(tip.x - from.x, tip.y - from.y), `${p.lines[0]} for ${p.legs}`).toBeGreaterThan(10); // long enough to see
+          }
+          for (const p of placeLabels(now, { size: 13.5, apart: true, within: { l: 4, t: 2, r: 596, b: 508 } }).filter((q) => q.dim && !q.leaders.length)) {
+            const c = centre(p), at = (l: Leg) => { const { A, B } = legGeometry(now, l); return c.y > Math.min(A.y, B.y) && c.y < Math.max(A.y, B.y) ? A.x + ((B.x - A.x) * (c.y - A.y)) / (B.y - A.y) : null; };
+            const own = at(now.legs.find((l) => l.id === p.legs[0])!);
+            if (own === null) continue;
+            const { A, B } = legGeometry(now, now.legs.find((l) => l.id === p.legs[0])!), side = Math.sign(c.x - own);
+            const inner = side !== ((A.x + B.x) / 2 <= cx ? -1 : 1);
+            const beyond = now.legs.some((l) => { const x = l.id === p.legs[0] ? null : at(l); return x !== null && (x - c.x) * side > 0; });
+            expect(inner && beyond, `${p.lines[0]} for ${p.legs}, dragged ${i} by ${dx},${dy}`).toBe(false);
+          }
+        }
+      }
+    expect(arrows).toBeGreaterThan(0);
+  }, 30_000);
 
   it("in Custom, gives a length an arrow when it would sit as near another leg as its own (Ho Lee A)", () => {
     const g = SLINGS.holeeA!;

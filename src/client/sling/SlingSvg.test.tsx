@@ -276,7 +276,9 @@ describe("Length labels away from their leg (#96)", () => {
   });
 
   it("keeps labels where they were when a leg is dragged in Custom", () => {
-    const g = layout(SAMPLE_SPECS.holeeA), last = g.legs.at(-1)!, free = anchorPoint(g, last.b);
+    const same = layout(SAMPLE_SPECS.holeeA);
+    // legs of two ropes, so every label is a full one: a length on its own hardly moves anyway
+    const g = { ...same, legs: same.legs.map((l, i) => (i % 2 ? { ...l, rope: { ...l.rope, size: 26 } } : l)) }, last = g.legs.at(-1)!, free = anchorPoint(g, last.b);
     const events = { down: () => {}, key: () => {}, set: () => {} };
     const at = (i: number) => <SlingSvg graph={{ ...g, legs: g.legs.map((l) => (l === last ? { ...l, b: { x: free.x + i * 0.8, y: free.y - i } } : l)) }} onItemDown={() => {}} onLength={events} viewBox="0 0 600 510" />;
     const spots = (c: Element) => [...c.querySelectorAll(".pd-label")].map((t) => t.querySelector("tspan")!).map((t) => ({ x: Number(t.getAttribute("x")), y: Number(t.getAttribute("y")) }));

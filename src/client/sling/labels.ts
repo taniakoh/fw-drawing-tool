@@ -16,7 +16,7 @@ export type PartLabel = {
   legs: string[];
   /** Where its arrows can point: each part it names, in the order of `legs`; for a rope, places along it. */
   parts: Area[];
-  /** How many arrows it has: one, to whichever part is easiest to reach, or one to each part; none on a dimension. */
+  /** How many arrows it has: one, to whichever part is easiest to reach, or one to each part; none on a dimension or beside a leg. */
   arrows: number;
   /** A wire rope's or chain's length dimension, which the label stands on (`kind` "dimension") or stands for ("label"). */
   dim?: LengthDimension;
@@ -95,18 +95,19 @@ export function partLabels(g: Graph, apart = false): PartLabel[] {
     return { lines: [`${sized(l.clutch.size)} ${CLUTCH_LABEL.toLowerCase()}`.trim()], area: { c: along(bodyA, u, CLUTCH_LEN / 2), u, long: CLUTCH_LEN, wide: 20 } };
   });
   perPart("bottom", (l) => fitting(l, "b"));
-  // Custom's lengths are typed leg by leg, so a matching leg keeps its length there, without the size and material again:
-  // only when every leg has one rope, or the length alone wouldn't say which
+  // When every leg has one rope, a sling with inner legs has its size and material once, on an outer leg, and only a length
+  // on the others: short enough to go beside an inner leg. So has a Custom leg that matches an earlier one.
   const oneRope = g.legs.every((l) => sameRope(l, g.legs[0]!));
+  const dims = lengthDimensions(g, apart), inner = dims.some((d) => d.kind === "label"), full = dims.find((d) => d.kind === "dimension");
   const written = new Set<string>();
-  for (const d of lengthDimensions(g, apart)) {
+  for (const d of dims) {
     const l = g.legs.find((m) => m.id === d.legs[0])!;
     const lines = ropeLines(l), key = lines.join("\n");
-    const again = apart && oneRope && written.has(key);
+    const lengthOnly = oneRope && d !== full && (inner || written.has(key));
     written.add(key);
     const { bodyA, bodyB, ux, uy } = legGeometry(g, l);
     labels.push({
-      id: `rope ${l.id}`, part: "rope", lines: again ? [`${l.length || "?"} mtr`] : lines, legs: d.legs, dim: d, arrows: d.kind === "label" && !again ? 1 : 0,
+      id: `rope ${l.id}`, part: "rope", lines: lengthOnly ? [`${l.length || "?"} mtr`] : lines, legs: d.legs, dim: d, arrows: d.kind === "label" && !lengthOnly ? 1 : 0,
       parts: ROPE_AT.map((k) => ({ c: between(bodyA, bodyB, k), u: { x: ux, y: uy }, long: 1, wide: l.rope.material === "chain" ? 10 : 2 })),
     });
   }
@@ -258,25 +259,34 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
     if (best) put((best as Best).p, label);
   }
 
-  // the fewest places to go first: a length beside its own leg, then an inner leg's rope in print's large lettering. In a
-  // frame the parts go before the ropes, whose labels can point at more places.
-  const turnOf = (l: PartLabel) => (!l.arrows ? 0 : l.part === "rope" && !within ? 1 : 2);
+  const mixed = g.legs.some((l) => l.length !== g.legs[0]!.length);
+  // then a length with no arrow of its own, beside its leg; one with no room there is tried with the rest, on an arrow
+  for (const label of labels) {
+    if (label.arrows || !label.dim || out.has(label)) continue;
+    const { w, h } = sizeOf(label.lines), far = moved(label);
+    let best: Best | null = null;
+    for (const { at, anchor, cost, on, inner, out: v } of besideLeg(label.dim, legRoom(g.legs.find((l) => l.id === label.legs[0])!), cx, w, h)) {
+      const box = boxOf(at, anchor, w, h);
+      const gapTo = (id: string) => { const { A, B } = legLines.get(id)!; return Math.min(...[box.l, box.r].flatMap((x) => [box.t, box.b].map((y) => toLine({ x, y }, A, B)))); };
+      const own = gapTo(label.legs[0]!);
+      // past another leg, between its leg and the next one in, or as near to another leg, it could be either's:
+      // no matter on its outer side when every leg is one length
+      const unclear = (l: Leg) => legCrosses(l, on, at) || ((inner || mixed) && gapTo(l.id) < own * 1.1) || (inner && legCrosses(l, at, along(at, v, 1000)));
+      if (!inside(box) || g.legs.some((l) => l.id !== label.legs[0] && unclear(l))) continue;
+      const c = cost + far(box);
+      if ((!best || c < best.cost) && free(box)) best = { cost: c, p: { ...label, at, anchor, box, leaders: [], by: -1 } };
+    }
+    if (best) put((best as Best).p, label);
+  }
+
+  // the rest are tried round each of their parts. The fewest places to go first: a dimension's label, then an inner leg's
+  // rope in print's large lettering. In a frame the parts go before the ropes, whose labels can point at more places. An
+  // inner leg's length on its own is small enough to go last.
+  const turnOf = (l: PartLabel) => (!l.arrows ? (l.dim?.kind === "dimension" ? 0 : 3) : l.part === "rope" && !within ? 1 : 2);
   for (const label of [...labels].sort((p, q) => turnOf(p) - turnOf(q))) {
     if (out.has(label)) continue;
     const { w, h } = sizeOf(label.lines), far = moved(label);
     let best: Best | null = null;
-    // a length with no arrow of its own goes beside its leg; the rest, and one with no room there, are tried round each
-    // of their parts
-    const beside = !label.arrows && label.dim ? besideLeg(label.dim, legRoom(g.legs.find((l) => l.id === label.legs[0])!), cx, w, h) : [];
-    for (const { at, anchor, cost, on, inner } of beside) {
-      const box = boxOf(at, anchor, w, h);
-      // past another leg, or on its inner side as near to the next one, it would read as that leg's
-      const gapTo = (id: string) => { const { A, B } = legLines.get(id)!; return Math.min(...[box.l, box.r].flatMap((x) => [box.t, box.b].map((y) => toLine({ x, y }, A, B)))); };
-      const own = gapTo(label.legs[0]!);
-      if (!inside(box) || g.legs.some((l) => l.id !== label.legs[0] && (legCrosses(l, on, at) || (inner && gapTo(l.id) < own * 1.1)))) continue;
-      const c = cost + far(box);
-      if ((!best || c < best.cost) && free(box)) best = { cost: c, p: { ...label, at, anchor, box, leaders: [], by: -1 } };
-    }
     /** Tries the label at `box`, with its arrow to part number `by`. `cost`: what the place costs, before the arrow. */
     const tryAt = (at: Pt, anchor: PlacedLabel["anchor"], box: Box, by: number, cost: number) => {
       const leaders = arrowsFrom(label, box, by), placed = [...out.values()];
@@ -303,7 +313,7 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
       const places: { at: Pt; box: Box; cost: number; near: number[]; least: number }[] = [];
       // as far out as a label this wide needs to clear the legs, whatever the lettering's size
       const reach = 140 + w;
-      if (!best) for (let y = c.y - 200; y <= c.y + 240; y += 10) for (let x = c.x - reach; x <= c.x + reach; x += 10) {
+      for (let y = c.y - 200; y <= c.y + 240; y += 10) for (let x = c.x - reach; x <= c.x + reach; x += 10) {
         const at = { x, y }, box = boxOf(at, "middle", w, h), cost = far(box) + (inside(box) ? 0 : 1000);
         // an arrow is at least as long as the way from the box to its place on the rope
         const near = label.parts.map((q) => cost + Math.hypot(Math.max(box.l - q.c.x, 0, q.c.x - box.r), Math.max(box.t - q.c.y, 0, q.c.y - box.b)) - 6);
@@ -346,18 +356,21 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
   return labels.map((l) => out.get(l)!);
 }
 
-/** What an arrow `m` to a label's part number `i` costs for crossing `s`, or passing through a leg's end. */
+/**
+ * What an arrow `m` to a label's part number `i` costs for crossing `s`, or passing through a leg's end. A length on its
+ * own is small enough to find a place whose arrow crosses no leg, so for it that costs most.
+ */
 function crossing(label: PartLabel, i: number, m: { from: Pt; tip: Pt }, s: Solid) {
   if (s.line) return cross(m.from, m.tip, s.a, s.b) ? 25 : 0;
   // the part it points at, and the tops of legs, which hang together from one masterlink
   if (s.end && (label.part === "bottom" ? s.end === "b" && s.leg === label.legs[i] : s.end === "a" && (label.part === "top" || label.part === "clutch"))) return 0;
-  return s.end && label.part !== "node" ? (gap(m.from, m.tip, s.a, s.b) < 9 ? 150 : 0) : cross(m.from, m.tip, s.a, s.b) ? (label.part === "rope" ? 400 : 120) : 0;
+  return s.end && label.part !== "node" ? (gap(m.from, m.tip, s.a, s.b) < 9 ? (label.part !== "rope" ? 150 : label.arrows ? 400 : 1000) : 0) : cross(m.from, m.tip, s.a, s.b) ? (label.part !== "rope" ? 120 : label.arrows ? 400 : 5000) : 0;
 }
 
 /** Places for a length beside its leg, from two-thirds of the way down, on either side: the outer side first. */
 function besideLeg(d: LengthDimension, room: number, cx: number, w: number, h: number) {
   const n = outward(d.from, d.to, cx);
   return [n, { x: -n.x, y: -n.y }].flatMap((v, side) => [0.67, 0.64, 0.7, 0.61, 0.73, 0.58, 0.76, 0.55, 0.8, 0.5, 0.85, 0.45, 0.35].flatMap((k, i) => [0, 12, 30, 60].map((more, j) => ({
-    on: between(d.from, d.to, k), at: along(between(d.from, d.to, k), v, room + CLEAR + 1 + (Math.abs(v.x) * w + Math.abs(v.y) * h) / 2 + more), anchor: "middle" as const, cost: side * 100 + i * 5 + j * 60, inner: side === 1,
+    on: between(d.from, d.to, k), at: along(between(d.from, d.to, k), v, room + CLEAR + 1 + (Math.abs(v.x) * w + Math.abs(v.y) * h) / 2 + more), anchor: "middle" as const, cost: side * 100 + i * 5 + j * 60, inner: side === 1, out: v,
   }))));
 }
