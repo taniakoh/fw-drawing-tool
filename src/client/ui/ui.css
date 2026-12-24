@@ -297,7 +297,7 @@
     @starting-style { opacity: 0; translate: 0 -4px; }
   }
   .fw-details::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
-  .fw-details__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+  .fw-details__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: start; }
   .fw-details__field { display: grid; gap: 6px; min-width: 0; }
   .fw-details__field > span { font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .fw-details__field--wide { grid-column: 1 / -1; }

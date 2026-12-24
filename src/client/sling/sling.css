@@ -231,7 +231,7 @@
   .cust__sep { width: 1px; height: 22px; background: var(--cc-line); margin: 0 6px; }
   .cust__tools > .ui-btn--quiet { margin: 0 8px 0 6px; }
   .pd-svg .is-sel path, .pd-svg .is-sel ellipse, .pd-svg .is-sel circle:not(.pd-hit), .pd-svg .is-sel rect:not(.pd-hit), .pd-svg .is-sel line:not(.pd-hit) { stroke: var(--cc-sky); }
-  .pd-svg .is-sel > text { fill: var(--cc-blue); }
+  .pd-svg .pd-label.is-sel { fill: var(--cc-blue); }
   .pd-svg--edit .pd-part, .pd-svg--edit .pd-leg { cursor: pointer; }
   /* legs are thin lines: a wide invisible strip along each one makes them easy to click */
   .pd-svg--edit .pd-hit--line { stroke-width: 16px; }
@@ -246,7 +246,7 @@
   .pd-svg .pd-len__edit { pointer-events: none; }
   .pd-svg--edit.is-placing .pd-len__btn { pointer-events: none; }
   .pd-svg--edit .pd-len__btn:hover .pd-hit { fill: var(--cc-pale); }
-  .pd-svg--edit .pd-len__btn:hover .pd-len, .pd-svg--edit .pd-len__btn:focus-visible .pd-len { fill: var(--cc-blue); }
+  .pd-svg--edit .pd-len__btn:hover .pd-label, .pd-svg--edit .pd-len__btn:focus-visible .pd-label { fill: var(--cc-blue); }
   .pd-svg--edit .pd-len__btn:focus-visible { outline: none; }
   .pd-svg--edit .pd-len__btn:focus-visible .pd-hit { stroke: var(--cc-sky); stroke-width: 2px; }
   .pd-len__box { position: relative; display: flex; align-items: center; width: 100px; height: 34px; margin: 0 auto; cursor: text; }
