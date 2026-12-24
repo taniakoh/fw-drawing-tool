@@ -295,8 +295,10 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
         return Math.min(...[box.l, box.r].flatMap((x) => [box.t, box.b].map((y) => Math.min(toLine({ x, y }, A, B), line ? toLine({ x, y }, line.a, line.b) : Infinity))));
       };
       const own = gapTo(label.legs[0]!);
+      /** Whether the label is under the leg's lower end, as a wide one can be with its corners nearer its own leg. */
+      const under = (l: Leg) => { const { A, B } = legLines.get(l.id)!, foot = A.y > B.y ? A : B; return foot.x > box.l && foot.x < box.r && foot.y < box.t; };
       // past another leg, between its leg and the next one in, or as near to another leg, it could be either's
-      const unclear = (l: Leg) => legCrosses(l, on, at) || gapTo(l.id) < own * 1.1 || (inner && legCrosses(l, at, along(at, v, 1000)));
+      const unclear = (l: Leg) => under(l) || legCrosses(l, on, at) || gapTo(l.id) < own * 1.1 || (inner && legCrosses(l, at, along(at, v, 1000)));
       if (!inside(box) || g.legs.some((l) => l.id !== label.legs[0] && unclear(l))) continue;
       const c = cost + far(box);
       if ((!best || c < best.cost) && free(box)) best = { cost: c, p: { ...label, at, anchor, box, leaders: [], by: -1 } };

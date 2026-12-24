@@ -33,6 +33,12 @@ typography:
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: "-0.01em"
+  ask:
+    fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
+    fontSize: "20px"
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: "-0.01em"
   question:
     fontFamily: "Poppins, system-ui, Segoe UI, sans-serif"
     fontSize: "16px"
@@ -141,7 +147,7 @@ components:
     textColor: "{colors.cc-ink}"
     rounded: "{rounded.card}"
     padding: "14px 16px"
-    height: "96px"
+    height: "128px"
   choice-card-on:
     backgroundColor: "{colors.cc-pale}"
     textColor: "{colors.cc-blue}"
@@ -224,8 +230,9 @@ C&C's website blues on a cool near-white, with amber reserved for checks and gre
 
 ### Hierarchy
 - **Headline** (600, 22px, -0.01em; 20px under 600px): the FW D/O No. and page titles. Customer sits beside it at 16px/500 in Ink 2.
-- **Question** (600, 16px): the Guided question and the selected sling's name.
-- **Section heading** (600, 15px, sentence case): "Sling A" in the sling head; strip card names 14px/600. One heading style everywhere; no tracked caps for headings.
+- **Guided question** (600, 20px, -0.01em): the one thing to answer on screen.
+- **Question** (600, 16px): the selected sling's name ("Sling A" in the sling head) and panel titles.
+- **Section heading** (600, 15px, sentence case); strip card names 14px/600. One heading style everywhere; no tracked caps for headings.
 - **Spec line** (500, 13px, Ink 2, tabular figures): size and construction · legs · lengths · Qty, in the sling head and (normal case) on strip cards, separated by trailing dots so a wrapped line never starts with one.
 - **Body** (400, 15px, 1.5): running text; controls and inputs at 14px/500.
 - **Label** (600, 13px, Ink 2): field labels above inputs. Caps labels and table heads 11.5px/600, 0.06em.
@@ -273,18 +280,18 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 
 | Component | File | Use it for |
 |---|---|---|
-| `Button` (`primary` · `secondary` · `quiet` · `danger`, optional `icon`, `size="big"`) | `ui/controls.tsx` | every action; one primary per area |
-| `IconButton` (`icon`, required `label`) | `ui/controls.tsx` | drawing toolbar (undo, zoom) |
-| `Icon` | `ui/Icon.tsx` | Lucide (`lucide-react`, bundled so it works offline), mapped to our names; the one icon set, never emoji or hand-drawn UI icons |
-| `ToggleChip` | `ui/controls.tsx` | test ticks (keeps the paper's word-then-box order in print) |
-| `Note` (`warn` · `suggest` · `info` · `done`) | `ui/controls.tsx` | rule notes; screen only |
-| `ChoiceCard` (`title`, optional `description`, `glyph`, `hint`) | `ui/controls.tsx` | Guided answers |
-| `StepRail` | `ui/controls.tsx` | Guided steps |
-| `SlingTag` (`item` wire/chain/null, `stamps`, `done`, `actions`) | `ui/controls.tsx` | each sling on an FW |
-| `Picker` (type to filter, "Use '30mm' (not on list)") | `ui/aria.tsx` | every part-list pick |
-| `useConfirm()` + `ConfirmProvider` | `ui/aria.tsx` | "Are you sure?" questions; never `window.confirm` |
-| `ErrorBoundary` (`fallback`, optional `resetOn`) | `ui/ErrorBoundary.tsx` | a message in place of a part that crashes; put it below the state that holds unsaved work |
-| `PopoverButton` | `ui/aria.tsx` | small panels such as History |
+| `Button` (`primary` · `secondary` · `quiet` · `danger`, optional `icon`, `size="big"`) | `src/client/ui/controls.tsx` | every action; one primary per area |
+| `IconButton` (`icon`, required `label`) | `src/client/ui/controls.tsx` | drawing toolbar (undo, zoom) |
+| `Icon` | `src/client/ui/Icon.tsx` | Lucide (`lucide-react`, bundled so it works offline), mapped to our names; the one icon set, never emoji or hand-drawn UI icons |
+| `ToggleChip` | `src/client/ui/controls.tsx` | test ticks (keeps the paper's word-then-box order in print) |
+| `Note` (`warn` · `suggest` · `info` · `done`) | `src/client/ui/controls.tsx` | rule notes; screen only |
+| `ChoiceCard` (`title`, optional `description`, `glyph`, `hint`) | `src/client/ui/controls.tsx` | Guided answers |
+| `StepRail` | `src/client/ui/controls.tsx` | Guided steps |
+| `SlingTag` (`item` wire/chain/null, `stamps`, `done`, `actions`) | `src/client/ui/controls.tsx` | each sling on an FW |
+| `Picker` (type to filter, "Use '30mm' (not on list)") | `src/client/ui/aria.tsx` | every part-list pick |
+| `useConfirm()` + `ConfirmProvider` | `src/client/ui/aria.tsx` | "Are you sure?" questions; never `window.confirm` |
+| `ErrorBoundary` (`fallback`, optional `resetOn`) | `src/client/ui/ErrorBoundary.tsx` | a message in place of a part that crashes; put it below the state that holds unsaved work |
+| `PopoverButton` | `src/client/ui/aria.tsx` | small panels such as History |
 
 `Picker`, the confirm dialog and `PopoverButton` take their keyboard and screen-reader behaviour from React Aria Components (ADR 0002); everything else is plain React. New hard controls (menus, tooltips, tabs) also come from React Aria, styled here.
 
@@ -316,7 +323,7 @@ Tokens are in `src/client/ui/tokens.css` (`--cc-*`, `--r-*`, `--t-*`, `--h-*`, `
 White card, 12px radius, 1px Line border. A 48px white head with a 1px bottom line holds SLING A, an outlined WIRE (deep sky #0a5d93) or CHAIN (C&C Blue) badge (4px radius), and the stamp line in Ink 2 (size and construction or grade · legs · lengths · Qty). No coloured strip and no punched hole: the badge word tells wire from chain. Each stamp animates in (0.34s, scale 1.4 to 0.96 to 1 with a 2px blur clearing, ease cubic-bezier(0.2,0.9,0.25,1)); prefers-reduced-motion removes the animation. A finished sling shows a green tick + "Drawn" (13px/600, no pill) at the right of the head, the same as on its strip card.
 
 ### Choice Cards
-Guided answers: 96px white cards, 12px radius, Line Strong border, a C&C Blue line glyph over the word. Every Guided card carries a glyph at 132 × 72: legs (one rope with two eyes, or 2 to 4 legs fanning from a masterlink), wire or chain, the ends, the fittings ("Nothing" has none). Selected = 2px blue border, Pale fill, blue text. A question seen for the first time shows nothing as picked: the answer Guided will use unless someone picks another carries a green "Usual" hint (the masterlink says "Usual for 4 legs"), and turns into a normal picked card once someone answers or the question is passed. Legs and Wire or chain have no usual answer. Wire ends show the four common ones (Thimble eye, Soft eye, Solid thimble, Plain) with a quiet "More ends…" button for the rest; a sling already using a rarer end opens with all of them. "Same for every leg / Different per leg" is not an answer, so it is a small two-way switch instead: 38px pill buttons on a Ground track with a Line border, the chosen side white with blue text and a 1.5px blue inset ring.
+Guided answers: white cards at least 128px tall, 12px radius, Line Strong border, a C&C Blue line glyph over the word. Every Guided card carries a glyph at 132 × 72: legs (one rope with two eyes, or 2 to 4 legs fanning from a masterlink), wire or chain, the ends, the fittings ("Nothing" has none). Selected = 2px blue border, Pale fill, blue text. A question seen for the first time shows nothing as picked: the answer Guided will use unless someone picks another carries a green "Usual" hint (the masterlink says "Usual for 4 legs"), and turns into a normal picked card once someone answers or the question is passed. Legs and Wire or chain have no usual answer. Wire ends show the four common ones (Thimble eye, Soft eye, Solid thimble, Plain) with a quiet "More ends…" button for the rest; a sling already using a rarer end opens with all of them. "Same for every leg / Different per leg" is not an answer, so it is a small two-way switch instead: 38px pill buttons on a Ground track with a Line border, the chosen side white with blue text and a 1.5px blue inset ring.
 
 ### Notes (materials and rules)
 In Guided, a question's notes wait for Next: the first press on a question with a Check or Suggestion shows its notes and stays, and the next press goes on; the button keeps its usual label ("Next: Length", "Finish drawing"). A Note alone never holds. Notes show straight away on a question visited again. Enter in any Guided field means Next. Rows of 14px text, 10px radius, icon + word + text: **Check** amber cream with a triangle; **Suggestion** Pale with blue text and a circled i; **Note** Ground with Ink 2. Materials sit in a plain ruled table above them. An item typed in because it isn't on the part lists carries a small amber caps NOT ON LIST beside its name (the Picker shows the same under its field); the printed FW writes "*not on list" after it.

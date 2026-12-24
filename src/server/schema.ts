@@ -54,7 +54,7 @@ export const partEntries = sqliteTable("part_entries", {
   unit: text("unit"),
 });
 
-/** One-off markers, e.g. that the part lists top-up has run. */
+/** One-off markers, e.g. that a part lists top-up has run. */
 export const meta = sqliteTable("meta", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
