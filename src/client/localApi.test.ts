@@ -35,6 +35,14 @@ describe("Part lists in the demo", () => {
     expect(again.log).toHaveLength(3);
   });
 
+  it("stays marked as topped up for the build before this one, which reads another mark", async () => {
+    const demo = await openDemo();
+    const id = (await demo.parts()).entries.find((x) => x.value === "16B7")!.id;
+    await demo.changeParts({ kind: "rename", id, value: "16B7 Gunnebo" });
+    // without it, going back to that build would put 16B7 back
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toMatchObject({ toppedUp: true });
+  });
+
   it("starts a new browser with everything, and nothing logged", async () => {
     const d = await (await openDemo()).parts();
     expect(visibleLists(d.entries).constructions).toHaveLength(16);

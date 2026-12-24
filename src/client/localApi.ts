@@ -6,7 +6,7 @@
  */
 import { emptyFw, type FwData, type FwDetail, type FwSummary, type FwVersionInfo } from "../shared/fw";
 import { SAMPLES } from "../shared/samples";
-import { applyChange, seedEntries, TOP_UP_KEY, TOP_UPS, type PartChange, type PartListsData } from "../shared/parts";
+import { applyChange, seedEntries, SPREADSHEET_TOP_UP_KEY, TOP_UPS, type PartChange, type PartListsData } from "../shared/parts";
 
 interface StoredFw {
   id: number;
@@ -90,7 +90,8 @@ const PARTS_KEY = "fw-demo-parts-v1";
 let parts: PartListsData | null = null;
 /**
  * `topUps`: the keys of the one-time top-ups this browser's lists have had (as the server marks its database).
- * `toppedUp`: how the first one, from the December spreadsheet, was marked before there were more.
+ * `toppedUp`: how the first one, from the December spreadsheet, was marked before there were more. Still written, so
+ * going back to a build from then doesn't run it again.
  */
 type StoredParts = PartListsData & { topUps?: string[]; toppedUp?: boolean };
 function loadParts(): PartListsData {
@@ -99,7 +100,7 @@ function loadParts(): PartListsData {
     const raw = localStorage.getItem(PARTS_KEY);
     if (raw) {
       const stored = JSON.parse(raw) as StoredParts;
-      const had = stored.topUps ?? (stored.toppedUp ? [TOP_UP_KEY] : []);
+      const had = stored.topUps ?? (stored.toppedUp ? [SPREADSHEET_TOP_UP_KEY] : []);
       const due = TOP_UPS.filter((t) => !had.includes(t.key));
       parts = due.reduce<PartListsData>((d, t) => t.apply(d, now()), { entries: stored.entries, log: stored.log });
       if (due.length) storeParts(parts);
@@ -113,7 +114,7 @@ function loadParts(): PartListsData {
 /** Lists are only stored once loaded, so they have had every top-up. */
 function storeParts({ entries, log }: PartListsData) {
   try {
-    localStorage.setItem(PARTS_KEY, JSON.stringify({ entries, log, topUps: TOP_UPS.map((t) => t.key) } satisfies StoredParts));
+    localStorage.setItem(PARTS_KEY, JSON.stringify({ entries, log, toppedUp: true, topUps: TOP_UPS.map((t) => t.key) } satisfies StoredParts));
   } catch {
     // in-memory only
   }

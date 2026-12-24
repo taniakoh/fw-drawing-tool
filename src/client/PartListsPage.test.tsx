@@ -97,6 +97,15 @@ describe("Part lists page", () => {
     expect(offered()).toHaveLength(3); // and "35x7" itself, as not on list
   });
 
+  it("lists constructions on the page in the pickers' order, hidden ones in their place", async () => {
+    store = applyChange(store, { kind: "hide", id: store.entries.find((e) => e.value === "6x19 FC")!.id, hidden: true }, "2026-12-24T00:00:00Z") as PartListsData;
+    render(<PartListsProvider><PartListsPage /></PartListsProvider>);
+    await screen.findByText(/Hid "6x19 FC"/);
+    const names = within(card("Wire rope constructions")).getAllByRole("listitem").map((li) => li.firstElementChild!.textContent);
+    expect(names.slice(0, 5)).toEqual(["4x39 FC", "6x7 FC", "6x12 FC", "6x19 FC", "6x19 IWRC"]);
+    expect(names.at(-1)).toBe("35x7 IWRC Right Hand");
+  });
+
   it("groups lists by part type, finds a list by name, and adds a type with its drawing and sizes", async () => {
     const user = userEvent.setup();
     render(<PartListsProvider><PartListsPage /></PartListsProvider>);

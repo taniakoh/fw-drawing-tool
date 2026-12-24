@@ -228,7 +228,7 @@ describe("Part lists", () => {
     put.run("constructions", "6x24 FC", 0);
     put.run("constructions", "6x36 IWRC galv core", 0); // renamed by staff from 6x36 IWRC
     put.run("constructions", "6x19 FC", 1); // hidden by staff
-    put.run("constructions", "35x7 iwrc left hand", 0); // added by staff, written their way
+    put.run("constructions", "35 x 7 iwrc left hand", 0); // added by staff, written their way
     put.run("constructions", "7x19 IWRC", 1); // added by staff, then hidden
     for (const v of ["galv", "S/S 304"]) put.run("finishes", v, 0);
     old.close();
@@ -237,7 +237,7 @@ describe("Part lists", () => {
     const after = listParts(db);
     const of = (list: string) => after.entries.filter((e) => e.list === list).map((e) => [e.value, e.hidden]);
     expect(of("constructions").slice(0, 5)).toEqual([
-      ["6x24 FC", false], ["6x36 IWRC galv core", false], ["6x19 FC", true], ["35x7 iwrc left hand", false], ["7x19 IWRC", true],
+      ["6x24 FC", false], ["6x36 IWRC galv core", false], ["6x19 FC", true], ["35 x 7 iwrc left hand", false], ["7x19 IWRC", true],
     ]);
     // the ten they didn't have; 6x36 IWRC and 6x37 FC aren't put back
     expect(of("constructions").slice(5).map(([v]) => v).sort()).toEqual([

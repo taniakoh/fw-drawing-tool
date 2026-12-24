@@ -59,25 +59,15 @@ export const PART_LISTS: Record<PartListKey, { label: string; group: PartGroup; 
 };
 export const PART_LIST_KEYS = Object.keys(PART_LISTS) as PartListKey[];
 
-/** What C&C asked for after trying staging (#99): in the seed, and topped up once on lists already set up. */
-const FEEDBACK_ADDED = {
-  constructions: [
-    "4x39 FC", "6x7 FC", "6x12 FC", "6x19 IWRC", "6x29 IWRC", "6x31 IWRC", "7x7 IWRC", "7x19 IWRC", "8x26 IWRC", "19x7 IWRC",
-    "35x7 IWRC Left Hand", "35x7 IWRC Right Hand",
-  ],
-  finishes: ["PVC Coated"],
-};
-
 /**
- * What the lists start with, from C&C's spreadsheet (docs/source/requirements-spreadsheet.md, December 2026 copy) and
- * their feedback since (`FEEDBACK_ADDED`).
- * Wire rope sizes keep 10 and 26mm from the first copy. Staff can change any of them on the Part lists page.
+ * The lists in C&C's spreadsheet (docs/source/requirements-spreadsheet.md, December 2026 copy). Wire rope sizes keep 10
+ * and 26mm from the first copy. What C&C ask for later goes in a list of its own, like `FEEDBACK_LISTS`.
  */
-export const PART_SEED: Record<PartListKey, string[]> = {
+const SPREADSHEET_LISTS: Record<PartListKey, string[]> = {
   wireSizes: ["6", "8", "9", "10", "12", "14", "16", "18", "19", "20", "22", "24", "26", "28", "32", "36", "38", "40"],
   stainlessWireSizes: ["3", "4", "5", "6", "7", "8", "9", "12", "14", "16", "18", "20", "22", "24"],
-  constructions: ["6x24 FC", "6x36 IWRC", "6x37 FC", "6x19 FC", ...FEEDBACK_ADDED.constructions],
-  finishes: ["galv", "ungalv", "S/S 304", ...FEEDBACK_ADDED.finishes],
+  constructions: ["6x24 FC", "6x36 IWRC", "6x37 FC", "6x19 FC"],
+  finishes: ["galv", "ungalv", "S/S 304"],
   chainSizes: ["6", "7", "8", "10", "13", "16", "18", "20", "22", "26", "32"],
   chainGrades: ["G80", "G100", "Alloy"],
   masterlinkSizes: ['7/16"', '1/2" (13mm)', "16B7", "20B7", "22B7", "25B7", "28B7", "32B7", "38B7"],
@@ -90,6 +80,22 @@ export const PART_SEED: Record<PartListKey, string[]> = {
   clipTypes: [],
   variantSizes: [],
   clutchSizes: ["8", "10", "13", "16", "19"],
+};
+
+/** What C&C asked for after trying staging (#99). */
+const FEEDBACK_LISTS = {
+  constructions: [
+    "4x39 FC", "6x7 FC", "6x12 FC", "6x19 IWRC", "6x29 IWRC", "6x31 IWRC", "7x7 IWRC", "7x19 IWRC", "8x26 IWRC", "19x7 IWRC",
+    "35x7 IWRC Left Hand", "35x7 IWRC Right Hand",
+  ],
+  finishes: ["PVC Coated"],
+};
+
+/** What a new database's lists start with. Staff can change any of them on the Part lists page. */
+const PART_SEED: Record<PartListKey, string[]> = {
+  ...SPREADSHEET_LISTS,
+  constructions: [...SPREADSHEET_LISTS.constructions, ...FEEDBACK_LISTS.constructions],
+  finishes: [...SPREADSHEET_LISTS.finishes, ...FEEDBACK_LISTS.finishes],
 };
 
 const SHACKLE_T = ["0.5T", "1T", "1.5T", "2T", "3.25T", "4.75T", "6.5T", "8.5T", "9.5T", "12T", "13.5T", "17T", "25T", "35T"];
@@ -161,6 +167,9 @@ function byConstruction(a: string, b: string): number {
   if (!x || !y) return Number(!x) - Number(!y);
   return Number(x[1]) - Number(y[1]) || Number(x[2]) - Number(y[2]) || a.localeCompare(b);
 }
+/** A list's entries in the order they are shown: constructions by strands and wires, anything else as added. */
+export const inOrder = (list: PartListKey, entries: PartEntry[]): PartEntry[] =>
+  list === "constructions" ? [...entries].sort((a, b) => byConstruction(a.value, b.value)) : entries;
 
 export function visibleLists(entries: PartEntry[]): VisibleLists {
   const out = Object.fromEntries(PART_LIST_KEYS.map((k) => [k, [] as string[]])) as Record<PartListKey, string[]>;
@@ -181,7 +190,7 @@ export function visibleLists(entries: PartEntry[]): VisibleLists {
   return { ...out, variants };
 }
 
-/** Which wire rope sizes a finish offers: stainless (S/S 304) rope has its own; galv and ungalv share the GALVD list. */
+/** Which wire rope sizes a finish offers: stainless (S/S 304) rope has its own; any other finish (galv, ungalv, PVC Coated) the GALVD list. */
 export const ropeSizeList = (finish: string): "wireSizes" | "stainlessWireSizes" =>
   /stainless|\bs\s*\/\s*s\b/i.test(finish) ? "stainlessWireSizes" : "wireSizes";
 
@@ -296,14 +305,18 @@ export function applyChange(data: PartListsData, c: PartChange, at: string): Par
   return { entries, log: [...data.log, { id: nextId(data.log), at, list: r.list, text: r.text }] };
 }
 
-/** Where the one-time top-up's additions came from, as the log says. */
-export const TOP_UP_SOURCE = "C&C spreadsheet V01 (Dec 2026)";
-/** Marks a database the top-up has run on, so it runs once even if staff later rename or hide what it added. */
-export const TOP_UP_KEY = "parts-top-up-2026-12";
+/** Where the spreadsheet top-up's additions came from, as the log says. */
+const SPREADSHEET_SOURCE = "C&C spreadsheet V01 (Dec 2026)";
+/** Marks a database the spreadsheet top-up has run on. Never change a top-up's key: it would run again. */
+export const SPREADSHEET_TOP_UP_KEY = "parts-top-up-2026-12";
+const FEEDBACK_SOURCE = "C&C feedback (20 Dec 2026)";
+const FEEDBACK_TOP_UP_KEY = "parts-top-up-2026-12-feedback";
 
 type LogLine = { list: PartListKey; text: string };
+/** One spelling for matching: "35 x 7 IWRC" and "35x7 iwrc" are the same entry. */
+const spelling = (value: string) => value.toLowerCase().replace(/\s+/g, "");
 const hasEntry = (entries: PartEntry[], list: PartListKey, value: string, parent?: number) =>
-  entries.some((e) => e.list === list && e.parent === parent && e.value.toLowerCase() === value.toLowerCase());
+  entries.some((e) => e.list === list && e.parent === parent && spelling(e.value) === spelling(value));
 /** Adds to `entries` the values a list is missing (one it has hidden isn't missing); says what it added, or null. */
 function addMissing(entries: PartEntry[], list: PartListKey, values: string[], source: string, parent?: number): LogLine | null {
   const fresh = values.filter((v) => !hasEntry(entries, list, v, parent));
@@ -322,19 +335,17 @@ function withLog(data: PartListsData, entries: PartEntry[], lines: LogLine[], at
  * anything staff renamed alone. New entries are numbered after the last one. Lists that have everything are untouched,
  * so a fresh database gets no log lines.
  */
-export function topUp(data: PartListsData, at: string): PartListsData {
+export function topUpSpreadsheet(data: PartListsData, at: string): PartListsData {
   const entries = [...data.entries];
   const lines: LogLine[] = [];
 
   const ss = entries.findIndex((e) => e.list === "finishes" && e.value.toLowerCase() === "stainless");
   if (ss >= 0 && !hasEntry(entries, "finishes", "S/S 304")) {
     entries[ss] = { ...entries[ss]!, value: "S/S 304" };
-    lines.push({ list: "finishes", text: `Renamed "stainless" to "S/S 304" on ${PART_LISTS.finishes.label} from ${TOP_UP_SOURCE}` });
+    lines.push({ list: "finishes", text: `Renamed "stainless" to "S/S 304" on ${PART_LISTS.finishes.label} from ${SPREADSHEET_SOURCE}` });
   }
-  // The feedback's entries came later: their own top-up adds and logs them.
-  const later: Partial<Record<PartListKey, string[]>> = FEEDBACK_ADDED;
   for (const list of PART_LIST_KEYS) {
-    const line = PART_LISTS[list].unused ? null : addMissing(entries, list, PART_SEED[list].filter((v) => !later[list]?.includes(v)), TOP_UP_SOURCE);
+    const line = PART_LISTS[list].unused ? null : addMissing(entries, list, SPREADSHEET_LISTS[list], SPREADSHEET_SOURCE);
     if (line) lines.push(line);
   }
   for (const part of VARIANT_PART_KEYS) {
@@ -348,11 +359,11 @@ export function topUp(data: PartListsData, at: string): PartListsData {
         entries.push(variant);
         fresh.push(v.name);
       }
-      const line = addMissing(entries, "variantSizes", v.sizes, TOP_UP_SOURCE, variant.id);
+      const line = addMissing(entries, "variantSizes", v.sizes, SPREADSHEET_SOURCE, variant.id);
       if (line) sizeLines.push(line);
     }
     // The Variants first, then their sizes.
-    if (fresh.length) lines.push({ list: typesList, text: `Added ${fresh.map((n) => `"${n}"`).join(", ")} to ${PART_LISTS[typesList].label} from ${TOP_UP_SOURCE}` });
+    if (fresh.length) lines.push({ list: typesList, text: `Added ${fresh.map((n) => `"${n}"`).join(", ")} to ${PART_LISTS[typesList].label} from ${SPREADSHEET_SOURCE}` });
     lines.push(...sizeLines);
   }
   return withLog(data, entries, lines, at);
@@ -360,21 +371,22 @@ export function topUp(data: PartListsData, at: string): PartListsData {
 
 /**
  * Adds the feedback's entries that the lists are missing, and nothing else: seed entries staff have renamed since the
- * first top-up aren't put back.
+ * spreadsheet top-up aren't put back.
  */
 function topUpFeedback(data: PartListsData, at: string): PartListsData {
   const entries = [...data.entries];
-  const lines = (["constructions", "finishes"] as const).map((list) => addMissing(entries, list, FEEDBACK_ADDED[list], "C&C feedback (20 Dec 2026)"));
+  const lines = (["constructions", "finishes"] as const).map((list) => addMissing(entries, list, FEEDBACK_LISTS[list], FEEDBACK_SOURCE));
   return withLog(data, entries, lines.filter((l) => l !== null), at);
 }
 
 /**
  * The one-time top-ups, oldest first. Each runs once per database (or demo browser), marked by its key, so it never
- * puts back what staff rename or hide later. To add entries to lists already set up, add another one here.
+ * puts back what staff rename or hide later. To add entries later: give them a list like
+ * `FEEDBACK_LISTS`, spread it into `PART_SEED` for new databases, and add a top-up here for the ones already set up.
  */
 export const TOP_UPS: { key: string; apply: (data: PartListsData, at: string) => PartListsData }[] = [
-  { key: TOP_UP_KEY, apply: topUp },
-  { key: "parts-top-up-2026-12-feedback", apply: topUpFeedback },
+  { key: SPREADSHEET_TOP_UP_KEY, apply: topUpSpreadsheet },
+  { key: FEEDBACK_TOP_UP_KEY, apply: topUpFeedback },
 ];
 
 /** The seed lists, for screens shown before the stored lists arrive; last, so everything it uses is defined (and for tests). */

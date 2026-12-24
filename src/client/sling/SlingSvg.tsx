@@ -489,7 +489,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
   const isSel = (t: Target) => !!selected && selected.type === t.type && selected.id === t.id && (t.type !== "end" || (selected.type === "end" && selected.which === t.which));
   const eyes = eyeDimensions(graph);
   // labels stay inside Guided's fixed frame, and on Custom's drawing area; the rest crop to what is drawn
-  const frame = fit ? viewBox : `0 0 ${CANVAS.width} ${CANVAS.height}`;
+  const frame = onItemDown ? `0 0 ${CANVAS.width} ${CANVAS.height}` : viewBox;
   const labels = useMemo(() => placeLabels(graph, { size: labelSize, apart: !!onLength, within: frame ? frameBox(frame) : undefined }), [graph, labelSize, !!onLength, frame]);
   return (
     <svg ref={svgRef} className="pd-svg" viewBox={viewBox ?? ((fit && box) || `0 0 600 ${height + 30}`)} role="img" aria-label="Sling drawing" {...svgProps}>

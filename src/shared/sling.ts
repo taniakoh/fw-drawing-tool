@@ -105,7 +105,7 @@ export function withTerm(e: End, term: TermKind, rope?: RopeSpec, lists?: Fittin
   if (term !== "clipped-eye") return rest;
   return { ...rest, clips: clips ?? clipsFor(rope, lists) };
 }
-/** The clip type that goes with a rope finish: S/S 304 for stainless rope, GALVD for galv and ungalv. */
+/** The clip type that goes with a rope finish: S/S 304 for stainless rope, GALVD for any other (galv, ungalv, PVC Coated). */
 export const clipTypeFor = (finish: string) => (ropeSizeList(finish) === "stainlessWireSizes" ? "S/S 304" : "GALVD");
 /** A new clipped eye's clips, from the rope: its finish's type and its size. */
 function clipsFor(rope?: RopeSpec, lists?: FittingLists): Clips {

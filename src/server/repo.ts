@@ -24,7 +24,7 @@ export function openDb(file: string): Db {
 
 const entryRow = (e: PartEntry) => ({ id: e.id, list: e.list, value: e.value, hidden: e.hidden, parent: e.parent ?? null, shape: e.shape ?? null, unit: e.unit ?? null });
 
-/** The first run fills the part lists from C&C's spreadsheet. After that they are only changed on the Part lists page. */
+/** The first run fills the part lists. After that only staff, on the Part lists page, and one-time top-ups change them. */
 function seedPartLists(db: Db) {
   if (db.select({ id: partEntries.id }).from(partEntries).limit(1).get()) return;
   db.insert(partEntries).values(seedEntries().map(entryRow)).run();

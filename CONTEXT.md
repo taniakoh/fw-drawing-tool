@@ -62,7 +62,7 @@ How big a soft eye is, in whole millimetres (e.g. "500mm soft eye"), from the ey
 A fitting attached to a sling beyond its terminations: masterlink, masterlink assembly, hammerlock, hook, shackle, shortening clutch.
 
 **Clipped eye**:
-A wire rope eye made by folding the rope back round a thimble and holding it with wire rope clips instead of a ferrule. Takes the clip table's count for its rope size (the higher of Crosby G-450 and Green Pin, e.g. 3 clips at 16mm, 4 at 20mm); a count the requestor types in stays when the rope changes, and a count below the table gets a Check. The clips follow the rope's finish and size (S/S 304 rope gets S/S 304 clips, galv or ungalv rope gets GALVD); drop forged clips are picked by hand. A changed size or type stays as changed when the rope changes. Like a thimble eye it takes a thimble, but no ferrule. Its clips are a Variant and size of their own, not an Add-on. A clipped eye isn't a standard lifting sling termination (EN 13414-1 covers only ferrule-secured and spliced eyes), so every sling with one gets a Check asking for the technical manager's OK.
+A wire rope eye made by folding the rope back round a thimble and holding it with wire rope clips instead of a ferrule. Takes the clip table's count for its rope size (the higher of Crosby G-450 and Green Pin, e.g. 3 clips at 16mm, 4 at 20mm); a count the requestor types in stays when the rope changes, and a count below the table gets a Check. The clips follow the rope's finish and size (S/S 304 rope gets S/S 304 clips, galv, ungalv or PVC Coated rope gets GALVD; PVC Coated to be confirmed with C&C); drop forged clips are picked by hand. A changed size or type stays as changed when the rope changes. Like a thimble eye it takes a thimble, but no ferrule. Its clips are a Variant and size of their own, not an Add-on. A clipped eye isn't a standard lifting sling termination (EN 13414-1 covers only ferrule-secured and spliced eyes), so every sling with one gets a Check asking for the technical manager's OK.
 _Avoid_: bulldog grip eye
 
 **Shortening clutch**:
@@ -91,7 +91,7 @@ What the workshop must draw from stock to build an FW: wire rope or chain by siz
 A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, but the materials list shows it as unspecified.
 
 **Part lists**:
-The sizes, codes and Variants staff pick from: wire rope sizes (one list per finish: galv, ungalv and PVC Coated share the GALVD list, S/S 304 has its own), constructions and finishes, chain sizes, masterlink sizes, masterlink assembly sizes, hammerlock sizes, and one size list per Variant of shackle, hook and wire rope clip, plus shortening clutch sizes. Sizes in tonnes are written "0.5T". Anyone can add, rename or hide an entry; part types themselves are fixed.
+The sizes, codes and Variants staff pick from: wire rope sizes (one list per finish: galv, ungalv and PVC Coated share the GALVD list, S/S 304 has its own; PVC Coated's sizes to be confirmed with C&C), constructions and finishes, chain sizes, masterlink sizes, masterlink assembly sizes, hammerlock sizes, and one size list per Variant of shackle, hook and wire rope clip, plus shortening clutch sizes. Sizes in tonnes are written "0.5T". Anyone can add, rename or hide an entry; part types themselves are fixed.
 _Avoid_: catalogue (for these lists), stock list
 
 **Not-on-list item**:

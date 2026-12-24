@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Shape } from "../../shared/parts";
 import { CANVAS, end, endReach, fittingShape, layout, SAMPLE_SPECS, withEyeSize, type End } from "../../shared/sling";
-import { eyeDimensions, FittingGlyph, lengthDimensions, SlingSvg } from "./SlingSvg";
+import { eyeDimensions, FittingGlyph, lengthDimensions, SlingSvg, steadyViewBox } from "./SlingSvg";
 
 afterEach(cleanup);
 /** A label's lines. */
@@ -21,6 +21,12 @@ describe("Sling drawing", () => {
     expect(words(dim.querySelector("text")!)).toEqual(["16mm × 2 mtr", "6x36 IWRC galv"]);
     // the length is written once
     expect(container.textContent!.match(/2 mtr|2 m\b/g)).toHaveLength(1);
+  });
+
+  it("keeps a long rope name inside the frame it is given, as in Guided, over more lines (#99)", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechA, rope: { ...SAMPLE_SPECS.altechA.rope, construction: "35x7 IWRC Right Hand", finish: "PVC Coated" } });
+    render(<SlingSvg graph={g} viewBox={steadyViewBox(4)} />);
+    expect(words(screen.getByRole("group", { name: /^Length/ }).querySelector("text")!)).toEqual(["16mm × 2 mtr", "35x7 IWRC Right Hand", "PVC Coated"]);
   });
 
   it("labels an inner leg's length without a dimension line (Ho Lee A)", () => {

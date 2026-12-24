@@ -130,6 +130,27 @@ describe("Where the labels go (#96)", () => {
     }
   });
 
+  it("wraps a long rope name to stay inside Guided's fixed frame, and leaves nothing out (#99)", () => {
+    for (const [construction, finish] of [["35x7 IWRC Right Hand", "galv"], ["35x7 IWRC Right Hand", "PVC Coated"], ["6x36 IWRC", "ungalv"]] as const)
+      for (const legs of [1, 2, 3, 4] as const)
+        for (const lengths of [[2.5, 2.5, 2.5, 2.5], [12.5, 10.5, 10.5, 12.5]]) {
+          const s = SAMPLE_SPECS.altechA;
+          const g = layout({ ...s, legs, head: legs === 1 ? "none" : s.head, rope: { ...s.rope, construction, finish }, bottoms: s.bottoms.slice(0, legs), lengths: lengths.slice(0, legs), lengthsPerLeg: lengths[0] !== lengths[1] });
+          const [x, y, w, h] = steadyViewBox(legs).split(" ").map(Number) as [number, number, number, number];
+          const ropes = placeLabels(g, { size: 13.5, within: { l: x, t: y, r: x + w, b: y + h } }).filter((p) => p.part === "rope");
+          for (const p of ropes) {
+            const what = `${legs} legs, ${lengths.slice(0, legs).join("/")}: ${p.lines.join(" | ")} ${JSON.stringify(p.box)}`;
+            expect(p.lines.join(" "), what).toContain(`mtr ${construction} ${finish}`);
+            expect(p.box.l >= x && p.box.r <= x + w && p.box.t >= y && p.box.b <= y + h, what).toBe(true);
+          }
+        }
+  });
+
+  it("keeps a rope name on one line where there is room", () => {
+    const g = layout({ ...SAMPLE_SPECS.altechA, rope: { ...SAMPLE_SPECS.altechA.rope, construction: "35x7 IWRC Right Hand", finish: "PVC Coated" } });
+    expect(placeLabels(g, { size: 13.5 }).find((p) => p.part === "rope")!.lines).toEqual(["16mm × 2 mtr", "35x7 IWRC Right Hand PVC Coated"]);
+  });
+
   it("in Custom, writes each inner leg's length nearest its own leg, on its outer side", () => {
     for (const spec of [SAMPLE_SPECS.altechA, SAMPLE_SPECS.altechB] as Spec[]) {
       const g = layout(spec), placed = placeLabels(g, { size: 13.5, apart: true });
