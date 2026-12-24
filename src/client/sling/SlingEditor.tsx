@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, isGuidedLine, isPerLeg, layout, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
+  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, isGuidedLine, isPerLeg, layout, layoutAgain, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
   WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withPerLeg, withRope, withRopeSize, withTerm,
   type Advice, type End, type EndQuestion, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
@@ -362,7 +362,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const cur = steps[step];
 
   const save = (s: Spec, finished: boolean, extra: Partial<SlingDraft> = {}) =>
-    onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layout(s), finished } });
+    onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layoutAgain(drawing?.source === "guided" ? drawing.graph : undefined, s), finished } });
   const { lists } = usePartLists();
   const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) => {
     if (cur && !picked.has(cur)) setPicked(new Set(picked).add(cur));

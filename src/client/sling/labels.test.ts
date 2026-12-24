@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { addLeg, addNode, EMPTY_GRAPH } from "../../shared/custom";
-import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, TERM_LEN, withClutch, withEyeSize, withTerm, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
+import { addLeg, addNode, EMPTY_GRAPH, setLengths } from "../../shared/custom";
+import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, TERM_LEN, toScale, withClutch, withEyeSize, withTerm, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
 import { eyeDimensions, legGeometry, lengthDimensions, lengthLine } from "./geometry";
 import { partLabels, placeLabels, type Box, type PlacedLabel } from "./labels";
 import { steadyViewBox } from "./SlingSvg";
@@ -10,6 +10,11 @@ const client: Spec = {
   ...SAMPLE_SPECS.altechB, legs: 2, rope: { ...SAMPLE_SPECS.altechB.rope, size: 10 }, head: "masterlink", headSize: "20B7", headCode: "",
   top: end("none", "hammerlock", "10"), bottoms: [end("none", "eye-hook", "10"), end("none", "eye-hook", "10")], lengths: [2.4, 2.4],
 };
+/** C&C's sling (#100): 8mm chain on a masterlink assembly, with short legs beside long ones. */
+const shortLegs = (lengths: number[]): Spec => ({
+  ...SAMPLE_SPECS.altechB, rope: { ...SAMPLE_SPECS.altechB.rope, size: 8 }, headSize: "13", headCode: "",
+  top: end("none", "hammerlock", "8"), bottoms: lengths.map(() => end("none", "hook", "8")), lengths, lengthsPerLeg: true,
+});
 const named = (g: Graph, apart = false) => partLabels(g, apart).map((l) => `${l.lines.join(" ")} [${l.legs.join()}]`);
 
 describe("What a sling's labels name (#96)", () => {
@@ -161,6 +166,9 @@ describe("Where the labels go (#96)", () => {
     "mixed chain lengths": layout({ ...SAMPLE_SPECS.altechB, lengths: [6, 5, 4, 6], lengthsPerLeg: true }),
     "very short chain legs": layout({ ...SAMPLE_SPECS.altechB, lengths: [6, 1, 1, 1], lengthsPerLeg: true }),
     "a very short leg with a clutch": layout({ ...client, lengths: [6, 1], lengthsPerLeg: true, clutches: [null, { size: "10" }] }),
+    "two 0.8 m legs and two of 3 m": layout(shortLegs([0.8, 0.8, 3, 3])),
+    "0.8 m legs outside 3 m ones": layout(shortLegs([0.8, 3, 3, 0.8])),
+    "four short legs, 3 m cut to 1.2 m": toScale(layout(shortLegs([1, 1, 1, 3])), setLengths(layout(shortLegs([1, 1, 1, 3])), ["l4"], 1.2)),
     "sized soft eyes": layout({ ...SAMPLE_SPECS.altechA, top: withEyeSize(end("soft-eye"), 300), bottoms: SAMPLE_SPECS.altechA.bottoms.map(() => withEyeSize(end("soft-eye", "shackle", "4.75T"), 500)) }),
     "a clipped eye at each end": layout({ ...SAMPLE_SPECS.singmar, top: withTerm(end("thimble-eye"), "clipped-eye", SAMPLE_SPECS.singmar.rope), bottoms: [withTerm(end("thimble-eye"), "clipped-eye", SAMPLE_SPECS.singmar.rope)] }),
     "clipped eyes on 4 legs": layout({ ...SAMPLE_SPECS.altechA, top: withTerm(SAMPLE_SPECS.altechA.top, "clipped-eye", SAMPLE_SPECS.altechA.rope), bottoms: SAMPLE_SPECS.altechA.bottoms.map((b) => withTerm(b, "clipped-eye", SAMPLE_SPECS.altechA.rope)) }),
@@ -233,6 +241,18 @@ describe("Where the labels go (#96)", () => {
           expect(foot.x > p.box.l && foot.x < p.box.r && foot.y < p.box.t, `${finish} ${lengths.join("/")}: ${p.lines[0]} of ${p.legs.join()} under ${l.id}`).toBe(false);
         }
       }
+    }
+  });
+
+  it("keeps short legs' hooks apart, and their lengths' arrows off the other legs (#100)", () => {
+    const cut = layout(shortLegs([1, 1, 1, 3]));
+    for (const g of [layout(shortLegs([0.8, 0.8, 3, 3])), layout(shortLegs([0.8, 3, 3, 0.8])), toScale(cut, setLengths(cut, ["l4"], 1.2))]) {
+      // a hook takes 8 on one side of its leg and 25 on the other, 46 back from its end
+      const hooks = g.legs.map((l) => { const { B, ux, uy } = legGeometry(g, l); return [0, 23, 46].flatMap((k) => [-8, 8, 25].map((w) => ({ x: B.x - ux * k - uy * w, y: B.y - uy * k + ux * w }))); });
+      for (const [i, h] of hooks.entries()) for (const o of hooks.slice(i + 1)) for (const p of h) for (const q of o) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(8);
+      for (const size of [13.5, 19, 22, 24]) for (const apart of [false, true])
+        for (const p of placeLabels(g, { size, apart }).filter((q) => q.part === "rope")) for (const { from, tip } of p.leaders)
+          for (const l of g.legs) if (l.id !== p.legs[0]) { const { A, B } = legGeometry(g, l); expect(Math.min(...line(from, tip).map((q) => away(q, A, B))), `${p.legs} by ${l.id} at ${size}`).toBeGreaterThan(8.9); }
     }
   });
 
