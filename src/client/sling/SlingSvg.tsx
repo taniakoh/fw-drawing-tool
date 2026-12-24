@@ -5,7 +5,7 @@ import type { Shape } from "../../shared/parts";
 
 import { parseMetres, stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
 export type { Target };
-import { DIM, dimTail, EYE_OFF, eyeBox, eyeDimensions, FERRULE_LEN, legGeometry, LENGTH_OFF, lengthDimensions, lengthOff, outerLeft, outward, RING, type EyeDimension, type LengthDimension, type Pt } from "./geometry";
+import { DIM, dimTail, EYE_OFF, eyeBox, eyeDimensions, FERRULE_LEN, legGeometry, lengthDimensions, lengthLine, outerLeft, outward, RING, type EyeDimension, type LengthDimension, type Pt } from "./geometry";
 import { LINE, placeLabels, type Box, type PlacedLabel } from "./labels";
 
 // The part drawings. One look throughout: shapes like the real hardware (the catalogue pictures in
@@ -347,22 +347,19 @@ function EyeDim({ d, n }: { d: EyeDimension; n: Pt }) {
 /**
  * A length dimension as a technical drawing has it: extension lines from the measured points, a dimension line
  * parallel to them with an arrowhead at each end (outside them when it is too short), and the wire rope's or chain's label outside it. It sits on the side
- * away from the middle of the drawing (above a horizontal leg), clear of the parts. An inner leg among mixed lengths
- * or ropes has its label only.
+ * away from the middle of the drawing (above a horizontal leg), clear of the parts; an inner leg's keeps closer in.
  */
-function Dimension({ d, label, size, selected, cx, off = LENGTH_OFF, handles = [], value, events, name = "Length" }: { d: LengthDimension; label: PlacedLabel; size: number; selected?: boolean; cx: number; off?: number; handles?: ArrowHandle[]; value?: number; events?: LengthEvents; name?: string }) {
+function Dimension({ d, label, size, selected, line, handles = [], value, events, name = "Length" }: { d: LengthDimension; label: PlacedLabel; size: number; selected?: boolean; line: ReturnType<typeof lengthLine>; handles?: ArrowHandle[]; value?: number; events?: LengthEvents; name?: string }) {
   const len = Math.hypot(d.to.x - d.from.x, d.to.y - d.from.y) || 1;
   const ux = (d.to.x - d.from.x) / len, uy = (d.to.y - d.from.y) / len;
-  const { x: nx, y: ny } = outward(d.from, d.to, cx);
+  const { n: { x: nx, y: ny }, off, a, b } = line;
   const { GAP, PAST, AH } = DIM;
   const at = (p: Pt, k: number) => ({ x: p.x + nx * k, y: p.y + ny * k });
-  const a = at(d.from, off), b = at(d.to, off);
   const arrow = (tip: Pt, dir: 1 | -1) => arrowPath(tip, { x: ux, y: uy }, { x: nx, y: ny }, dir);
   const ext = (q: Pt) => { const s = at(q, GAP), e = at(q, off + PAST); return <line className="pd-dim__ext" x1={s.x} y1={s.y} x2={e.x} y2={e.y} />; };
   // too short for its arrowheads: they go outside, pointing in, as technical drawings do
   const tail = dimTail(d), flip = tail ? -1 : 1;
   const text = <LengthText label={label} size={size} selected={selected} d={d} events={events} name={name} />;
-  if (d.kind === "label") return <g className="pd-dim" role="group" aria-label={`Length ${d.text}`}><g className="pd-callout"><Leaders label={label} />{text}</g></g>;
   return (
     <g className="pd-dim" role="group" aria-label={`Length ${d.text}${d.legs.length > 1 ? ", all legs" : ""}`}>
       {ext(d.from)}{ext(d.to)}
@@ -379,7 +376,7 @@ function Dimension({ d, label, size, selected, cx, off = LENGTH_OFF, handles = [
             aria-valuemin={0.5} aria-valuenow={value || undefined} aria-valuetext={d.text}
             data-len={lengthKey(handle.h)} style={{ cursor: resizeCursor(ux, uy) }}
             onPointerDown={(e) => events.down(e, handle.h, { x: -ux * dir, y: -uy * dir })} onKeyDown={(e) => events.key(e, handle.h)}>
-            <circle cx={c.x} cy={c.y} r={13} className="pd-hit" />
+            <circle cx={c.x} cy={c.y} r={Math.min(13, off / 2)} className="pd-hit" />
             {path}
           </g>
         );
@@ -545,8 +542,8 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
         const d = label.dim;
         if (!d) return <g key={label.id} className="pd-dim pd-callout"><Leaders label={label} /><LabelText label={label} size={labelSize} selected={labelSel(label)} /></g>;
         return (
-          <Dimension key={d.legs.join()} d={d} label={label} size={labelSize} selected={labelSel(label)} cx={graph.nodes[0]?.x ?? 300} events={onLength} off={lengthOff(d, eyes)}
-            handles={onLength && d.kind === "dimension" ? arrowHandles(graph, d) : undefined}
+          <Dimension key={d.legs.join()} d={d} label={label} size={labelSize} selected={labelSel(label)} line={lengthLine(d, eyes, graph.nodes[0]?.x ?? 300)} events={onLength}
+            handles={onLength ? arrowHandles(graph, d) : undefined}
             value={graph.legs.find((l) => l.id === d.legs[0])?.length} name={lengthName(graph, d.legs)} />
         );
       })}
