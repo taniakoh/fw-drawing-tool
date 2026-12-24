@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { addLeg, addNode, EMPTY_GRAPH } from "../../shared/custom";
-import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, withEyeSize, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
+import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, withEyeSize, withTerm, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
 import { eyeDimensions, legGeometry, lengthDimensions, lengthLine } from "./geometry";
 import { partLabels, placeLabels, type Box, type PlacedLabel } from "./labels";
 import { steadyViewBox } from "./SlingSvg";
@@ -25,6 +25,14 @@ describe("What a sling's labels name (#96)", () => {
     expect(named(g)).toEqual([
       "20B7 masterlink []", "10mm hammerlock [l1]", "10mm link [l2]", "10mm shortening clutch [l2]", "10mm eye hook [l1,l2]", "10mm × 2.4 mtr alloy chain [l1,l2]",
     ]);
+  });
+
+  it("names a clipped eye's clips, with the full count when fewer are drawn, and ? for what isn't picked (#95)", () => {
+    const rope = { ...SAMPLE_SPECS.singmar.rope, size: 40 }, eye = withTerm(end("thimble-eye"), "clipped-eye", rope);
+    const spec: Spec = { ...SAMPLE_SPECS.singmar, rope, top: eye, bottoms: [{ ...eye, clips: { count: 1, type: "", size: "" } }] };
+    expect(named(layout(spec))).toEqual(["8 clips per eye 40mm GALVD [l1]", "1 clip per eye ? ? [l1]", "40mm × 4 mtr 6x24 FC galv [l1]"]);
+    const legs = named(layout({ ...SAMPLE_SPECS.altechA, bottoms: SAMPLE_SPECS.altechA.bottoms.map((b) => withTerm(b, "clipped-eye", SAMPLE_SPECS.altechA.rope)) }));
+    expect(legs).toContain("3 clips per eye 16mm GALVD [l1,l2,l3,l4]");
   });
 
   it("points one arrow at a part every leg has, and one at each when only some legs have it (Altech B)", () => {
@@ -114,6 +122,8 @@ describe("Where the labels go (#96)", () => {
     "very short chain legs": layout({ ...SAMPLE_SPECS.altechB, lengths: [6, 1, 1, 1], lengthsPerLeg: true }),
     "a very short leg with a clutch": layout({ ...client, lengths: [6, 1], lengthsPerLeg: true, clutches: [null, { size: "10" }] }),
     "sized soft eyes": layout({ ...SAMPLE_SPECS.altechA, top: withEyeSize(end("soft-eye"), 300), bottoms: SAMPLE_SPECS.altechA.bottoms.map(() => withEyeSize(end("soft-eye", "shackle", "4.75T"), 500)) }),
+    "a clipped eye at each end": layout({ ...SAMPLE_SPECS.singmar, top: withTerm(end("thimble-eye"), "clipped-eye", SAMPLE_SPECS.singmar.rope), bottoms: [withTerm(end("thimble-eye"), "clipped-eye", SAMPLE_SPECS.singmar.rope)] }),
+    "clipped eyes on 4 legs": layout({ ...SAMPLE_SPECS.altechA, top: withTerm(SAMPLE_SPECS.altechA.top, "clipped-eye", SAMPLE_SPECS.altechA.rope), bottoms: SAMPLE_SPECS.altechA.bottoms.map((b) => withTerm(b, "clipped-eye", SAMPLE_SPECS.altechA.rope)) }),
     "1 leg on a masterlink": layout({ ...client, legs: 1 }),
   };
   const overlap = (a: Box, b: Box) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;

@@ -24,7 +24,7 @@ const basket = (to: number) => `M-38 -4 L${to} -8 L${to} 8 L-38 4 Z`;
 
 /**
  * A clipped eye's clips across the rope and its doubled-back tail, evenly along x = -60 to -32. As many as it takes,
- * up to 5 drawn (more would run together); the materials list has the count.
+ * up to 5 drawn (more would run together); their label has the count.
  */
 function ClipMarks({ count }: { count: number }) {
   const n = Math.min(5, Math.max(1, count));

@@ -74,6 +74,18 @@ function fittingAim(g: Graph, l: Leg, which: "a" | "b"): Area {
   return { c, u, long: x[1] - x[0], wide: y[1] - y[0], round: true };
 }
 
+/** A clipped eye's clips, which only the label counts in full (#95), and where they are drawn. */
+function clipsOn(g: Graph, l: Leg, which: "a" | "b"): { lines: string[]; area: Area } | null {
+  const { A, B, ux, uy } = legGeometry(g, l), e = which === "a" ? l.endA : l.endB, c = e.clips;
+  if (e.term !== "clipped-eye" || !c) return null;
+  const u = which === "a" ? { x: ux, y: uy } : { x: -ux, y: -uy };
+  return {
+    lines: [`${c.count} clip${c.count === 1 ? "" : "s"} per eye`, `${sized(c.size.trim()) || "?"} ${c.type.trim() || "?"}`],
+    // from 32 to 60 in from the eye's tip, as ClipMarks draws them
+    area: { c: along(which === "a" ? A : B, u, FIT_LEN[e.fitting] + 46), u, long: 32, wide: 16 },
+  };
+}
+
 /** The labels a sling gets, top to bottom. `apart`, in Custom: each leg keeps its own length, as in lengthDimensions. */
 export function partLabels(g: Graph, apart = false): PartLabel[] {
   const labels: PartLabel[] = g.nodes.map((n) => ({
@@ -81,24 +93,26 @@ export function partLabels(g: Graph, apart = false): PartLabel[] {
     parts: [{ c: { x: n.x, y: n.y }, u: { x: 0, y: 1 }, long: RING[n.kind].h, wide: RING[n.kind].w }],
   }));
   /** One label for every leg whose part here reads the same. */
-  const perPart = (part: PartLabel["part"], of: (l: Leg) => { lines: string[]; area: Area } | null) => {
+  const perPart = (part: PartLabel["part"], of: (l: Leg) => { lines: string[]; area: Area } | null, id: string = part) => {
     const same = new Map<string, PartLabel>();
     for (const l of g.legs) {
       const p = of(l);
       if (!p?.lines.length) continue;
       const key = p.lines.join("\n"), has = same.get(key);
-      if (has) { has.legs.push(l.id); has.parts.push(p.area); } else same.set(key, { id: `${part} ${l.id}`, part, lines: p.lines, legs: [l.id], parts: [p.area], arrows: 1 });
+      if (has) { has.legs.push(l.id); has.parts.push(p.area); } else same.set(key, { id: `${id} ${l.id}`, part, lines: p.lines, legs: [l.id], parts: [p.area], arrows: 1 });
     }
     // a part every leg has is plain from one arrow; one that only some legs have gets an arrow to each
     for (const p of same.values()) labels.push({ ...p, arrows: p.legs.length === g.legs.length ? 1 : p.parts.length });
   };
   const fitting = (l: Leg, which: "a" | "b") => ({ lines: endLines(which === "a" ? l.endA : l.endB, l.rope.size, l.rope.material === "chain"), area: fittingAim(g, l, which) });
   perPart("top", (l) => fitting(l, "a"));
+  perPart("top", (l) => clipsOn(g, l, "a"), "top clips");
   perPart("clutch", (l) => {
     if (!l.clutch) return null;
     const { bodyA, ux, uy } = legGeometry(g, l), u = { x: ux, y: uy };
     return { lines: [`${sized(l.clutch.size)} ${CLUTCH_LABEL.toLowerCase()}`.trim()], area: { c: along(bodyA, u, CLUTCH_LEN / 2), u, long: CLUTCH_LEN, wide: 20 } };
   });
+  perPart("bottom", (l) => clipsOn(g, l, "b"), "bottom clips");
   perPart("bottom", (l) => fitting(l, "b"));
   // When every leg has one rope, a sling with inner legs has its size and material once, on an outer leg, and only a length
   // on the others: short enough to go beside an inner leg. So has a Custom leg that matches an earlier one.

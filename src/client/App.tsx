@@ -5,7 +5,7 @@ import { Button } from "./ui/controls";
 import { Icon } from "./ui/Icon";
 import { SlingEditor } from "./sling/SlingEditor";
 import { FwBar } from "./FwBar";
-import { FwPrint } from "./print/FwPrint";
+import { FwPrint, printedParts } from "./print/FwPrint";
 import { RowMenu, useConfirm, type ConfirmOpts } from "./ui/aria";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { useScreenEscape } from "./ui/escape";
@@ -438,9 +438,9 @@ export function PrintedNote({ fw, dirty }: { fw: FwDetail; dirty: boolean }) {
 
 /** The bottom strip: one short card per sling (letter, status, spec line), plus Add sling. Screen only.
  *  An FW holds up to four slings (they share one A4 page), so Add sling gives way to a message at four. */
-/** The line printed beside a sling's drawing on the paper FW. It appears once there is a drawing (Guided writes it on
- *  Finish), shown as it will print with an Edit button; quantity is set on the Materials list, not here. A sling
- *  that only has typed text (no drawing) keeps both fields so that text stays editable. */
+/** The sling's printed line. It appears once there is a drawing (Guided writes it on Finish), with an Edit button, and
+ *  says whether it prints: the line Guided wrote doesn't (#95). Quantity is set on the Materials list, not here. A
+ *  sling that only has typed text (no drawing) keeps both fields so that text stays editable. */
 function PrintedLine({ sling, onDescription, onQuantity }: { sling: FwData["slings"][number]; onDescription: (v: string) => void; onQuantity: (v: string) => void }) {
   const [editing, setEditing] = useState(false);
   const textOnly = !sling.drawing;
@@ -448,9 +448,10 @@ function PrintedLine({ sling, onDescription, onQuantity }: { sling: FwData["slin
   const desc = sling.description.trim();
   const qty = sling.quantity.trim();
   const writing = editing || !desc;
+  const { graph, text } = printedParts(sling);
   return (
     <div className="panel__section printed-line">
-      <h3 className="panel__label no-print">Printed line</h3>
+      <h3 className="panel__label no-print">{text ? "Printed line" : "Line, not printed"}</h3>
       {writing ? (
         <div className="printed-line__edit">
           <textarea aria-label="Printed line" aria-describedby="printed-line-hint" value={sling.description} autoFocus={editing}
@@ -464,7 +465,8 @@ function PrintedLine({ sling, onDescription, onQuantity }: { sling: FwData["slin
         </div>
       )}
       <p className="printed-line__hint muted" id="printed-line-hint">
-        Prints beside the drawing on the FW.{sling.drawing?.source === "guided" ? " Guided writes it when you finish; edit it to say something else." : ""}
+        {!text ? "Not printed: the FW has the drawing, its heading and the quantity. Write here anything the drawing doesn’t show, and it prints."
+          : graph ? "Prints above the drawing on the FW, under the heading." : "Prints on the FW."}
       </p>
       {textOnly && <label className="qty">Qty <input value={sling.quantity} onChange={(e) => onQuantity(e.target.value)} placeholder="2 lengths" /></label>}
     </div>

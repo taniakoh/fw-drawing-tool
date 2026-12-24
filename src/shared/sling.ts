@@ -930,6 +930,9 @@ export function lineAfterLengths(text: string, from: Spec, to: Spec): string {
 /** Whether a sling's line is still the one Guided wrote from these answers, as written now or with lengths rounded as before. */
 export const isGuidedLine = (text: string, s: Spec): boolean => text === description(s) || text === describe(s, roundedMtr);
 
+/** The kind of sling a drawing shows, as it heads the drawing on the printed FW: "2-legged chain sling". */
+export const slingKind = (g: Graph) => `${g.legs.length}-legged ${g.legs[0]?.rope.material === "chain" ? "chain" : "wire rope"} sling`;
+
 /** The FW description line from the Guided answers, in the words requestors write on the paper form. */
 export const description = (s: Spec): string => describe(s, mtr);
 

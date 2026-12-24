@@ -10,7 +10,7 @@ web
 
 - **Requestors** (office and sales staff at C&C International Trading, e.g. Terrence): fill in a Fabrication Worksheet (FW) for each customer order and draw the slings to be built. Computer comfort is mixed, with some older staff, so screens use plain words, clear 40px+ controls, compact text so a whole FW fits on one screen, and nothing hidden in menus.
 - **Technical / Approving Manager:** checks and signs the printed FW before work starts.
-- **Workshop and QC:** build from the printed FW, write the cut length by hand. They read the paper, not the screen.
+- **Workshop and QC:** build from the printed FW, write the cut length on it by hand (there is no blank for it). They read the paper, not the screen.
 
 Devices are not decided yet: design for office computers first and keep every screen usable on a tablet-sized screen.
 
