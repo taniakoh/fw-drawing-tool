@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { materialRows, materialsPage, materialsWorkbook } from "./materialsFeed.js";
 import type { Db } from "./repo.js";
 import { changeParts, createFw, deleteFw, duplicateFw, getFw, listFws, listParts, recordPrint, revertFw, saveFw } from "./repo.js";
 import type { FwData } from "../shared/fw.js";
@@ -34,6 +35,19 @@ export function api(db: Db) {
     return fw ? c.json(fw, 201) : c.json({ error: "Not found" }, 404);
   });
   app.delete("/fws/:id", (c) => (deleteFw(db, idOf(c.req.param("id"))) ? c.json({ deleted: true }) : c.json({ error: "Not found" }, 404)));
+  // The linked Excel sheet (#97): the workbook staff download once, and the page it then pulls its rows from.
+  app.get("/materials", (c) => c.html(materialsPage(materialRows(db)), 200, { "Cache-Control": "no-store" }));
+  app.get("/materials.xlsx", (c) => {
+    // The link goes to the address the workbook was downloaded from; behind staging's tunnel that is https.
+    const url = new URL(c.req.url);
+    if (c.req.header("x-forwarded-proto") === "https") url.protocol = "https:";
+    const page = `${url.origin}${url.pathname.replace(/\.xlsx$/, "")}`;
+    return c.body(new Uint8Array(materialsWorkbook(materialRows(db), page)), 200, {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": 'attachment; filename="FW materials.xlsx"',
+      "Cache-Control": "no-store",
+    });
+  });
   app.get("/parts", (c) => c.json(listParts(db)));
   app.post("/parts", async (c) => {
     const body: unknown = await c.req.json().catch(() => null);

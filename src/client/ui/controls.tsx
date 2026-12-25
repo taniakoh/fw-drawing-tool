@@ -23,6 +23,11 @@ export function Button({ variant = "secondary", icon, iconEnd, size = "normal", 
   );
 }
 
+/** A download that looks like a secondary button. It is a link, so the browser saves the file as usual. */
+export function DownloadLink({ href, title, children }: { href: string; title?: string; children: ReactNode }) {
+  return <a className="ui-btn ui-btn--secondary" href={href} download title={title}><Icon name="download" />{children}</a>;
+}
+
 /** A square icon-only button; `label` is required and becomes the tooltip and accessible name. */
 export function IconButton({ icon, label, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & { icon: IconName; label: string }) {
   return (

@@ -96,6 +96,10 @@ The line of words kept with a sling. Guided writes one when it finishes, and tha
 **Materials list**:
 What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity. Shown on screen, not on the printed FW.
 
+**Linked Excel**:
+An Excel file staff download once ("Materials in Excel" on the FW list) that pulls the Materials list of every saved FW's latest version from the tool, a row per item of each Sling. It updates itself; anything typed over its rows is lost, so notes and formulas go on staff's own sheets. Nothing in it changes an FW.
+_Avoid_: export (it isn't a one-off copy)
+
 **Unspecified part**:
 A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, and the materials list on screen shows it as unspecified.
 
@@ -104,7 +108,7 @@ The sizes, codes and Variants staff pick from: wire rope sizes (one list per fin
 _Avoid_: catalogue (for these lists), stock list
 
 **Not-on-list item**:
-An item the requestor typed in because it is not in the part lists ("*Others"). Flagged "Not on list" on the materials list, on screen only.
+An item the requestor typed in because it is not in the part lists ("*Others"). Flagged "Not on list" on the materials list, on screen and in the Linked Excel, never in print.
 _Avoid_: not stock (staff read it as "out of stock")
 
 ## Relationships

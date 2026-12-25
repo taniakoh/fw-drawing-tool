@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api } from "./api";
-import { Button } from "./ui/controls";
+import { Button, DownloadLink } from "./ui/controls";
 import { Icon } from "./ui/Icon";
 import { SlingEditor } from "./sling/SlingEditor";
 import { FwBar } from "./FwBar";
@@ -13,7 +13,7 @@ import { useWheelKeepsNumbers } from "./ui/wheel";
 import { UiKit } from "./ui/UiKit";
 import { PartSheet } from "./sling/PartSheet";
 import { hrefOf, useRoute } from "./route";
-import { envLabel } from "./env";
+import { envLabel, materialsFile } from "./env";
 import { PartListsProvider } from "./parts";
 import { PartListsPage } from "./PartListsPage";
 import { drawingStamps } from "../shared/sling";
@@ -135,7 +135,12 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
     <main className="page">
       <div className="row between list-head">
         <h1>Fabrication Worksheets</h1>
-        <Button variant="primary" icon="plus" onClick={onNew}>New FW</Button>
+        <div className="row">
+          {materialsFile && (
+            <DownloadLink href={materialsFile} title="An Excel file of every saved FW's materials. Download it once: it keeps itself up to date.">Materials in Excel</DownloadLink>
+          )}
+          <Button variant="primary" icon="plus" onClick={onNew}>New FW</Button>
+        </div>
       </div>
       <label className="list-find">
         <span className="ui-label">Find an FW</span>

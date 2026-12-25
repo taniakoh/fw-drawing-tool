@@ -369,5 +369,6 @@ Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) str
 
 - Columns: D/O No., Customer, Required by (17/09/2026, as printed), Version, Last saved, then the row menu. Version and Last saved are hidden under 600px.
 - The 50 most recently saved FWs show first; under the table, "Showing the 50 most recently saved" and Show more (secondary) add 50 at a time. A search starts at 50 again.
+- Beside New FW, "Materials in Excel" (a secondary button with the download icon; a link, `DownloadLink`) downloads the linked Excel file. The demo leaves it out.
 - Each row opens its FW; its last column holds a borderless 40px ⋮ button (labelled "Actions for D/O 09/0974") that opens a menu and never the FW. The menu (React Aria Menu: arrow keys, Enter, Esc) has 40px rows with a 16px icon: Duplicate (opens the copy), then, after a 1px line, Delete in the danger colour.
 - Delete asks first: "Delete D/O 09/0974?" / "D/O 09/0974 (Altech) and all its saved versions are deleted for good. This can't be undone." with "Delete for good" (danger) and "Keep it" (ADR 0003). A Duplicate or Delete that fails says so above the list (role alert).

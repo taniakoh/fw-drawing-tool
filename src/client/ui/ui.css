@@ -27,6 +27,7 @@
   .ui-btn[data-hovered] { border-color: var(--cc-blue); background: var(--cc-pale); }
   .ui-btn[data-pressed], .ui-btn[aria-expanded="true"] { background: var(--cc-pale); border-color: var(--cc-blue); }
   .ui-btn:disabled { color: var(--cc-ink-disabled); border-color: var(--cc-line); background: var(--cc-disabled-fill); cursor: not-allowed; }
+  a.ui-btn { text-decoration: none; }
   .ui-btn--primary { background: var(--cc-blue); border-color: var(--cc-blue); color: #fff; }
   .ui-btn--quiet { position: relative; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; gap: 4px; text-underline-offset: 3px; }
   /* text-link look, full-size target: at least 44px tall, 8px wider each side */
