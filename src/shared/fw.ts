@@ -21,6 +21,9 @@ export interface SlingDraft {
   drawing?: SlingDrawing | null;
 }
 
+/** The letter a sling goes by, from its place on the FW: 0 is "A". */
+export const slingLetter = (i: number) => String.fromCharCode(65 + i);
+
 /**
  * The slings whose drawing doesn't print, by their place on the FW: the printed page leaves out a Guided drawing until
  * it is finished, and one with nothing drawn. A sling that is only typed text has no drawing to miss.

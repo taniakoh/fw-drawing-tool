@@ -94,17 +94,21 @@ The words above a sling's drawing on the printed FW: the kind of sling, read off
 The line of words kept with a sling. Guided writes one when it finishes, and that wording stays on screen ("Line, not printed") and goes when its drawing is cleared. It prints under the Heading only once the requestor has put it in their own words, or when there is no drawing to print: none yet, or Guided still unfinished. A Custom drawing prints as it stands, once it has a leg; if its legs are all deleted, Guided's wording stays off the paper too.
 
 **Materials list**:
-What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity. Shown on screen, not on the printed FW.
+What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity. Shown on screen and in the Linked Excel, not on the printed FW.
+
+**Linked Excel**:
+An Excel file staff download once ("Materials in Excel" on the FW list) that pulls the Materials list of every saved FW's latest version from the tool, a row per item of each Sling. It updates itself; anything typed over its rows is lost, so notes and formulas go on staff's own sheets, and formulas look rows up by FW number because rows move. A Guided drawing counts once finished; a Custom drawing counts as it stands, flagged "Drawing not finished" until Done and until it has a leg. Nothing in it changes an FW.
+_Avoid_: export (it isn't a one-off copy)
 
 **Unspecified part**:
-A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, and the materials list on screen shows it as unspecified.
+A part dropped in freehand drawing whose item or size was not chosen. The FW still prints, and the materials list shows it as unspecified: on screen, and by a flag in the Linked Excel.
 
 **Part lists**:
 The sizes, codes and Variants staff pick from: wire rope sizes (one list per finish: galv, ungalv and PVC Coated share the GALVD list, S/S 304 has its own; PVC Coated's sizes to be confirmed with C&C), constructions and finishes, chain sizes, masterlink sizes, masterlink assembly sizes, hammerlock sizes, and one size list per Variant of shackle, hook and wire rope clip, plus shortening clutch sizes. Sizes in tonnes are written "0.5T". Anyone can add, rename or hide an entry; part types themselves are fixed.
 _Avoid_: catalogue (for these lists), stock list
 
 **Not-on-list item**:
-An item the requestor typed in because it is not in the part lists ("*Others"). Flagged "Not on list" on the materials list, on screen only.
+An item the requestor typed in because it is not in the part lists ("*Others"). Flagged "Not on list" on the materials list, on screen and in the Linked Excel, never in print.
 _Avoid_: not stock (staff read it as "out of stock")
 
 ## Relationships

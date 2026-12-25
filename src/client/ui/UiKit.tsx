@@ -1,7 +1,7 @@
 // Development catalogue of the shared components: open /?ui on the dev server.
 import { useState } from "react";
 import { PopoverButton, Picker, useConfirm, type PickValue } from "./aria";
-import { Button, ChoiceCard, IconButton, Note, SlingTag, StepRail, ToggleChip } from "./controls";
+import { Button, ChoiceCard, DownloadLink, IconButton, Note, SlingTag, StepRail, ToggleChip } from "./controls";
 
 const WIRE_SIZES = ["6mm", "8mm", "9mm", "12mm", "14mm", "16mm", "18mm", "19mm", "20mm", "22mm", "24mm", "28mm", "32mm", "36mm", "38mm", "40mm"];
 const MASTERLINKS = ["16B7", "20B7", "22B7", "25B7", "28B7", "32B7", "38B7"];
@@ -35,6 +35,7 @@ export function UiKit() {
         <Button variant="quiet" icon="back">All FWs</Button>
         <Button variant="danger">Delete</Button>
         <Button disabled>Duplicate</Button>
+        <DownloadLink href="/api/materials.xlsx">Materials in Excel</DownloadLink>
         <Button variant="primary" size="big">Next</Button>
         <IconButton icon="undo" label="Undo" />
         <IconButton icon="zoomIn" label="Zoom in" />

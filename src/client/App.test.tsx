@@ -101,6 +101,12 @@ describe("Every FW has its own address", () => {
     expect(await screen.findByRole("heading", { name: "Fabrication Worksheets" })).toBeTruthy();
   });
 
+  it("offers the materials of every saved FW as an Excel file (#97)", async () => {
+    start("/");
+    expect((await screen.findByRole("link", { name: "Materials in Excel" })).getAttribute("href")).toBe("/api/materials.xlsx");
+    expect(screen.getByText("Download the Excel file once. It keeps itself up to date.")).toBeTruthy();
+  });
+
   it("gives a new FW its own address once created, without leaving the blank form in history", async () => {
     const user = userEvent.setup();
     start("/");

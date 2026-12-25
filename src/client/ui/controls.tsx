@@ -1,5 +1,5 @@
 // Simple controls: plain React + CSS (see ADR 0002; React Aria is only for the hard ones).
-import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
 import { Icon, type IconName } from "./Icon";
 import { enter, STAMP, STAMP_MS } from "./motion";
 
@@ -21,6 +21,11 @@ export function Button({ variant = "secondary", icon, iconEnd, size = "normal", 
       {iconEnd && <Icon name={iconEnd} />}
     </button>
   );
+}
+
+/** A download that looks like a secondary button. It is a link, so the browser saves the file as usual. */
+export function DownloadLink({ children, ...rest }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "className" | "download"> & { href: string }) {
+  return <a className="ui-btn ui-btn--secondary" download {...rest}><Icon name="download" />{children}</a>;
 }
 
 /** A square icon-only button; `label` is required and becomes the tooltip and accessible name. */

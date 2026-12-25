@@ -26,7 +26,7 @@ npm run typecheck
 
 ## Staging
 
-Staging runs on the developer's Windows PC and is published with Tailscale Funnel, at a fixed address `https://<machine>.<tailnet>.ts.net`. The address changes only if the machine or the tailnet is renamed in the Tailscale admin console, so choose both names before sharing the link.
+Staging runs on the developer's Windows PC and is published with Tailscale Funnel, at a fixed address `https://<machine>.<tailnet>.ts.net`. The address changes only if the machine or the tailnet is renamed in the Tailscale admin console, so choose both names before sharing the link. Renaming either also stops every "Materials in Excel" file already downloaded from updating; staff then download it again (ADR 0004).
 
 One-time setup (needs admin):
 

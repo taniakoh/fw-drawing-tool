@@ -27,7 +27,8 @@ Built around C&C's own paper form (Form 2026/10) and workshop habits: Guided que
 - Each FW has a D/O No., customer, date and required-by, test ticks (MOM Test, In-House Test, Supplier Item(s), Tag Only), one or more slings with quantities, a requestor, and four boxes filled in on paper (Approving Manager, Received & Passed Out By, Rigger, QC).
 - Staff pick **Guided** or **Custom** for each sling. Guided asks one question at a time with selection buttons.
 - The printed FW must stay exactly like the paper form (A4, bilingual footer). Screen design changes never change the print.
-- The printed FW carries each sling's heading, drawing and quantity, not the line Guided wrote, the materials list or a cut-length blank; a line the requestor typed still prints. The materials list stays on screen and goes out as a separate Excel file (C&C, 20 Dec 2026; the Excel file is not on main yet: #97).
+- The printed FW carries each sling's heading, drawing and quantity, not the line Guided wrote, the materials list or a cut-length blank; a line the requestor typed still prints. The materials list stays on screen and goes out in a separate Excel file (C&C, 20 Dec 2026).
+- "Materials in Excel" on the FW list downloads one Excel file linked to the tool (#97): the materials of every saved FW's latest version, a row per item of each sling. It updates when opened, every 5 minutes while open, and on Refresh All. Staff add their own sheets for notes; typing over the linked rows is lost. A sling whose drawing isn't finished, and an FW that can't be read, are flagged.
 - Every save is a new version; old versions can be restored. Deleting an FW removes it and all its versions for good, after asking first (ADR 0003).
 - Printing a saved FW records which version was printed. Editing it afterwards warns staff to print again and replace the paper in the workshop; it never locks.
 - Staff keep the part lists (sizes, codes and Variants) up to date themselves: anyone can add, rename or hide an entry, and saved FWs don't change. A part that isn't listed can be typed in and is flagged "Not on list".
@@ -40,7 +41,7 @@ Built around C&C's own paper form (Form 2026/10) and workshop habits: Guided que
 - Rule notes warn or suggest but never block saving or printing; notes show on screen only.
 - Screens are English only. The printed form keeps its English/Chinese footer.
 - The tool doesn't calculate cut lengths, show a sling's WLL, take digital approval or QC sign-off, or link to stock. The workshop works out cut lengths; signing and QC stay on paper.
-- Undecided: the Excel file's layout (one per FW or a running sheet, which columns).
+- The linked Excel file needs desktop Excel on a computer that can reach the tool's server. It needs no internet. The demo has no server, so it doesn't offer the file.
 
 ## Brand Commitments
 

@@ -27,6 +27,7 @@
   .ui-btn[data-hovered] { border-color: var(--cc-blue); background: var(--cc-pale); }
   .ui-btn[data-pressed], .ui-btn[aria-expanded="true"] { background: var(--cc-pale); border-color: var(--cc-blue); }
   .ui-btn:disabled { color: var(--cc-ink-disabled); border-color: var(--cc-line); background: var(--cc-disabled-fill); cursor: not-allowed; }
+  a.ui-btn { text-decoration: none; }
   .ui-btn--primary { background: var(--cc-blue); border-color: var(--cc-blue); color: #fff; }
   .ui-btn--quiet { position: relative; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; gap: 4px; text-underline-offset: 3px; }
   /* text-link look, full-size target: at least 44px tall, 8px wider each side */
@@ -229,6 +230,8 @@
 
   /* FW list */
   .list-head { margin-bottom: 4px; flex-wrap: wrap; }
+  .list-hint { margin: 0; text-align: right; font-size: var(--t-label); }
+  @media (max-width: 600px) { .list-hint { text-align: left; } }
   input.search { max-width: 560px; min-height: 42px; font-size: var(--t-body); margin: 16px 0; border-radius: var(--r-control); padding: 0 14px; }
   table.list { background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: var(--r-card); border-collapse: separate; border-spacing: 0; overflow: hidden; }
   table.list th { background: var(--cc-card); color: var(--cc-ink-2); font-size: var(--t-caps); font-weight: 600; padding: 14px 16px; border-bottom: 1.5px solid var(--cc-line); letter-spacing: 0.06em; }

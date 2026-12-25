@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api } from "./api";
-import { Button } from "./ui/controls";
+import { Button, DownloadLink } from "./ui/controls";
 import { Icon } from "./ui/Icon";
 import { SlingEditor } from "./sling/SlingEditor";
 import { FwBar } from "./FwBar";
@@ -13,11 +13,11 @@ import { useWheelKeepsNumbers } from "./ui/wheel";
 import { UiKit } from "./ui/UiKit";
 import { PartSheet } from "./sling/PartSheet";
 import { hrefOf, useRoute } from "./route";
-import { envLabel } from "./env";
+import { envLabel, materialsFile } from "./env";
 import { PartListsProvider } from "./parts";
 import { PartListsPage } from "./PartListsPage";
 import { drawingStamps } from "../shared/sling";
-import { emptyFw, MAX_SLINGS, unfinishedSlings, type FwData, type FwDetail, type FwListRow, type FwSummary } from "../shared/fw";
+import { emptyFw, MAX_SLINGS, slingLetter, unfinishedSlings, type FwData, type FwDetail, type FwListRow, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmtStamp = (iso: string) =>
@@ -135,8 +135,14 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
     <main className="page">
       <div className="row between list-head">
         <h1>Fabrication Worksheets</h1>
-        <Button variant="primary" icon="plus" onClick={onNew}>New FW</Button>
+        <div className="row">
+          {materialsFile && (
+            <DownloadLink href={materialsFile} aria-describedby="materials-hint">Materials in Excel</DownloadLink>
+          )}
+          <Button variant="primary" icon="plus" onClick={onNew}>New FW</Button>
+        </div>
       </div>
+      {materialsFile && <p id="materials-hint" className="list-hint muted">Download the Excel file once. It keeps itself up to date.</p>}
       <label className="list-find">
         <span className="ui-label">Find an FW</span>
         <input type="search" className="search" placeholder="D/O No. or customer" value={q} onChange={(e) => { setQ(e.target.value); setLimit(LIST_PAGE); }} />
@@ -290,7 +296,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
   const removeSling = async (i: number) => {
     const s = data.slings[i]!;
     const hasWork = !!s.drawing || s.description.trim() !== "" || s.quantity.trim() !== "";
-    if (hasWork && !(await confirm({ title: `Remove Sling ${letter(i)}?`, body: "Its drawing, printed line and quantity are removed from this FW. Saved versions keep them.", confirm: "Remove", danger: true }))) return;
+    if (hasWork && !(await confirm({ title: `Remove Sling ${slingLetter(i)}?`, body: "Its drawing, printed line and quantity are removed from this FW. Saved versions keep them.", confirm: "Remove", danger: true }))) return;
     set("slings", data.slings.filter((_, j) => j !== i));
     setSel((n) => (n >= i ? Math.max(0, n - 1) : n));
   };
@@ -430,8 +436,6 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
   );
 }
 
-const letter = (i: number) => String.fromCharCode(65 + i);
-
 /** One sling in the editor. Every sling stays mounted (switching keeps where you were in it), but typing in one, or in
  *  the FW's own fields, redraws only what changed. `keepWith`: the button that keeps unsaved work, if there is any. */
 const SlingSlot = memo(function SlingSlot({ i, sling, active, onDraft, onField, keepWith }: {
@@ -444,11 +448,11 @@ const SlingSlot = memo(function SlingSlot({ i, sling, active, onDraft, onField, 
       <ErrorBoundary resetOn={sling} fallback={(retry) => (
         <div className="ui-note ui-note--warn action-error" role="alert">
           <Icon name="warn" />
-          <span>Sling {letter(i)} can't be shown.{keepWith && ` Your work is still here: press ${keepWith} to keep it.`}</span>
+          <span>Sling {slingLetter(i)} can't be shown.{keepWith && ` Your work is still here: press ${keepWith} to keep it.`}</span>
           <Button onClick={retry}>Try again</Button>
         </div>
       )}>
-        <SlingEditor label={`Sling ${letter(i)}`} sling={sling} active={active} onChange={(next) => onDraft(i, next)}>
+        <SlingEditor label={`Sling ${slingLetter(i)}`} sling={sling} active={active} onChange={(next) => onDraft(i, next)}>
           <PrintedLine sling={sling} onDescription={(v) => onField(i, "description", v)} onQuantity={(v) => onField(i, "quantity", v)} />
         </SlingEditor>
       </ErrorBoundary>
@@ -473,7 +477,7 @@ export function PrintedNote({ fw, dirty }: { fw: FwDetail; dirty: boolean }) {
 /** Under Print: the slings whose drawing the printed page leaves out. It shows once the FW is saved, when Print can be
  *  used, or after a Ctrl+P. A reminder only: it never blocks printing, and never prints. */
 function UnfinishedNote({ slings }: { slings: FwData["slings"] }) {
-  const names = unfinishedSlings(slings).map(letter);
+  const names = unfinishedSlings(slings).map(slingLetter);
   if (!names.length) return null;
   const text = names.length === 1
     ? `Sling ${names[0]} isn't finished, so its drawing won't print.`
@@ -549,7 +553,7 @@ export function SlingStrip({ slings, current, onSelect, onAdd, onRemove }: { sli
           <div key={i} className="sling-slot">
           <button type="button" className={`sling-card${i === current ? " is-on" : ""}`} aria-current={i === current ? "true" : undefined} onClick={() => onSelect(i)}>
             <span className="sling-card__head">
-              <span className="sling-card__name">Sling {letter(i)}</span>
+              <span className="sling-card__name">Sling {slingLetter(i)}</span>
               {item && <span className={`sling-card__item is-${item}`}>{item === "chain" ? "Chain" : "Wire"}</span>}
               {/* a finished sling needs no word: only what's still to do is called out */}
               {status !== "Drawn" && <span className={`sling-card__status is-${status === "In progress" ? "wip" : "none"}`}>{status}</span>}
@@ -561,7 +565,7 @@ export function SlingStrip({ slings, current, onSelect, onAdd, onRemove }: { sli
           {/* only on the sling on screen, so it's plain which one goes; an FW keeps at least one sling.
               Deleting the whole FW is in the top bar. */}
           {i === current && slings.length > 1 && (
-            <button type="button" className="sling-card__bin" aria-label={`Remove Sling ${letter(i)}`} title={`Remove Sling ${letter(i)}`} onClick={() => onRemove(i)}><Icon name="trash" /></button>
+            <button type="button" className="sling-card__bin" aria-label={`Remove Sling ${slingLetter(i)}`} title={`Remove Sling ${slingLetter(i)}`} onClick={() => onRemove(i)}><Icon name="trash" /></button>
           )}
           </div>
         );
