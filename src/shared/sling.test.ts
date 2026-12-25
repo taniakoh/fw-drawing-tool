@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { description, end, lengthsFromGraph, lineAfterLengths, parseEyeSize, layout, materials, newSpec, SAMPLE_SPECS, withEyeSize, withLegs, withMaterial, withRopeSize, withTerm, type Spec } from "./sling.js";
+import { advice, description, end, isGuidedLine, lengthsFromGraph, lineAfterLengths, parseEyeSize, layout, materials, newSpec, SAMPLE_SPECS, withClutch, withEyeSize, withFitting, withLegs, withMaterial, withRopeSize, withTerm, type Spec } from "./sling.js";
 
 const singmar: Spec = {
   legs: 1,
@@ -137,6 +137,36 @@ describe("description line", () => {
   });
 });
 
+describe("lengths print as entered", () => {
+  const holeeA = SAMPLE_SPECS.holeeA;
+  const uneven: Spec = { ...holeeA, lengths: [12.5, 10.5, 10.75, 12.25], lengthsPerLeg: true };
+
+  it("keeps the centimetres in the description and the materials", () => {
+    expect(description(uneven)).toMatch(/, 1 × 12\.5 mtr \+ 1 × 10\.5 mtr \+ 1 × 10\.75 mtr \+ 1 × 12\.25 mtr$/);
+    expect(materials(layout(uneven), "1 set")[0]).toMatchObject({
+      qty: "46 m total", note: "1 leg × 12.5 m + 1 leg × 10.5 m + 1 leg × 10.75 m + 1 leg × 12.25 m, measured end to end",
+    });
+    expect(description({ ...SAMPLE_SPECS.singmar, lengths: [10.75] })).toMatch(/, 10\.75 mtr$/);
+    expect(materials(layout({ ...SAMPLE_SPECS.singmar, lengths: [10.75] }), "3 lengths")[0]!.qty).toBe("32.25 m total");
+  });
+
+  it("adds lengths up without floating-point noise", () => {
+    const legs2: Spec = { ...holeeA, legs: 2, lengths: [0.1, 0.2], lengthsPerLeg: true };
+    expect(materials(layout(legs2), "1 set")[0]!.qty).toBe("0.3 m total");
+    expect(materials(layout({ ...legs2, lengths: [1.1, 2.2] }), "3 sets")[0]!.qty).toBe("9.9 m total");
+  });
+
+  it("still knows a line saved when lengths were rounded to 10 cm as Guided's own", () => {
+    const from: Spec = { ...SAMPLE_SPECS.singmar, lengths: [10.75] }, to: Spec = { ...from, lengths: [12.25] };
+    const saved = description(from).replace("10.75 mtr", "10.8 mtr");
+    expect(lineAfterLengths(saved, from, to)).toBe(description(to));
+    expect(lineAfterLengths("Spare rope, 10.8 mtr", from, to)).toBe("Spare rope, 12.25 mtr");
+    const savedUneven = description(uneven).replace("10.75", "10.8").replace("12.25", "12.3");
+    const next: Spec = { ...uneven, lengths: [12.5, 10.5, 10.75, 13] };
+    expect(lineAfterLengths(savedUneven, uneven, next)).toBe(description(next));
+  });
+});
+
 describe("alloy chain (#46)", () => {
   it("starts new chain as alloy chain: nobody picks a grade", () => {
     expect(withMaterial(newSpec(), "chain").rope.grade).toBe("Alloy");
@@ -268,5 +298,59 @@ describe("a Guided sling's lengths changed in Custom", () => {
     expect(lineAfterLengths("6 mtr, cut to 6 mtr", altech, to)).toBe("6 mtr, cut to 6 mtr");
     expect(lineAfterLengths("4-leg chain sling", altech, to)).toBe("4-leg chain sling");
     expect(lineAfterLengths("4-leg chain, 16 mtr", altech, to)).toBe("4-leg chain, 16 mtr");
+  });
+});
+
+describe("a rope or chain with no size", () => {
+  const toChain = withMaterial(SAMPLE_SPECS.altechA, "chain");
+  const toWire = withMaterial(SAMPLE_SPECS.altechB, "wire");
+  const checks = (s: Spec) => advice(layout(s), "2 sets").filter((a) => a.level === "warn");
+
+  it("gets a Check about the size question, first in the list so the fittings that follow it come after", () => {
+    expect(checks(toChain)[0]).toEqual({ level: "warn", about: "size", text: "Legs 1-4: the chain has no size." });
+    expect(checks(toWire)[0]).toEqual({ level: "warn", about: "size", text: "Legs 1-4: the wire rope has no size." });
+    expect(checks(withMaterial(SAMPLE_SPECS.singmar, "chain"))[0]!.text).toBe("The chain has no size.");
+  });
+
+  it("names only the legs without one when a Custom drawing mixes sizes", () => {
+    const g = layout(SAMPLE_SPECS.altechB);
+    const legs = g.legs.map((l, i) => (i === 1 ? { ...l, rope: { ...l.rope, size: 0 } } : l));
+    expect(advice({ ...g, legs }, "1 set")[0]!.text).toBe("Leg 2: the chain has no size.");
+  });
+
+  it("no longer gets the Check once the size is picked", () => {
+    expect(checks(withRopeSize(toChain, 13)).some((a) => a.about === "size")).toBe(false);
+    expect(checks(SAMPLE_SPECS.altechA)).toEqual([]);
+  });
+
+  it("says the size is missing on the materials list, never 0mm", () => {
+    expect(materials(layout(toChain), "2 sets")[0]).toMatchObject({ item: "Chain, no size (alloy)", qty: "16 m total" });
+    const wire = materials(layout(toWire), "1 set").map((l) => l.item);
+    expect(wire).toEqual(["Wire rope, no size (6x24 FC galv)", "Masterlink assembly 38mm", "Thimble (no size)", "Ferrule aluminium (no size)"]);
+    for (const term of ["solid-thimble", "closed-socket", "open-socket", "stopper", "clipped-eye"] as const) {
+      const s = { ...toWire, top: withTerm(toWire.top, term, toWire.rope) };
+      for (const l of materials(layout(s), "1 set")) expect(l.item).not.toMatch(/\b0mm/);
+    }
+  });
+
+  it("leaves the parts sized to it without a size too, until it is picked", () => {
+    const clutched = withClutch(toChain, "all", true);
+    expect(clutched.clutches![0]!.size).toBe("");
+    expect(withRopeSize(clutched, 13).clutches![0]!.size).toBe("13");
+    const clips = withTerm(toWire.top, "clipped-eye", toWire.rope).clips!;
+    expect(clips.size).toBe("");
+  });
+
+  it("doesn't compare a fitting with a size that isn't there, or suggest a 0mm hammerlock", () => {
+    const s: Spec = { ...toChain, top: withFitting(toChain.top, "none"), bottoms: toChain.bottoms.map((b) => ({ ...b, fittingSize: "16" })) };
+    const texts = advice(layout(s), "1 set").map((a) => `${a.text} ${a.fix?.label ?? ""}`);
+    expect(texts.filter((t) => /\b0mm/.test(t))).toEqual([]);
+    expect(texts).toContain("Join the chain to the masterlink assembly with a hammerlock. Add hammerlock");
+  });
+
+  it("writes ? in the printed line, and still knows a line Guided wrote with 0mm", () => {
+    expect(description(toChain)).toMatch(/^4-leg \?mm alloy chain, /);
+    expect(isGuidedLine(description(toChain).replace("?mm", "0mm"), toChain)).toBe(true);
+    expect(isGuidedLine("4-leg chain sling", toChain)).toBe(false);
   });
 });

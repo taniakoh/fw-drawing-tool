@@ -41,32 +41,19 @@
 .fw-print__body--quarters .fw-print__sling:nth-child(odd) { border-right: 0.3mm solid #000; }
 
 .fw-print__sling { display: flex; flex-direction: column; gap: 1mm; padding: 2.5mm 3mm; min-height: 0; min-width: 0; overflow: hidden; }
-.fw-print__text { display: flex; flex-direction: column; gap: 1mm; min-width: 0; }
-/* Whole and halves have room beside the drawing: the words go in a column on the right, so the drawing keeps the full height.
-   A 1-leg strip keeps them underneath (fw-print__sling--strip). */
-.fw-print__body--whole .fw-print__sling:not(.fw-print__sling--strip), .fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) { flex-direction: row; gap: 4mm; }
-.fw-print__body--whole .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text,
-.fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text { flex: 0 0 62mm; justify-content: flex-end; }
-/* Half the height, so a wider column: a long description and materials list would otherwise run off its top (#94). */
-.fw-print__body--halves .fw-print__sling:not(.fw-print__sling--strip) .fw-print__text { flex-basis: 87mm; }
+/* The heading and quantity on one line above the drawing, the requestor's own words under them; the drawing takes the rest. */
+.fw-print__text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5mm 5mm; min-width: 0; }
+.fw-print__kind, .fw-print__qty { margin: 0; font-size: 12pt; font-weight: 700; }
 .fw-print__drawing { flex: 1; min-height: 0; display: flex; justify-content: center; }
 .fw-print__drawing .pd-svg { width: 100%; height: 100%; max-height: 100%; color: #000; }
 .fw-print__missing { align-self: center; font-size: 12pt; font-weight: 700; }
-.fw-print__desc { margin: 0; font-size: 9.5pt; white-space: pre-wrap; }
-.fw-print__qty { font-weight: 700; white-space: nowrap; }
-.fw-print__materials { border-collapse: collapse; font-size: 8pt; width: 100%; }
-.fw-print__materials td { padding: 0.4mm 0; border-bottom: 0.15mm solid #000; vertical-align: top; }
-.fw-print__materials td:last-child { text-align: right; white-space: nowrap; padding-left: 2mm; font-weight: 700; }
-.fw-print__mnote { font-size: 7pt; }
-.fw-print__cut { margin: 1mm 0 0; font-size: 9.5pt; font-weight: 700; }
-/* An eye's size, larger where the drawing has room. The labels' size is set by FwPrint, which also places them by it. */
-.fw-print__body--whole .pd-svg .pd-len, .fw-print__body--halves .pd-svg .pd-len { font-size: 22px; }
-/* Quarters are small: tighter type so drawing, materials and the blank all fit. */
+.fw-print__desc { margin: 0; flex: 0 0 100%; font-size: 9.5pt; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* An eye's size, larger than on screen; eyeBox keeps this much room for it. The labels' size is set by FwPrint, which also places them by it. */
+.fw-print__drawing .pd-svg .pd-len { font-size: 22px; }
+/* Quarters are small: tighter type, so the drawing keeps the space. */
 .fw-print__body--quarters .fw-print__sling { padding: 2mm; }
+.fw-print__body--quarters .fw-print__kind, .fw-print__body--quarters .fw-print__qty { font-size: 10pt; }
 .fw-print__body--quarters .fw-print__desc { font-size: 8pt; }
-.fw-print__body--quarters .fw-print__materials { font-size: 7pt; }
-.fw-print__body--quarters .fw-print__mnote { font-size: 6pt; }
-.fw-print__body--quarters .fw-print__cut { font-size: 8.5pt; }
 
 /* Five sign-off boxes in the template's proportions, tall enough to sign in. */
 .fw-print__foot { grid-template-columns: 1.05fr 1.37fr 1.29fr 1.05fr 1fr; margin-top: 4mm; }

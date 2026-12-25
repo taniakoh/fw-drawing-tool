@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SlingDraft } from "../../shared/fw";
-import { anchorPoint, CANVAS, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
+import { anchorPoint, CANVAS, description, end, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
 import { ConfirmProvider } from "../ui/aria";
 import { SlingEditor } from "./SlingEditor";
 
@@ -20,11 +20,14 @@ function Harness({ start = { description: "", quantity: "" } }: { start?: SlingD
   return <ConfirmProvider><SlingEditor label="Sling A" sling={sling} onChange={(s) => { latest = s; setSling(s); }} /></ConfirmProvider>;
 }
 type User = ReturnType<typeof userEvent.setup>;
-/** Type into a part list Picker and leave it: what is typed is picked (from the list, or as not stock). */
+/**
+ * Fill in a part list Picker and leave it: what is filled in is picked (from the list, or as not stock). Pasted, not
+ * typed: every key press redraws the editor and its open list, which on a busy machine took long tests past their limit.
+ */
 async function pick(user: User, name: string, text: string) {
   const box = screen.getByRole("combobox", { name });
-  await user.clear(box);
-  await user.type(box, text);
+  await user.clear(box); // this puts the cursor in it too
+  await user.paste(text);
   await user.click(document.body);
 }
 const finishedGuided = (spec: Spec = SAMPLE_SPECS.singmar, quantity = "2 lengths"): SlingDraft =>
@@ -196,6 +199,27 @@ describe("Custom drawing", () => {
     expect(screen.getByRole("heading", { name: "How do you want to draw this sling?" })).toBeTruthy();
   });
 
+  it.each([
+    ["Guided's own line", description(SAMPLE_SPECS.singmar), ""],
+    ["a line the requestor typed", "Tag in red", "Tag in red"],
+  ])("Start again: %s", async (_, before, after) => {
+    const user = userEvent.setup();
+    render(<Harness start={{ ...finishedGuided(), description: before }} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    await user.click(screen.getByRole("button", { name: "Start again" }));
+    await user.click(await screen.findByRole("button", { name: "Clear drawing" }));
+    expect(latest).toMatchObject({ drawing: null, description: after, quantity: "2 lengths" });
+  });
+
+  it("clears the line Guided wrote when a finished sling goes to Other shape, so it can't print beside the new drawing (#95)", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={{ ...finishedGuided(), description: description(SAMPLE_SPECS.singmar) }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(screen.getByRole("button", { name: /Other shape/ }));
+    await user.click(await screen.findByRole("button", { name: "Draw in Custom" }));
+    expect(latest).toMatchObject({ description: "", drawing: { source: "custom", spec: null } });
+  });
+
   it("opens from Guided's Other shape", async () => {
     const user = userEvent.setup();
     render(<Harness />);
@@ -300,7 +324,7 @@ describe("Custom drawing", () => {
     render(<Harness start={finishedGuided()} />);
     expect(screen.queryAllByRole("slider")).toHaveLength(0); // Guided's drawing has no handles
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    expect(screen.getByText(/Drag a wire, its end or its length arrow to change its length, or click a length to type it/)).toBeTruthy();
+    expect(screen.getByText("Drag a leg to move it. Click a length to change it.")).toBeTruthy();
     // a free leg: either arrow
     expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length, top end", "Leg 1 length, bottom end"]);
     const arrow = screen.getByRole("slider", { name: "Leg 1 length, bottom end" });
@@ -332,21 +356,24 @@ describe("Custom drawing", () => {
     expect(materialRows().join()).toMatch(/1 leg × 9\.5 m/);
   });
 
-  it("puts a handle only on the bottom arrow of legs on a masterlink, one per outer leg even when all are one length", async () => {
+  it("puts a handle only on the bottom arrow of legs on a masterlink, one per leg even when all are one length", async () => {
     const user = userEvent.setup();
     render(<Harness start={finishedGuided(SAMPLE_SPECS.altechA, "2 sets")} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length", "Leg 4 length"]);
+    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length", "Leg 2 length", "Leg 3 length", "Leg 4 length"]);
     screen.getAllByRole("slider")[0]!.focus();
     await user.keyboard("{ArrowUp}");
     expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([2.5, 2, 2, 2]);
   });
 
-  it("gives each outer leg of mixed lengths its own handle; inner legs, labelled only, are typed (Ho Lee A)", async () => {
+  it("gives each leg of mixed lengths its own handle, an inner leg's changing only that leg (Ho Lee A)", async () => {
     const user = userEvent.setup();
     render(<Harness start={finishedGuided(SAMPLE_SPECS.holeeA, "1 set")} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length", "Leg 4 length"]);
+    expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length", "Leg 2 length", "Leg 3 length", "Leg 4 length"]);
+    screen.getByRole("slider", { name: "Leg 2 length" }).focus();
+    await user.keyboard("{ArrowUp}");
+    expect(latest.drawing!.graph.legs.map((l) => l.length)).toEqual([6, 6.5, 8.5, 8.5]);
   });
 
   it("keeps a run of key presses on its own leg, even past another leg's length, and undoes it in one step", async () => {
@@ -536,6 +563,28 @@ describe("shortening clutches in Custom (#56)", () => {
   });
 });
 
+describe("a saved Guided drawing (#100)", () => {
+  const spec: Spec = { ...SAMPLE_SPECS.altechB, lengths: [0.8, 0.8, 3, 3], lengthsPerLeg: true };
+  /** As saved before short legs kept some chain showing. */
+  const old = () => { const s = finishedGuided(spec, "1 set"), g = s.drawing!.graph; return { ...s, drawing: { ...s.drawing!, graph: { ...g, legs: g.legs.map((l, i) => (i < 2 ? { ...l, b: [{ x: 234, y: 202 }, { x: 266, y: 218 }][i]! } : l)) } } }; };
+
+  it("keeps its drawing when only the quantity changes", async () => {
+    const user = userEvent.setup(), start = old();
+    render(<Harness start={start} />);
+    await user.type(screen.getByRole("spinbutton", { name: "Quantity" }), "2");
+    expect(latest.quantity).toBe("12 sets");
+    expect(latest.drawing!.graph).toEqual(start.drawing.graph);
+  });
+
+  it("is still drawn afresh from the answers when Custom changes are given up", async () => {
+    const user = userEvent.setup(), start = old();
+    render(<Harness start={{ ...start, drawing: { ...start.drawing, source: "custom" } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(await screen.findByRole("button", { name: "Discard Custom changes" }));
+    expect(latest.drawing!.graph).toEqual(layout(spec));
+  });
+});
+
 describe("legs to scale in Custom (#70)", () => {
   const span = (i: number) => {
     const g = latest.drawing!.graph, l = g.legs[i]!;
@@ -545,7 +594,7 @@ describe("legs to scale in Custom (#70)", () => {
 
   it("draws a leg longer or shorter as its length is typed, and undo puts it back", async () => {
     const user = userEvent.setup();
-    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", lengths: [6, 3] }, "1 set")} />);
+    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", bottoms: [end("thimble-eye")], lengths: [6, 3] }, "1 set")} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
     const before = span(1);
     await user.click(screen.getByRole("button", { name: /^Leg 2 length 3 m/ }));
@@ -558,7 +607,7 @@ describe("legs to scale in Custom (#70)", () => {
 
   it("redraws to scale from the arrow keys too", async () => {
     const user = userEvent.setup();
-    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", lengths: [6, 3] }, "1 set")} />);
+    render(<Harness start={finishedGuided({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", bottoms: [end("thimble-eye")], lengths: [6, 3] }, "1 set")} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
     const before = span(1);
     screen.getByRole("slider", { name: "Leg 2 length" }).focus();
@@ -614,5 +663,194 @@ describe("The details panel opening", () => {
     expect(box()).toEqual(before);
     // the drawing area is in the middle of the whole width
     expect(before[0] + before[2] / 2).toBeCloseTo(CANVAS.width / 2, 0);
+  });
+});
+
+describe("dragging in Custom only moves (#100)", () => {
+  /** C&C's sling: 4-leg chain on a masterlink assembly, two legs of 0.8 m and two of 3 m, hooks at the bottom. */
+  const client: Spec = { ...SAMPLE_SPECS.altechA, rope: { ...SAMPLE_SPECS.altechA.rope, material: "chain", size: 8 }, top: end("none", "hammerlock", "8"), bottoms: [end("none", "hook", "8")], head: "assembly", lengths: [0.8, 3, 3, 0.8] };
+  const LENGTHS = [0.8, 3, 3, 0.8];
+  const graph = () => latest.drawing!.graph;
+  const lengths = () => graph().legs.map((l) => l.length);
+  const bottom = (i: number) => anchorPoint(graph(), graph().legs[i]!.b);
+  const canUndo = () => !(screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled;
+  const svg = () => screen.getByRole("img", { name: "Sling drawing" });
+  const chain = (i: number) => svg().querySelectorAll(".pd-hit--line")[i]!;
+  /** A leg's bottom end, its hook. */
+  const hook = (i: number) => svg().querySelectorAll(".pd-endhit")[i * 2 + 1]!;
+  const ring = () => svg().querySelector(".pd-part")!;
+  /** Press at 100,100, move through these offsets, and let go. With no layout, a pixel is a drawing unit. */
+  const drag = (el: Element, moves: [number, number][], pointerType = "mouse") => {
+    const at = ([x, y]: [number, number]) => ({ pointerId: 1, pointerType, clientX: 100 + x, clientY: 100 + y });
+    fireEvent.pointerDown(el, at([0, 0]));
+    for (const m of moves) fireEvent.pointerMove(svg(), at(m));
+    fireEvent.pointerUp(svg(), at(moves.at(-1) ?? [0, 0]));
+  };
+  const open = async (spec: Spec = client) => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided(spec, "1 set")} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    return user;
+  };
+
+  it("changes nothing on a click or a small move on a hook, a chain or a masterlink, and only selects", async () => {
+    await open();
+    const before = graph();
+    for (const el of [() => hook(0), () => hook(1), () => chain(0), ring]) {
+      drag(el(), []);
+      drag(el(), [[2, 1], [3, 0]]);
+      expect(graph()).toEqual(before);
+    }
+    drag(hook(0), [[3, 0]]);
+    expect(lengths()).toEqual(LENGTHS);
+    expect(canUndo()).toBe(false);
+    expect(within(details()!).getByRole("heading", { name: "Leg 1, bottom end" })).toBeTruthy();
+  });
+
+  it("allows a finger 10 px before a press becomes a drag, a mouse 4 px", async () => {
+    await open();
+    const x = bottom(2).x;
+    drag(chain(2), [[9, 0]], "touch");
+    expect(bottom(2).x).toBe(x);
+    // counted from where the press became a drag: no jump
+    drag(chain(2), [[30, 0]], "touch");
+    expect(bottom(2).x).toBe(x + 20);
+    drag(chain(1), [[-24, 0]], "mouse");
+    expect(bottom(1).x).toBe(235 - 20);
+  });
+
+  it("swings a leg sideways with its length unchanged, however unsteady the hand, as one step to undo", async () => {
+    const user = await open();
+    const before = graph();
+    for (const el of [() => chain(2), () => hook(2), () => chain(0), () => hook(3)]) {
+      drag(el(), [[20, 6], [40, -9], [64, 14]]);
+      expect(lengths()).toEqual(LENGTHS);
+      expect(graph()).not.toEqual(before);
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+      expect(graph()).toEqual(before);
+      expect(canUndo()).toBe(false);
+    }
+    // the others stay where they were, and the leg's bottom stays level
+    const was = before.legs;
+    drag(chain(2), [[64, 30]]);
+    expect(bottom(2).y).toBe((was[2]!.b as { y: number }).y);
+    expect(graph().legs.filter((_, i) => i !== 2)).toEqual(was.filter((_, i) => i !== 2));
+  });
+
+  it("shows the length unchanged beside a leg while it swings", async () => {
+    await open();
+    fireEvent.pointerDown(chain(2), { pointerId: 1, clientX: 100, clientY: 100 });
+    expect(svg().querySelector(".pd-pull-len")).toBeNull();
+    fireEvent.pointerMove(svg(), { pointerId: 1, clientX: 140, clientY: 100 });
+    expect(svg().querySelector(".pd-pull-len")!.textContent).toBe("3 mtr");
+    fireEvent.pointerUp(svg(), { pointerId: 1 });
+    expect(svg().querySelector(".pd-pull-len")).toBeNull();
+  });
+
+  it("keeps what a drag did when the browser takes the pointer away", async () => {
+    await open();
+    const x = bottom(2).x;
+    fireEvent.pointerDown(chain(2), { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(svg(), { pointerId: 1, clientX: 144, clientY: 100 });
+    fireEvent.pointerCancel(svg(), { pointerId: 1 });
+    expect(bottom(2).x).toBe(x + 40);
+    expect(lengths()).toEqual(LENGTHS);
+  });
+
+  it("changes a length by dragging its arrow, but not by a click on it", async () => {
+    await open();
+    const arrow = () => screen.getByRole("slider", { name: "Leg 2 length" });
+    drag(arrow(), [[0, -3]]);
+    expect(canUndo()).toBe(false);
+    const others = graph().legs.filter((_, i) => i !== 1);
+    drag(arrow(), [[0, -40]]);
+    expect(lengths()[1]).toBeLessThan(3);
+    expect(graph().legs.filter((_, i) => i !== 1)).toEqual(others);
+  });
+
+  it("moves a leg with the Move buttons and the arrow keys, a run being one step to undo", async () => {
+    const user = await open();
+    const before = graph(), x = bottom(2).x, y = bottom(2).y;
+    drag(chain(2), []);
+    const move = within(details()!).getByRole("group", { name: "Move" });
+    // a leg on a masterlink only swings
+    expect(within(move).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Move left", "Move right"]);
+    await user.click(within(move).getByRole("button", { name: "Move right" }));
+    await user.click(within(move).getByRole("button", { name: "Move right" }));
+    expect(bottom(2)).toEqual({ x: x + 20, y });
+    await user.keyboard("{ArrowLeft}{ArrowUp}{ArrowDown}");
+    expect(bottom(2)).toEqual({ x: x + 10, y });
+    expect(lengths()).toEqual(LENGTHS);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(graph()).toEqual(before);
+  });
+
+  it("moves a masterlink with its legs, by dragging or the keys", async () => {
+    const user = await open();
+    const x = bottom(1).x, y = bottom(1).y;
+    drag(ring(), [[24, 0]]);
+    expect(bottom(1)).toEqual({ x: x + 20, y });
+    await user.click(document.body);
+    await user.keyboard("{ArrowDown}{ArrowLeft}");
+    expect(bottom(1)).toEqual({ x: x + 10, y: y + 10 });
+    expect(graph().nodes[0]).toMatchObject({ x: 310, y: 80 });
+    expect(lengths()).toEqual(LENGTHS);
+  });
+
+  it("leaves the arrow keys to a field and to a length arrow", async () => {
+    const user = await open();
+    drag(chain(1), []);
+    const before = bottom(1);
+    within(details()!).getByLabelText("Finished length (m)").focus();
+    await user.keyboard("{ArrowLeft}{ArrowRight}");
+    expect(bottom(1)).toEqual(before);
+    screen.getByRole("slider", { name: "Leg 3 length" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(lengths()).toEqual([0.8, 3, 3.5, 0.8]);
+  });
+
+  it("changes a length 0.1 m at a time with − and +, moving no other leg", async () => {
+    const user = await open();
+    drag(chain(1), []);
+    const others = graph().legs.filter((_, i) => i !== 1);
+    await user.click(within(details()!).getByRole("button", { name: "0.1 m shorter" }));
+    await user.click(within(details()!).getByRole("button", { name: "0.1 m shorter" }));
+    await user.click(within(details()!).getByRole("button", { name: "0.1 m longer" }));
+    expect(lengths()).toEqual([0.8, 2.9, 3, 0.8]);
+    expect(graph().legs.filter((_, i) => i !== 1)).toEqual(others);
+    expect(screen.queryByText("Drawing made smaller to fit.", { selector: ".cust__hint" })).toBeNull();
+  });
+
+  it("says when a length too long for the drawing makes the rest smaller", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: /^Leg 2 length 3 m/ }));
+    await user.keyboard("{Control>}a{/Control}6{Enter}");
+    expect(lengths()).toEqual([0.8, 6, 3, 0.8]);
+    expect(screen.getByText("Drawing made smaller to fit.", { selector: ".cust__hint" })).toBeTruthy();
+  });
+
+  it("drags the selected leg though another is nearer the pointer, while a click selects the nearest", async () => {
+    // a drawing laid out one unit to the pixel, so where the pointer is counts
+    const proto = SVGElement.prototype as unknown as { getScreenCTM?: () => unknown };
+    const g = globalThis as { DOMPoint?: unknown }, had = g.DOMPoint;
+    proto.getScreenCTM = () => ({ a: 1, inverse: () => null });
+    g.DOMPoint = class { constructor(public x: number, public y: number) {} matrixTransform() { return this; } };
+    try {
+      await open();
+      // near the assembly's right link, where legs 3 and 4 both hang: 283/317,142 are the links
+      const press = (x: number, y: number, to?: [number, number]) => {
+        fireEvent.pointerDown(chain(3), { pointerId: 1, clientX: x, clientY: y });
+        if (to) fireEvent.pointerMove(svg(), { pointerId: 1, clientX: to[0], clientY: to[1] });
+        fireEvent.pointerUp(svg(), { pointerId: 1, clientX: x, clientY: y });
+      };
+      const [x3, x4] = [bottom(2).x, bottom(3).x];
+      press(365, 355); // leg 3's hook
+      expect(within(details()!).getByRole("heading", { name: "Leg 3, bottom end" })).toBeTruthy();
+      press(326, 146, [370, 146]); // nearer leg 4, but leg 3 is selected
+      expect(bottom(2).x).toBe(x3 + 40);
+      expect(bottom(3).x).toBe(x4);
+      press(328, 146);
+      expect(within(details()!).getByRole("heading", { name: "Leg 4, top end" })).toBeTruthy();
+    } finally { delete proto.getScreenCTM; g.DOMPoint = had; }
   });
 });

@@ -1,7 +1,7 @@
 // The one icon set: Lucide (bundled at build time, so it works offline on C&C's server).
 // Decorative: pair every icon with visible text or an aria-label. Stroke and colour come from .ui-icon in ui.css.
 import {
-  Calendar, Check, ChevronLeft, ChevronRight, Copy, EllipsisVertical, History, Info, ListOrdered, Maximize, Minimize, Pencil, PencilRuler, Plus,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Calendar, Check, ChevronLeft, ChevronRight, Copy, EllipsisVertical, History, Info, ListOrdered, Maximize, Minimize, Minus, Pencil, PencilRuler, Plus,
   Printer, Redo2, Save, Trash2, TriangleAlert, Undo2, X, ZoomIn, ZoomOut, type LucideIcon,
 } from "lucide-react";
 
@@ -9,6 +9,11 @@ const icons = {
   back: ChevronLeft,
   chevron: ChevronRight,
   plus: Plus,
+  minus: Minus,
+  left: ArrowLeft,
+  right: ArrowRight,
+  up: ArrowUp,
+  down: ArrowDown,
   check: Check,
   history: History,
   warn: TriangleAlert,

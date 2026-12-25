@@ -14,12 +14,23 @@ export const TEST_TICKS: { key: TestTick; label: string }[] = [
 export const MAX_SLINGS = 4;
 
 export interface SlingDraft {
-  /** The description line printed for this sling. */
+  /** The Printed line: words kept with this sling. The wording Guided wrote stays off the paper; the requestor's own prints (#95). */
   description: string;
   quantity: string;
   /** The drawing, once the sling has been started in Guided. */
   drawing?: SlingDrawing | null;
 }
+
+/**
+ * The slings whose drawing doesn't print, by their place on the FW: the printed page leaves out a Guided drawing until
+ * it is finished, and one with nothing drawn. A sling that is only typed text has no drawing to miss.
+ */
+export const unfinishedSlings = (slings: SlingDraft[]): number[] =>
+  slings.flatMap((s, i) => {
+    const d = s.drawing;
+    const ok = d ? (d.source !== "guided" || d.finished) && d.graph.legs.length > 0 : s.description.trim() !== "";
+    return ok ? [] : [i];
+  });
 
 export interface FwData {
   date: string;

@@ -2,7 +2,7 @@
  * Custom drawing: the edits a requestor makes to a sling's Graph by hand. Pure functions, no UI.
  * A Guided drawing opened in Custom is edited here as it is: nothing is redrawn.
  */
-import { anchorPoint, CANVAS, CHAIN_START, drawToScale, END_MARGIN, end, endReach, legReach, scaleOf, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, clutchFollow, clutchOnLeg, withFitting, withTerm } from "./sling.js";
+import { anchorPoint, CANVAS, CHAIN_START, drawToScale, END_MARGIN, end, endReach, hangLevel, HANGS, leastLength, legReach, scaleOf, toScale, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, clutchFollow, clutchOnLeg, withFitting, withTerm } from "./sling.js";
 
 /** What can be selected in a drawing. An end is a leg's top ("a") or bottom ("b"). */
 export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
@@ -13,17 +13,17 @@ export const EMPTY_GRAPH: Graph = { nodes: [], legs: [] };
 /** The drawing area's coordinates: the same frame Guided lays slings out in. */
 export { CANVAS };
 
-/**
- * Keep a point far enough inside the drawing area that what is drawn there stays inside it: a masterlink's ring, or a
- * rope end with the fitting on it.
- */
+/** Where a masterlink's ring, or a leg end with the fitting on it, can be and stay inside the drawing area. */
+const AREA = {
+  node: { l: 34, r: CANVAS.width - 34, t: 44, b: CANVAS.height - 90 },
+  end: { l: END_MARGIN, r: CANVAS.width - END_MARGIN, t: END_MARGIN, b: CANVAS.height - END_MARGIN },
+};
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** Keep a point far enough inside the drawing area that what is drawn there stays inside it. */
 export function inside(p: Point, kind: "node" | "end"): Point {
-  const e = END_MARGIN;
-  const m = kind === "node" ? { l: 34, r: 34, t: 44, b: 90 } : { l: e, r: e, t: e, b: e };
-  const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)));
-  return { x: clamp(p.x, m.l, CANVAS.width - m.r), y: clamp(p.y, m.t, CANVAS.height - m.b) };
+  const m = AREA[kind];
+  return { x: Math.round(clamp(p.x, m.l, m.r)), y: Math.round(clamp(p.y, m.t, m.b)) };
 }
-
 
 /** A view of the drawing: the part of it on screen, in drawing coordinates. */
 export type View = { x: number; y: number; w: number; h: number };
@@ -131,25 +131,27 @@ export function endAt(g: Graph, p: Point, reach = 36): { id: string; which: "a" 
   return best && { id: best.id, which: best.which };
 }
 /**
- * The leg end a click on the drawing's ends was meant for: the one whose parts (termination and fitting, from its tip
- * back along the leg) pass nearest the point. Where ends crowd together at a masterlink their clickable areas overlap,
- * and the nearest wins, not the one drawn last.
+ * The part of a leg a press on the drawing was meant for: of the leg passing nearest the point, the end whose parts
+ * (termination and fitting, from its tip back along the leg) it is on, or else the leg itself. Where ends crowd
+ * together at a masterlink their clickable areas overlap, and the nearest wins, not the one drawn last. Given `only`,
+ * just that leg, if it passes within `reach` of the point.
  */
-export function endUnder(g: Graph, p: Point): { id: string; which: "a" | "b" } | null {
-  let best: { id: string; which: "a" | "b"; d: number } | null = null;
+export function partUnder(g: Graph, p: Point, only?: string, reach = Infinity): Target | null {
+  let best: { d: number; t: Target } | null = null;
   for (const l of g.legs) {
+    if (only && l.id !== only) continue;
     const A = anchorPoint(g, l.a), B = anchorPoint(g, l.b);
     const len = Math.hypot(B.x - A.x, B.y - A.y) || 1;
-    for (const which of ["a", "b"] as const) {
-      const tip = which === "a" ? A : B, other = which === "a" ? B : A;
-      const ux = (other.x - tip.x) / len, uy = (other.y - tip.y) / len;
-      const reach = Math.min(len, Math.max(10, endReach(which === "a" ? l.endA : l.endB)));
-      const t = Math.max(0, Math.min(reach, (p.x - tip.x) * ux + (p.y - tip.y) * uy));
-      const d = Math.hypot(tip.x + ux * t - p.x, tip.y + uy * t - p.y);
-      if (!best || d < best.d) best = { id: l.id, which, d };
-    }
+    const ux = (B.x - A.x) / len, uy = (B.y - A.y) / len;
+    const along = clamp((p.x - A.x) * ux + (p.y - A.y) * uy, 0, len);
+    const d = Math.hypot(A.x + ux * along - p.x, A.y + uy * along - p.y);
+    if (d > reach || (best && d >= best.d)) continue;
+    // on a leg so short that its ends meet, the nearer end
+    const which = along < len / 2 ? "a" : "b";
+    const onEnd = (which === "a" ? along : len - along) <= Math.max(10, endReach(which === "a" ? l.endA : l.endB));
+    best = { d, t: onEnd ? { type: "end", id: l.id, which } : { type: "leg", id: l.id } };
   }
-  return best && { id: best.id, which: best.which };
+  return best?.t ?? null;
 }
 /** Where a leg end starting at this point attaches: to a masterlink under it, otherwise loose at the point. */
 export const anchorAt = (g: Graph, p: Point): Anchor => {
@@ -237,35 +239,179 @@ export const putFitting = (g: Graph, id: string, which: "a" | "b", fitting: Fitt
   return setEnd(g, id, which, (e) => withFitting(e, fitting, leg?.rope.material === "chain" ? leg.rope.size : undefined));
 };
 
-export function moveNode(g: Graph, id: string, p: Point): Graph {
-  const at = inside(p, "node");
-  return { ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, x: at.x, y: at.y } : n)) };
+/*
+ * Moving parts (#100). One rule: moving a part never changes a length, and changing a length never moves another leg.
+ * A leg hung on a masterlink swings; a loose one is moved whole by its middle, or turned by an end about the other end;
+ * a masterlink takes the legs hung on it along. Everything stays inside the drawing area.
+ */
+
+/** How far a press of a Move button or an arrow key moves a part, in drawing units. */
+export const MOVE_STEP = 10;
+/** How near an evenly spaced place a swinging leg catches on it, in drawing units. */
+const CATCH = 6;
+/** Closer than this to another leg's end isn't a place to catch on: the two would be drawn over each other. */
+const TAKEN = 20;
+
+/** The end of a leg on a masterlink that is free to move; "both" for a loose leg, null for one between two masterlinks. */
+function freeEnd(l: Leg): "a" | "b" | "both" | null {
+  const onA = "node" in l.a, onB = "node" in l.b;
+  return onA ? (onB ? null : "b") : onB ? "a" : "both";
 }
-/** Move a loose leg end. An end hung on a masterlink moves with the masterlink instead. */
-export function moveEnd(g: Graph, id: string, which: "a" | "b", p: Point): Graph {
-  return updateLeg(g, id, (l) => {
-    const at = which === "a" ? l.a : l.b;
-    if ("node" in at) return l;
-    const q = inside(p, "end");
-    return which === "a" ? { ...l, a: q } : { ...l, b: q };
+const otherEnd = (w: "a" | "b") => (w === "a" ? "b" : "a");
+/** The leg with one end put at a point; the same drawing when it is there already. */
+function putEnd(g: Graph, l: Leg, which: "a" | "b", p: Point): Graph {
+  const at = l[which], q = { x: Math.round(p.x), y: Math.round(p.y) };
+  return "x" in at && at.x === q.x && at.y === q.y ? g : updateLeg(g, l.id, (x) => ({ ...x, [which]: q }));
+}
+/** How much of a move leaves every one of these points inside the drawing area. One already outside can still come back in. */
+function room(points: { p: Point; kind: "node" | "end" }[], by: Point): Point {
+  let { x, y } = by;
+  for (const { p, kind } of points) {
+    const m = AREA[kind];
+    x = clamp(x, Math.min(0, m.l - p.x), Math.max(0, m.r - p.x));
+    y = clamp(y, Math.min(0, m.t - p.y), Math.max(0, m.b - p.y));
+  }
+  return { x: Math.round(x), y: Math.round(y) };
+}
+const plus = (p: Point, by: Point): Point => ({ x: p.x + by.x, y: p.y + by.y });
+
+/** A masterlink moved, the legs hung on it with it. A leg on to a second masterlink stays on that one. */
+function moveNode(g: Graph, id: string, by: Point): Graph {
+  const n = g.nodes.find((x) => x.id === id);
+  if (!n) return g;
+  const loose = g.legs.flatMap((l) => {
+    const which = freeEnd(l);
+    if (!which || which === "both") return [];
+    const on = l[otherEnd(which)];
+    return "node" in on && on.node === id ? [{ id: l.id, which, p: anchorPoint(g, l[which]) }] : [];
   });
+  const d = room([{ p: n, kind: "node" }, ...loose.map(({ p }) => ({ p, kind: "end" as const }))], by);
+  if (!d.x && !d.y) return g;
+  return {
+    nodes: g.nodes.map((x) => (x.id === id ? { ...x, ...plus(x, d) } : x)),
+    legs: g.legs.map((l) => { const e = loose.find((x) => x.id === l.id); return e ? { ...l, [e.which]: plus(e.p, d) } : l; }),
+  };
+}
+
+/** Where a swinging leg's bottom would be evenly spaced: between two of the others, a gap on from them, or mirroring one. */
+function evenSpots(g: Graph, l: Leg, node: { id: string; x: number }, fixedX: number): number[] {
+  const xs = g.legs.flatMap((o) => {
+    const w = o.id === l.id ? null : freeEnd(o);
+    if (!w || w === "both") return [];
+    const on = o[otherEnd(w)];
+    return "node" in on && on.node === node.id ? [anchorPoint(g, o[w]).x] : [];
+  }).sort((a, b) => a - b);
+  if (!xs.length) return [fixedX];
+  const n = xs.length;
+  const spots = [...xs.map((x) => 2 * node.x - x), ...xs.slice(1).map((x, i) => (x + xs[i]!) / 2)];
+  if (n > 1) spots.push(2 * xs[0]! - xs[1]!, 2 * xs[n - 1]! - xs[n - 2]!);
+  return spots.filter((s) => xs.every((x) => Math.abs(x - s) >= TAKEN));
+}
+
+/**
+ * A leg hung on a masterlink swung sideways: its bottom goes left or right and stays level, as on the paper FW, so an
+ * unsteady hand does nothing. Only a leg so short that its parts would be squashed together ends a little lower.
+ */
+function swing(g: Graph, l: Leg, which: "a" | "b", dx: number, even: boolean): Graph {
+  const on = l[otherEnd(which)] as { node: string };
+  const node = g.nodes.find((n) => n.id === on.node);
+  if (!node) return g;
+  const top = anchorPoint(g, on as Anchor), tip = anchorPoint(g, l[which]);
+  const drop = tip.y - top.y, m = AREA.end;
+  let x = tip.x + dx;
+  if (even) {
+    const near = evenSpots(g, l, node, top.x).sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0];
+    if (near !== undefined && Math.abs(near - x) <= CATCH) x = near;
+  }
+  // no further out than it still hangs, not lies sideways
+  const out = Math.abs(drop) * 4;
+  x = clamp(x, Math.min(tip.x, Math.max(m.l, top.x - out)), Math.max(tip.x, Math.min(m.r, top.x + out)));
+  if (Math.round(x) === tip.x) return g;
+  const drawn = Math.hypot(tip.x - top.x, drop), least = Math.min(drawn, leastLength(l));
+  const need = Math.sqrt(Math.max(0, least ** 2 - (x - top.x) ** 2));
+  const y = Math.abs(drop) >= need ? tip.y : clamp(top.y + Math.sign(drop || 1) * need, Math.min(m.t, tip.y), Math.max(m.b, tip.y));
+  return putEnd(g, l, which, { x, y });
+}
+
+/** A leg turned by one end about the other, drawn as long as it was; at the edge of the drawing area it stops. */
+function turn(g: Graph, l: Leg, which: "a" | "b", by: Point): Graph {
+  const about = anchorPoint(g, l[otherEnd(which)]), tip = anchorPoint(g, l[which]);
+  const len = Math.hypot(tip.x - about.x, tip.y - about.y);
+  const to = plus(tip, by);
+  if (len < 1 || Math.hypot(to.x - about.x, to.y - about.y) < 1) return g;
+  const want = Math.atan2(to.y - about.y, to.x - about.x), m = AREA.end;
+  // the nearest angle to the pointer's that keeps the end inside
+  for (let i = 0; i <= 720; i++) for (const way of i ? [1, -1] : [1]) {
+    const a = want + (way * i * Math.PI) / 720;
+    const p = { x: about.x + Math.cos(a) * len, y: about.y + Math.sin(a) * len };
+    if (p.x >= m.l - 0.5 && p.x <= m.r + 0.5 && p.y >= m.t - 0.5 && p.y <= m.b + 0.5) return putEnd(g, l, which, p);
+  }
+  return g;
+}
+
+/** A loose end hung on the masterlink at a point, if there is one: the leg hangs down from it, drawn to the sling's scale. */
+function hang(g: Graph, l: Leg, which: "a" | "b", p: Point): Graph | null {
+  let next = dropEnd(g, l.id, which, p);
+  if (next === g) return null;
+  const rest = otherEnd(which), hung = next.legs.find((x) => x.id === l.id)!, on = hung[which];
+  if (!("node" in hung[rest]) && "node" in on) {
+    const top = anchorPoint(next, on), tip = anchorPoint(next, hung[rest]);
+    // unless it points well up, its other end goes below, where it can be swung from
+    if (tip.y - top.y > -Math.abs(tip.x - top.x) / 2) next = putEnd(next, hung, rest, { x: tip.x, y: hangLevel(next.nodes.find((n) => n.id === on.node)!) });
+  }
+  return toScale(g, next);
+}
+
+function move(g: Graph, t: Target, by: Point, drag: { pointer?: Point } | null): Graph {
+  if (t.type === "node") return moveNode(g, t.id, by);
+  const l = g.legs.find((x) => x.id === t.id);
+  const free = l && freeEnd(l);
+  if (!l || !free) return g;
+  if (drag && t.type === "end" && (free === "both" || free === t.which)) {
+    // a loose end over a masterlink, or the pointer holding it there: it hangs
+    const hung = hang(g, l, t.which, plus(anchorPoint(g, l[t.which]), by)) ?? (drag.pointer ? hang(g, l, t.which, drag.pointer) : null);
+    if (hung) return hung;
+  }
+  if (free !== "both") {
+    const top = anchorPoint(g, l[otherEnd(free)]), tip = anchorPoint(g, l[free]);
+    // lying sideways off its masterlink there is no level to keep: it turns
+    if (Math.abs(tip.y - top.y) <= HANGS * Math.hypot(tip.x - top.x, tip.y - top.y)) return turn(g, l, free, by);
+    return swing(g, l, free, by.x, !!drag);
+  }
+  if (t.type === "end") return turn(g, l, t.which, by);
+  const a = anchorPoint(g, l.a), b = anchorPoint(g, l.b);
+  const d = room([{ p: a, kind: "end" }, { p: b, kind: "end" }], by);
+  return d.x || d.y ? updateLeg(g, l.id, (x) => ({ ...x, a: plus(a, d), b: plus(b, d) })) : g;
 }
 /**
- * A loose end dragged to `p`, from the drawing as it was when taken hold of. The drawing is to scale (#70), so the
- * leg's length follows: as long as it is now drawn, at the sling's scale then, in a dragged length's steps. A leg on
- * a masterlink is read by how far it hangs, so swinging it sideways keeps its length. A leg with no length, or a
- * sling with none to scale from, only moves.
+ * A part dragged `by` this much from where it was in `start`, the drawing as it was when taken hold of. The same
+ * drawing comes back when nothing moved. A loose end let over a masterlink (it, or the pointer) hangs there.
  */
-export function pullEnd(start: Graph, id: string, which: "a" | "b", p: Point): Graph {
-  const g = moveEnd(start, id, which, p);
-  const s = scaleOf(start), l = g.legs.find((x) => x.id === id);
-  const r = s && l && l.length > 0 ? legReach(g, l, which) : null;
-  if (!r || r.which !== which) return g;
-  const length = snapLength(r.drawn / (r.full * s!));
-  return length === l!.length ? g : updateLeg(g, id, (x) => ({ ...x, length }));
+export const dragPart = (start: Graph, t: Target, by: Point, pointer?: Point): Graph => move(start, t, by, { pointer });
+/** A part moved with a Move button or an arrow key: just as far as told, catching on nothing. */
+export const nudgePart = (g: Graph, t: Target, by: Point): Graph => move(g, t, by, null);
+/** Which ways a part can be moved: a hanging leg only sideways, a leg between two masterlinks not at all. */
+export function canMove(g: Graph, t: Target): "any" | "sideways" | null {
+  if (t.type === "node") return "any";
+  const l = g.legs.find((x) => x.id === t.id), free = l && freeEnd(l);
+  if (!free) return null;
+  if (free === "both") return "any";
+  const top = anchorPoint(g, l[otherEnd(free)]), tip = anchorPoint(g, l[free]);
+  return Math.abs(tip.y - top.y) <= HANGS * Math.hypot(tip.x - top.x, tip.y - top.y) ? "any" : "sideways";
 }
-/** Where a dragged loose end is let go: onto a masterlink it attaches (unless the leg's other end is already on it). */
-export function dropEnd(g: Graph, id: string, which: "a" | "b", p: Point): Graph {
+/**
+ * Were legs whose length didn't change redrawn shorter, to make room for one that did? A hanging leg is measured by how
+ * far down it ends, as swinging it isn't shortening it. `moved`: the part being dragged, left out.
+ */
+export const legsShrunk = (before: Graph, after: Graph, moved?: string) => after.legs.some((l) => {
+  const was = before.legs.find((x) => x.id === l.id), free = freeEnd(l);
+  if (!was || !free || l.id === moved || was.length !== l.length || !(l.length > 0) || freeEnd(was) !== free) return false;
+  const size = (g: Graph, x: Leg) => { const a = anchorPoint(g, x.a), b = anchorPoint(g, x.b); return free === "both" ? Math.hypot(b.x - a.x, b.y - a.y) : Math.abs(b.y - a.y); };
+  return size(after, l) < size(before, was) - 1;
+});
+
+/** A leg end over a masterlink attached to it, unless the leg's other end is already on it. */
+function dropEnd(g: Graph, id: string, which: "a" | "b", p: Point): Graph {
   const n = nodeAt(g, p);
   const leg = g.legs.find((l) => l.id === id);
   if (!n || !leg) return g;
@@ -373,7 +519,7 @@ export function dragLength(start: Graph, h: LengthHandle, distance: number): Gra
   }
   // grown past what fits at this scale: the sling redrawn smaller, as it goes, so the drawing stays true
   const longest = Math.max(0, ...g.legs.filter((l) => l.length > 0 && legReach(g, l)).map((l) => l.length));
-  return s && longest && s * longest > 1.001 ? drawToScale(g, 1 / longest, h.which) : g;
+  return s && legs.some((l) => s * lengthOf(l) > 1.001) ? drawToScale(g, 1 / longest, h.which) : g;
 }
 
 /**
@@ -390,6 +536,10 @@ export function parseMetres(text: string): number | null {
 /** Set the finished length of these legs. */
 export const setLengths = (g: Graph, legs: string[], metres: number): Graph =>
   ({ ...g, legs: g.legs.map((l) => (legs.includes(l.id) ? { ...l, length: metres } : l)) });
+
+/** What the − and + buttons make of a length: never shorter than LENGTH_STEP by them, and a leg with none starts there. */
+export const stepLength = (metres: number, by: number) =>
+  !(metres > 0) ? LENGTH_STEP : Math.round(Math.max(Math.min(metres, LENGTH_STEP), metres + by) * 100) / 100;
 
 /** A length changed from the keyboard, by `by` metres. Never below one step. (CustomEditor redraws it to scale.) */
 export const nudgeLength = (g: Graph, legs: string[], by: number): Graph =>

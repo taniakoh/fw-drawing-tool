@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, dropEnd, EMPTY_GRAPH, endAt, endUnder, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, widenView, outView, atOut, atIn, zoomPercent, zoomTo, pullEnd } from "./custom.js";
-import { anchorPoint, end, endReach, layout, legReach, materials, SAMPLE_SPECS, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
+import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, EMPTY_GRAPH, dragPart, endAt, fitView, legsShrunk, nudgeLength, nudgePart, partUnder, stepLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, widenView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
+import { anchorPoint, end, endReach, layout, legReach, materials, SAMPLE_SPECS, SHORT_ROPE, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
 function handDrawnSingmar(): Graph {
@@ -58,18 +58,6 @@ describe("Custom drawing", () => {
     expect(putTerm(soft, w.id, "b", "thimble-eye").legs[0]!.endB).toEqual(end("thimble-eye"));
   });
 
-  it("moves masterlinks with their legs, moves loose ends, and attaches a loose end let go on a masterlink", () => {
-    const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
-    const l = addLeg(m.graph, "wire", { x: 300, y: 80 }, { x: 200, y: 360 });
-    const moved = moveNode(l.graph, m.id, { x: 200, y: 90 });
-    expect(anchorPoint(moved, moved.legs[0]!.a)).toEqual({ x: 200, y: 126 });
-    // an end hung on a masterlink doesn't come off by dragging it
-    expect(moveEnd(moved, l.id, "a", { x: 10, y: 10 })).toEqual(moved);
-    const loose = addLeg(moved, "wire", { x: 450, y: 300 }, { x: 450, y: 480 });
-    const dropped = dropEnd(moveEnd(loose.graph, loose.id, "a", { x: 205, y: 100 }), loose.id, "a", { x: 205, y: 100 });
-    expect(dropped.legs[1]!.a).toEqual({ node: m.id, slot: 1 });
-  });
-
   it("deletes a masterlink but keeps its legs where they hung; deletes legs; clears an end", () => {
     const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
     const a = addLeg(m.graph, "wire", { x: 300, y: 80 }, { x: 200, y: 360 });
@@ -109,12 +97,12 @@ describe("Custom chain (#46)", () => {
 describe("Custom drawing view", () => {
   it("keeps a part dragged to the edge inside the drawing", () => {
     const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
-    const node = moveNode(m.graph, m.id, { x: -50, y: 9999 }).nodes[0]!;
+    const node = dragPart(m.graph, { type: "node", id: m.id }, { x: -350, y: 9999 }).nodes[0]!;
     expect(node.x).toBeGreaterThanOrEqual(30);
     expect(node.y).toBeLessThanOrEqual(CANVAS.height - 80);
     const l = addLeg(EMPTY_GRAPH, "wire", { x: 70, y: 150 }, { x: 530, y: 150 });
-    const b = moveEnd(l.graph, l.id, "b", { x: CANVAS.width + 40, y: -20 }).legs[0]!.b;
-    expect(b).toEqual({ x: CANVAS.width - 48, y: 48 });
+    const { a, b } = dragPart(l.graph, { type: "leg", id: l.id }, { x: 900, y: -900 }).legs[0]!;
+    expect({ a, b }).toEqual({ a: { x: CANVAS.width - 48 - 460, y: 48 }, b: { x: CANVAS.width - 48, y: 48 } });
   });
 
   it("fits a sling with a margin, in the frame's shape, and zooms about a point that stays put", () => {
@@ -197,19 +185,24 @@ describe("The room kept for the details panel", () => {
   });
 });
 
-describe("Clicking a leg end", () => {
-  it("finds the end whose parts pass nearest the point, anywhere along its fitting, not just at its tip", () => {
+describe("Pressing a leg", () => {
+  it("finds the leg end whose parts pass nearest the point, anywhere along its fitting, not just at its tip", () => {
     // two legs side by side, 20 apart, each with a 46-long hook at its bottom end
     let g = addLeg(EMPTY_GRAPH, "wire", { x: 100, y: 100 }, { x: 100, y: 400 }).graph;
     g = addLeg(g, "wire", { x: 120, y: 100 }, { x: 120, y: 400 }).graph;
     g = putFitting(putFitting(g, g.legs[0]!.id, "b", "hook"), g.legs[1]!.id, "b", "hook");
     const [l1, l2] = g.legs;
     // 30 back from the first leg's tip, along its hook: the first leg's end, though the tip is 30 away
-    expect(endUnder(g, { x: 102, y: 370 })).toEqual({ id: l1!.id, which: "b" });
+    expect(partUnder(g, { x: 102, y: 370 })).toEqual({ type: "end", id: l1!.id, which: "b" });
     // between the two, nearer the second
-    expect(endUnder(g, { x: 113, y: 380 })).toEqual({ id: l2!.id, which: "b" });
+    expect(partUnder(g, { x: 113, y: 380 })).toEqual({ type: "end", id: l2!.id, which: "b" });
     // at the top
-    expect(endUnder(g, { x: 100, y: 104 })).toEqual({ id: l1!.id, which: "a" });
+    expect(partUnder(g, { x: 100, y: 104 })).toEqual({ type: "end", id: l1!.id, which: "a" });
+    // away from the ends, the leg itself
+    expect(partUnder(g, { x: 102, y: 250 })).toEqual({ type: "leg", id: l1!.id });
+    // asked for one leg only: that one if it is within reach, however near another is
+    expect(partUnder(g, { x: 113, y: 250 }, l1!.id, 16)).toEqual({ type: "leg", id: l1!.id });
+    expect(partUnder(g, { x: 118, y: 250 }, l1!.id, 16)).toBeNull();
   });
 });
 
@@ -243,13 +236,10 @@ describe("Dragging a length arrow", () => {
     const r = dragLength(g, { legs: [lone], which: "b" }, DOUBLE_EVERY); // past its full reach: 4 m
     const reachOf = (x: typeof g, id: string) => legReach(x, x.legs.find((l) => l.id === id)!)!;
     expect(r.legs[0]!.length).toBe(4);
-    // the pulled leg fills its reach; the others, still 2 m, now take about half theirs
+    // the pulled leg fills its reach; the others, still 2 m, now take about half theirs, or what their parts and some rope need
     expect(reachOf(r, lone).drawn).toBeCloseTo(reachOf(r, lone).full, -1);
     const other = r.legs[1]!.id;
-    // about half: never shorter than its own parts allow
-    const share = reachOf(r, other).drawn / reachOf(r, other).full;
-    expect(share).toBeGreaterThan(0.45);
-    expect(share).toBeLessThan(0.6);
+    expect(reachOf(r, other).drawn).toBeCloseTo(Math.max(reachOf(r, other).full / 2, reachOf(r, other).least), -0.5);
   });
 
   it("stretches every leg on a masterlink together when they share one dimension, from their free ends, still level (Altech A)", () => {
@@ -273,13 +263,13 @@ describe("Dragging a length arrow", () => {
     }
   });
 
-  it("never goes below 0.5 m, and the drawn leg stops at its full reach or where its ends would touch", () => {
+  it("never goes below 0.5 m, and the drawn leg stops at its full reach or with a little rope between its ends", () => {
     const g = handDrawnSingmar(); // thimble eyes both ends: 40 units each
     const held = { legs: ["l1"], which: "b" as const };
     // the longest leg already fills its space: the number keeps growing, the end stays at the edge
     expect(dragLength(g, held, 240).legs[0]).toMatchObject({ length: 16, b: { x: 530, y: 150 } });
-    // far back: 0.5 m at the least, and the leg no shorter than its two eyes and a small gap
-    expect(dragLength(g, held, -1000).legs[0]).toMatchObject({ length: 0.5, b: { x: 70 + 80 + 10, y: 150 } });
+    // far back: 0.5 m at the least, and the leg no shorter than its two eyes and the rope kept between them (#100)
+    expect(dragLength(g, held, -1000).legs[0]).toMatchObject({ length: 0.5, b: { x: 70 + 80 + SHORT_ROPE, y: 150 } });
   });
 
   it("starts a leg with no length yet from 0, so a drag never leaves it at \"? m\"", () => {
@@ -298,31 +288,168 @@ describe("Dragging a length arrow", () => {
   });
 });
 
-describe("Dragging a leg end", () => {
-  // the drawing is to scale (#70): where an end is let go, the leg is that long
-  it("changes a free leg's length to match how long it is now drawn", () => {
-    const g = handDrawnSingmar(); // 4 m, from (70,150) to (530,150): 115 units to the metre
-    expect(pullEnd(g, "l1", "b", { x: 415, y: 150 }).legs[0]).toMatchObject({ length: 3, b: { x: 415, y: 150 } });
-    // the other end moves just as well
-    expect(pullEnd(g, "l1", "a", { x: 185, y: 150 }).legs[0]).toMatchObject({ length: 3, a: { x: 185, y: 150 } });
-    // in the same steps as a dragged length arrow: 10 cm under 5 m
-    expect(pullEnd(g, "l1", "b", { x: 519, y: 150 }).legs[0]!.length).toBe(3.9);
+describe("Dragging moves, and never changes a length (#100)", () => {
+  /** C&C's sling: 4-leg 8mm chain on a masterlink assembly, two legs of 0.8 m and two of 3 m, hooks at the bottom. */
+  const client = () => layout({ ...SAMPLE_SPECS.altechA, rope: { ...SAMPLE_SPECS.altechA.rope, material: "chain", size: 8 }, top: end("none", "hammerlock", "8"),
+    bottoms: [end("none", "hook", "8")], head: "assembly", lengths: [0.8, 3, 3, 0.8] });
+  const lengths = (g: Graph) => g.legs.map((l) => l.length);
+  const tip = (g: Graph, id: string, which: "a" | "b" = "b") => { const l = g.legs.find((x) => x.id === id)!; return anchorPoint(g, which === "a" ? l.a : l.b); };
+  const drawn = (g: Graph, id: string) => { const a = tip(g, id, "a"), b = tip(g, id); return Math.hypot(b.x - a.x, b.y - a.y); };
+  const leg = (id: string) => ({ type: "leg", id }) as const;
+  const at = (id: string, which: "a" | "b") => ({ type: "end", id, which }) as const;
+
+  it("changes no length and no other leg, whatever part of a leg is dragged and however unsteadily", () => {
+    const g = client();
+    for (const l of g.legs) for (const t of [leg(l.id), at(l.id, "a"), at(l.id, "b")]) {
+      for (const by of [{ x: 60, y: 0 }, { x: -60, y: 25 }, { x: 3, y: 2 }, { x: 0, y: -150 }, { x: 900, y: 900 }, { x: -900, y: -900 }]) {
+        const r = dragPart(g, t, by);
+        expect(lengths(r)).toEqual([0.8, 3, 3, 0.8]);
+        expect(r.legs.filter((x) => x.id !== l.id)).toEqual(g.legs.filter((x) => x.id !== l.id));
+      }
+    }
   });
 
-  it("reads a leg on a masterlink by how far it hangs: swung sideways it keeps its length, lifted it gets shorter", () => {
-    const g = layout(SAMPLE_SPECS.altechA); // 4 legs at 2 m, ends level at y 360
-    const l = g.legs[0]!;
-    const b = anchorPoint(g, l.b), top = anchorPoint(g, l.a);
-    expect(pullEnd(g, l.id, "b", { x: b.x + 30, y: b.y }).legs[0]!.length).toBe(2);
-    const half = { x: Math.round((top.x + b.x) / 2), y: Math.round((top.y + b.y) / 2) };
-    expect(pullEnd(g, l.id, "b", half).legs[0]!.length).toBe(1);
-    // the others stay as they were
-    expect(pullEnd(g, l.id, "b", half).legs.slice(1)).toEqual(g.legs.slice(1));
+  it("swings a leg on a masterlink left and right only, its bottom staying level", () => {
+    const g = client(), was = tip(g, "l3");
+    expect(tip(dragPart(g, leg("l3"), { x: 40, y: 30 }), "l3")).toEqual({ x: was.x + 40, y: was.y });
+    expect(tip(dragPart(g, at("l3", "a"), { x: 40, y: -30 }), "l3")).toEqual({ x: was.x + 40, y: was.y });
+    // straight up or down: nothing at all, so no step to undo
+    expect(dragPart(g, leg("l3"), { x: 0, y: 30 })).toBe(g);
   });
 
-  it("leaves a leg with no length yet, or a sling with none, at no length", () => {
-    const { graph, id } = addLeg(EMPTY_GRAPH, "wire", { x: 70, y: 150 }, { x: 530, y: 150 });
-    expect(pullEnd(graph, id, "b", { x: 300, y: 150 }).legs[0]).toMatchObject({ length: 0, b: { x: 300, y: 150 } });
+  it("stops a leg at the edge of the drawing area", () => {
+    const g = client(), was = tip(g, "l3");
+    expect(tip(dragPart(g, leg("l3"), { x: 900, y: 0 }), "l3")).toEqual({ x: CANVAS.width - 48, y: was.y });
+  });
+
+  it("never squashes a short leg's parts together: swung under its masterlink it hangs straight down", () => {
+    // as saved before short legs kept some chain showing: its parts all but touching
+    const now = client(), top = tip(now, "l1", "a");
+    const g = { ...now, legs: now.legs.map((l) => (l.id === "l1" ? { ...l, b: { x: 234, y: 202 } } : l)) };
+    const r = dragPart(g, leg("l1"), { x: top.x - tip(g, "l1").x, y: 0 });
+    expect(drawn(r, "l1")).toBeGreaterThanOrEqual(drawn(g, "l1") - 1);
+    expect(tip(r, "l1").y).toBeGreaterThan(top.y);
+  });
+
+  it("catches lightly at even spacing: between two legs, a gap on from them, or mirroring one", () => {
+    const g = layout(SAMPLE_SPECS.altechA); // bottoms at 105, 235, 365, 495
+    const swung = (by: number, id = "l2") => tip(dragPart(g, leg(id), { x: by, y: 0 }), id).x;
+    expect(swung(24)).toBe(259);
+    expect(swung(-3)).toBe(235); // mirrors leg 3 about the masterlink
+    expect(swung(4)).toBe(235);
+    // between legs 2 and 3
+    expect(swung(-192, "l4")).toBe(300);
+    // the arrow keys and buttons go where they are told
+    expect(tip(nudgePart(g, leg("l2"), { x: 4, y: 0 }), "l2").x).toBe(239);
+    // a leg on its own catches straight down
+    const one = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
+    const l = addLeg(one.graph, "wire", { x: 300, y: 80 }, { x: 240, y: 360 });
+    expect(tip(dragPart(l.graph, leg(l.id), { x: 57, y: 0 }), l.id).x).toBe(300);
+  });
+
+  it("moves a loose leg whole by its middle, and stops it whole at the edge", () => {
+    const l = addLeg(EMPTY_GRAPH, "wire", { x: 100, y: 150 }, { x: 300, y: 200 });
+    const g = setLengths(l.graph, [l.id], 3);
+    expect(dragPart(g, leg(l.id), { x: 50, y: 60 }).legs[0]).toMatchObject({ length: 3, a: { x: 150, y: 210 }, b: { x: 350, y: 260 } });
+    expect(dragPart(g, leg(l.id), { x: -900, y: 0 }).legs[0]).toMatchObject({ length: 3, a: { x: 48, y: 150 }, b: { x: 248, y: 200 } });
+  });
+
+  it("turns a loose leg by its end about the other end, as long as before, inside the drawing area", () => {
+    const l = addLeg(EMPTY_GRAPH, "wire", { x: 100, y: 150 }, { x: 300, y: 150 });
+    const g = setLengths(l.graph, [l.id], 3);
+    const r = dragPart(g, at(l.id, "b"), { x: -200, y: 200 });
+    expect(r.legs[0]).toMatchObject({ length: 3, a: { x: 100, y: 150 }, b: { x: 100, y: 350 } });
+    // pulled along its own line: nothing
+    expect(dragPart(g, at(l.id, "b"), { x: 80, y: 0 })).toBe(g);
+    const up = dragPart(g, at(l.id, "b"), { x: -200, y: -200 }); // straight up would leave the drawing
+    expect(tip(up, l.id).y).toBeGreaterThanOrEqual(47);
+    expect(drawn(up, l.id)).toBeCloseTo(200, -0.5);
+    // the top end turns about the bottom
+    expect(dragPart(g, at(l.id, "a"), { x: 200, y: 200 }).legs[0]).toMatchObject({ a: { x: 300, y: 350 }, b: { x: 300, y: 150 } });
+  });
+
+  it("hangs a loose end dropped on a masterlink, drawn to scale, its length unchanged", () => {
+    const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
+    const l = addLeg(m.graph, "wire", { x: 70, y: 200 }, { x: 530, y: 200 });
+    const g = setLengths(l.graph, [l.id], 4);
+    const r = dragPart(g, at(l.id, "a"), { x: 230, y: -110 });
+    expect(r.legs[0]).toMatchObject({ length: 4, a: { node: m.id, slot: 0 } });
+    // it hangs, at the full depth of the sling's only leg, so it can be swung from here
+    expect(tip(r, l.id)).toEqual({ x: 530, y: 360 });
+    // the pointer on the masterlink counts too, though the end can't turn that far
+    expect(dragPart(g, at(l.id, "a"), { x: 180, y: -110 }, { x: 300, y: 80 }).legs[0]!.a).toEqual({ node: m.id, slot: 0 });
+    // a nudge from the keys never hangs it
+    expect(nudgePart(g, at(l.id, "a"), { x: 230, y: -110 }).legs[0]!.a).not.toHaveProperty("node");
+  });
+
+  it("moves a masterlink with the legs hung on it, and stops the lot at the edge", () => {
+    const g = client(), node = g.nodes[0]!;
+    const r = dragPart(g, { type: "node", id: node.id }, { x: 20, y: 10 });
+    expect(r.nodes[0]).toMatchObject({ x: node.x + 20, y: node.y + 10 });
+    expect(lengths(r)).toEqual(lengths(g));
+    for (const l of g.legs) expect(tip(r, l.id)).toEqual({ x: tip(g, l.id).x + 20, y: tip(g, l.id).y + 10 });
+    const far = dragPart(g, { type: "node", id: node.id }, { x: 900, y: 900 });
+    for (const l of far.legs) { expect(tip(far, l.id).x).toBeLessThanOrEqual(552); expect(tip(far, l.id).y).toBeLessThanOrEqual(462); }
+    for (const l of far.legs) expect(drawn(far, l.id)).toBeCloseTo(drawn(g, l.id), 5);
+  });
+
+  it("leaves a leg between two masterlinks where it is; moving a masterlink moves its end", () => {
+    const m1 = addNode(EMPTY_GRAPH, "masterlink", { x: 150, y: 70 });
+    const m2 = addNode(m1.graph, "masterlink", { x: 450, y: 70 });
+    const l = addLeg(m2.graph, "wire", { x: 150, y: 80 }, { x: 450, y: 80 });
+    const g = setLengths(l.graph, [l.id], 3);
+    for (const t of [leg(l.id), at(l.id, "a"), at(l.id, "b")]) expect(dragPart(g, t, { x: 50, y: 50 })).toBe(g);
+    const r = dragPart(g, { type: "node", id: m2.id }, { x: 20, y: 30 });
+    expect(tip(r, l.id)).toEqual({ x: 470, y: 136 });
+    expect(r.legs).toEqual(g.legs);
+  });
+
+  it("turns a leg lying sideways off a masterlink, so it can be brought down to hang", () => {
+    const m = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
+    const l = addLeg(m.graph, "wire", { x: 300, y: 80 }, { x: 500, y: 106 });
+    const r = dragPart(l.graph, leg(l.id), { x: -200, y: 200 });
+    expect(tip(r, l.id)).toEqual({ x: 300, y: 306 });
+  });
+});
+
+describe("Changing one length moves no other leg (#100)", () => {
+  const bottoms = (g: Graph) => g.legs.map((l) => l.b);
+  const mixed = (n: number[]) => layout({ ...SAMPLE_SPECS.altechA, lengths: n });
+
+  it("keeps the others put however short the longest leg becomes", () => {
+    const g = mixed([2, 2, 2, 8]);
+    const r = toScale(g, setLengths(g, ["l4"], 2.5));
+    expect(bottoms(r).slice(0, 3)).toEqual(bottoms(g).slice(0, 3));
+    expect(legsShrunk(g, r)).toBe(false);
+  });
+
+  it("keeps them put after legs were swung, wide or narrow", () => {
+    let g = mixed([4, 6, 6, 6]);
+    g = dragPart(g, { type: "leg", id: "l4" }, { x: 900, y: 0 });
+    g = dragPart(g, { type: "leg", id: "l1" }, { x: -900, y: 0 });
+    const r = toScale(g, setLengths(g, ["l1"], 6));
+    expect(bottoms(r).slice(1)).toEqual(bottoms(g).slice(1));
+    // legs of one length end level, even where the line would run off the side
+    expect(anchorPoint(r, r.legs[0]!.b).y).toBeCloseTo(360, -0.5);
+    expect(anchorPoint(r, r.legs[0]!.b).x).toBe(48);
+  });
+
+  it("redraws the whole sling smaller only when the leg no longer fits, and can say so", () => {
+    const g = mixed([3, 3, 3, 3]);
+    const r = toScale(g, setLengths(g, ["l4"], 6));
+    expect(legsShrunk(g, r)).toBe(true);
+    expect(legsShrunk(g, g)).toBe(false);
+    // a leg swung in under its masterlink isn't one drawn smaller
+    expect(legsShrunk(g, dragPart(g, { type: "leg", id: "l1" }, { x: 60, y: 0 }))).toBe(false);
+  });
+
+  it("steps a length 0.1 m at a time, down to 0.5 m, and starts one with none at 0.5 m", () => {
+    expect(stepLength(0.8, -0.1)).toBe(0.7);
+    expect(stepLength(2.9, 0.1)).toBe(3);
+    expect(stepLength(0.5, -0.1)).toBe(0.5);
+    expect(stepLength(0.3, -0.1)).toBe(0.3); // typed shorter: never made longer by −
+    expect(stepLength(0.3, 0.1)).toBe(0.4);
+    expect(stepLength(0, 0.1)).toBe(0.5);
   });
 });
 
@@ -355,7 +482,7 @@ describe("typing a length (#69)", () => {
 describe("Legs to scale within a sling (#70)", () => {
   /** How long a leg is drawn, anchor to anchor. */
   const drawn = (g: Graph, i: number) => { const l = g.legs[i]!; const a = anchorPoint(g, l.a), b = anchorPoint(g, l.b); return Math.hypot(b.x - a.x, b.y - a.y); };
-  const two = (lengths: number[]) => layout({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", lengths });
+  const two = (lengths: number[]) => layout({ ...SAMPLE_SPECS.altechA, legs: 2, head: "masterlink", bottoms: [end("thimble-eye"), end("thimble-eye")], lengths });
 
   it("draws Guided legs in proportion: a 3 m leg half as long as a 6 m one beside it", () => {
     const g = two([3, 6]);
@@ -385,11 +512,12 @@ describe("Legs to scale within a sling (#70)", () => {
     expect(drawn(shorter, 0)).toBeCloseTo(drawn(g, 0), 0); // both 1 m: they fill the space again
   });
 
-  it("stops a leg too short to draw to scale where its parts would touch, its number still right", () => {
+  it("keeps some rope showing on a leg too short to draw to scale, its number still right (#100)", () => {
     const g = two([10, 0.1]);
     expect(g.legs[1]!.length).toBe(0.1);
-    // a thimble eye each end, the shackle on the bottom one, and a small gap
-    expect(drawn(g, 1)).toBeCloseTo(endReach(g.legs[1]!.endA) + endReach(g.legs[1]!.endB) + 10, -0.5);
+    // a thimble eye each end and SHORT_ROPE between them, straight down
+    const l = g.legs[1]!, down = anchorPoint(g, l.b).y - anchorPoint(g, l.a).y;
+    expect(down).toBeCloseTo(endReach(l.endA) + endReach(l.endB) + SHORT_ROPE, -0.5);
   });
 
   it("leaves a leg with no length, or hung between two masterlinks, where it is", () => {

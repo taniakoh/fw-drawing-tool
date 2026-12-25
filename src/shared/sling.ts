@@ -3,7 +3,7 @@
  * Pure functions, no UI. Terms follow CONTEXT.md. Shapes carried over from the prototype (branch prototype/drawing).
  */
 
-import { PART_LISTS, ropeSizeList, variantTitle, type Shape, type Unit, type VisibleLists, type VisibleVariant } from "./parts.js";
+import { PART_LISTS, ropeSizeList, VARIANT_PARTS, variantTitle, type Shape, type Unit, type VisibleLists, type VisibleVariant } from "./parts.js";
 import { linkText, suggestLink } from "./masterlinks.js";
 
 type RopeSizeList = ReturnType<typeof ropeSizeList>;
@@ -105,11 +105,13 @@ export function withTerm(e: End, term: TermKind, rope?: RopeSpec, lists?: Fittin
   if (term !== "clipped-eye") return rest;
   return { ...rest, clips: clips ?? clipsFor(rope, lists) };
 }
-/** The clip type that goes with a rope finish: S/S 304 for stainless rope, GALVD for galv and ungalv. */
+/** The clip type that goes with a rope finish: S/S 304 for stainless rope, GALVD for any other (galv, ungalv, PVC Coated). */
 export const clipTypeFor = (finish: string) => (ropeSizeList(finish) === "stainlessWireSizes" ? "S/S 304" : "GALVD");
+/** A rope's or chain's size as a part takes it: none while none is picked (0), so it shows as missing, not as "0mm" (#95). */
+const sizeText = (mm: number) => (mm ? String(mm) : "");
 /** A new clipped eye's clips, from the rope: its finish's type and its size. */
 function clipsFor(rope?: RopeSpec, lists?: FittingLists): Clips {
-  const c: Clips = { count: (rope && clipsPerEye(rope.size)) || CLIPS_PER_EYE, type: rope ? clipTypeFor(rope.finish) : "", size: rope ? String(rope.size) : "" };
+  const c: Clips = { count: (rope && clipsPerEye(rope.size)) || CLIPS_PER_EYE, type: rope ? clipTypeFor(rope.finish) : "", size: rope ? sizeText(rope.size) : "" };
   return lists ? reflagClips(c, lists) : c;
 }
 const findClipType = (lists: FittingLists, name: string) =>
@@ -144,7 +146,7 @@ export const withClipSize = (e: End, size: string, notStock: boolean): End =>
 export function clipsFollow(e: End, from: RopeSpec, to: RopeSpec, lists?: FittingLists): End {
   if (!e.clips) return e;
   const c = e.clips;
-  const size = !c.size.trim() || c.size.trim() === String(from.size) ? String(to.size) : c.size;
+  const size = !c.size.trim() || c.size.trim() === String(from.size) ? sizeText(to.size) : c.size;
   const type = !c.typeNotStock && (!c.type.trim() || c.type === clipTypeFor(from.finish)) ? clipTypeFor(to.finish) : c.type;
   const count = c.countSet || to.size === from.size ? c.count : clipsPerEye(to.size) ?? c.count;
   if (size === c.size && type === c.type && count === c.count) return e;
@@ -191,10 +193,12 @@ export type Spec = {
   unit: "lengths" | "sets";
   /** "Different per leg" was chosen for the bottom ends and add-ons. Otherwise every leg copies leg 1. */
   bottomsPerLeg?: boolean;
+  /** With `bottomsPerLeg`: the questions put back to "Same for every leg" while another still differs per leg. */
+  sameEnds?: EndQuestion[];
   /** "Length per leg" was chosen. Otherwise every leg copies leg 1's length. */
   lengthsPerLeg?: boolean;
   /**
-   * Chain only: each leg's shortening clutch, or null for none (#56). Follows the bottom ends' same-or-per-leg switch.
+   * Chain only: each leg's shortening clutch, or null for none (#56). "Different per leg" on the bottom ends asks it per leg too.
    * Absent on FWs saved before clutches, and on wire rope.
    */
   clutches?: (Clutch | null)[];
@@ -287,7 +291,8 @@ export function reachToEdge(p: { x: number; y: number }, ux: number, uy: number)
 export const CLUTCH_LEN = 26;
 
 // Legs to scale within a sling (#70). Each sling has its own scale: its longest leg fills the space and the others
-// are drawn in proportion. Parts keep their fixed size, so a leg too short for its parts stops where they would touch.
+// are drawn in proportion. Parts keep their fixed size, so a leg too short for them is drawn longer than to scale, with
+// some rope or chain showing between them (#100); its written length is what counts.
 // A leg is scaled along its own line from its fixed end (the one on a masterlink). One hanging from a masterlink is
 // scaled by how far it hangs, so legs of one length end level, as on the paper FW.
 
@@ -295,15 +300,26 @@ export const CLUTCH_LEN = 26;
 const HANG = 290;
 /** How long a leg not hanging from a masterlink is drawn at the sling's longest length: Guided's 1-leg sling. */
 const FREE_SPAN = 460;
-/** The gap left between a leg's end parts when it is too short to draw to scale. */
+/** The least rope or chain drawn between a leg's end parts, however short the leg is (#100). */
+export const SHORT_ROPE = 40;
+/** The gap left between a leg's end parts where there is no room even for that. */
 const PARTS_GAP = 10;
+
+/** A leg on a masterlink hangs from it when it points down at least this steeply (the sine of its angle); flatter, it lies sideways. */
+export const HANGS = 0.2;
+/** Where a leg of the sling's longest length ends, hung from this masterlink: as far down as the drawing area lets it. */
+export const hangLevel = (node: GNode) => Math.min(node.y + HANG, CANVAS.height - END_MARGIN);
+/** The shortest a leg can be, its parts all but touching. One drawn to scale keeps SHORT_ROPE instead (`legReach`). */
+export const leastLength = (l: Leg) => endReach(l.endA) + endReach(l.endB) + (l.clutch ? CLUTCH_LEN : 0) + PARTS_GAP;
 
 /**
  * How a leg is drawn to scale: its fixed end, the way along its line to the end that moves (`which`), how long it is
- * drawn now, how long at the sling's longest length (`full`) and the least it can be (`least`, its parts touching).
+ * drawn now, how long at the sling's longest length (`full`) and the least it is drawn (`least`, with SHORT_ROPE showing
+ * if there is room). A hanging leg has room for that straight down, so short legs are level, and stay so when swung.
+ * `hang` is how far below its fixed end a leg on a masterlink ends at the sling's longest length; null for any other leg.
  * Null for a leg hung between two masterlinks, or one with no length drawn. A free leg moves the end `held`.
  */
-export type LegReach = { which: "a" | "b"; fixed: { x: number; y: number }; ux: number; uy: number; drawn: number; full: number; least: number };
+export type LegReach = { hang: number | null; which: "a" | "b"; fixed: { x: number; y: number }; ux: number; uy: number; drawn: number; full: number; least: number };
 export function legReach(g: Graph, l: Leg, held: "a" | "b" = "b"): LegReach | null {
   const nodeA = "node" in l.a ? l.a.node : null, nodeB = "node" in l.b ? l.b.node : null;
   if (nodeA && nodeB) return null;
@@ -313,9 +329,11 @@ export function legReach(g: Graph, l: Leg, held: "a" | "b" = "b"): LegReach | nu
   if (drawn < 1) return null;
   const ux = (free.x - fixed.x) / drawn, uy = (free.y - fixed.y) / drawn;
   const node = g.nodes.find((n) => n.id === (nodeA ?? nodeB));
-  const span = node && uy > 0.2 ? (node.y + HANG - fixed.y) / uy : FREE_SPAN;
-  const least = endReach(l.endA) + endReach(l.endB) + (l.clutch ? CLUTCH_LEN : 0) + PARTS_GAP;
-  return { which, fixed, ux, uy, drawn, full: Math.max(least, Math.min(span, reachToEdge(fixed, ux, uy))), least };
+  const span = node && uy > HANGS ? (node.y + HANG - fixed.y) / uy : FREE_SPAN;
+  const depth = node && uy > HANGS ? hangLevel(node) - fixed.y : 0;
+  const parts = leastLength(l), short = parts - PARTS_GAP + SHORT_ROPE;
+  const hang = depth > parts / 2 ? depth : null, full = Math.max(parts, Math.min(span, reachToEdge(fixed, ux, uy)));
+  return { hang, which, fixed, ux, uy, drawn, full, least: hang ? Math.max(parts, Math.min(hang, short) / uy) : Math.min(full, short) };
 }
 
 /** The scale a drawing is at, read off its longest leg with a length: the share of a leg's full reach per metre. */
@@ -323,35 +341,88 @@ export function scaleOf(g: Graph): number | null {
   let best: { length: number; s: number } | null = null;
   for (const l of g.legs) {
     const r = l.length > 0 ? legReach(g, l) : null;
-    if (r && (!best || l.length > best.length)) best = { length: l.length, s: r.drawn / (r.full * l.length) };
+    // a hanging leg is read by how far down it ends, so swinging it out to the side doesn't change the scale
+    if (r && (!best || l.length > best.length)) best = { length: l.length, s: (r.hang ? (r.drawn * r.uy) / r.hang : r.drawn / r.full) / l.length };
   }
   return best?.s ?? null;
 }
 
-/** Every leg with a length drawn at scale `s`: its free end moved along its own line, its fixed end staying put. */
-export function drawToScale(g: Graph, s: number, held: "a" | "b" = "b"): Graph {
-  return {
-    ...g,
-    legs: g.legs.map((l) => {
-      const r = l.length > 0 ? legReach(g, l, held) : null;
-      if (!r) return l;
-      const t = Math.min(r.full, Math.max(r.least, r.full * l.length * s));
-      const to = { x: Math.round(r.fixed.x + r.ux * t), y: Math.round(r.fixed.y + r.uy * t) };
-      return r.which === "a" ? { ...l, a: to } : { ...l, b: to };
-    }),
-  };
+/** How long a leg is drawn, as legs are compared: how far down a hanging one ends, or along its line. */
+const extent = (r: LegReach) => (r.hang ? r.drawn * r.uy : r.drawn);
+/** The least a leg is drawn, and how long at scale `s`, as `extent` has it. */
+const leastExtent = (r: LegReach) => (r.hang ? r.least * r.uy : r.least);
+const scaledExtent = (r: LegReach, length: number, s: number) => (r.hang ? r.hang * Math.min(1, length * s) : Math.min(r.full, r.full * length * s));
+/** Whether a leg is drawn at its least, with only SHORT_ROPE showing. One saved before that, drawn shorter still, isn't. */
+export function drawnShort(g: Graph, l: Leg): boolean {
+  const r = l.length > 0 ? legReach(g, l) : null;
+  return !!r && Math.abs(extent(r) - leastExtent(r)) <= 1;
+}
+
+/** A leg redrawn `to` long: its free end moved along its own line, its fixed end staying put. */
+function legTo(l: Leg, r: LegReach, to: number): Leg {
+  let x: number, y: number;
+  if (r.hang) {
+    // ends as far down as its length says, so legs of one length are level; at the side of the drawing area it goes straight down
+    const now = r.fixed.x + r.ux * r.drawn, right = CANVAS.width - END_MARGIN;
+    x = Math.min(Math.max(right, now, r.fixed.x), Math.max(Math.min(END_MARGIN, now, r.fixed.x), r.fixed.x + (r.ux / r.uy) * to));
+    y = r.fixed.y + to;
+  } else {
+    x = r.fixed.x + r.ux * to;
+    y = r.fixed.y + r.uy * to;
+  }
+  const at = { x: Math.round(x), y: Math.round(y) };
+  return r.which === "a" ? { ...l, a: at } : { ...l, b: at };
 }
 
 /**
- * The sling redrawn to scale after its lengths changed (`before` is how it was). It keeps the scale it was at, so
- * the leg changed grows or shrinks and the rest stay put, unless a leg would then run off the drawing or the longest
- * would fill less than half its space: then the whole sling is rescaled to fill it. A free leg moves its end `held`.
+ * Legs redrawn at scale `s`: those `changed`, or every leg with a length. A leg too short for its parts is drawn longer
+ * than to scale, so to keep a shorter leg from being drawn longer than a longer one (#100), a leg is at least as long
+ * as any shorter one has to be, and no longer than a longer one that stays put. Where its parts need more than that,
+ * the longer one is lengthened to match. Compared are legs hanging from one masterlink, or those that hang from none.
+ */
+export function drawToScale(g: Graph, s: number, held: "a" | "b" = "b", changed?: Leg[]): Graph {
+  const legs = g.legs.flatMap((l) => {
+    const r = l.length > 0 ? legReach(g, l, held) : null;
+    return r ? [{ l, r, on: r.hang ? hungOn(l) : "", moves: !changed || changed.includes(l), to: extent(r) }] : [];
+  });
+  for (const x of legs) if (x.moves) {
+    const beside = legs.filter((o) => o.on === x.on);
+    const least = Math.max(leastExtent(x.r), ...beside.filter((o) => o.l.length <= x.l.length).map((o) => leastExtent(o.r)));
+    const most = Math.min(Infinity, ...beside.filter((o) => !o.moves && o.l.length > x.l.length).map((o) => o.to));
+    x.to = Math.min(x.r.hang ?? x.r.full, Math.max(least, Math.min(most, scaledExtent(x.r, x.l.length, s))));
+  }
+  for (const o of legs) if (!o.moves) {
+    const to = Math.max(o.to, ...legs.filter((x) => x.moves && x.on === o.on && x.l.length < o.l.length).map((x) => x.to));
+    // a unit is rounding
+    if (to > o.to + 1) { o.moves = true; o.to = Math.min(o.r.hang ?? o.r.full, to); }
+  }
+  const drawn = new Map(legs.filter((x) => x.moves).map((x) => [x.l, legTo(x.l, x.r, x.to)]));
+  return { ...g, legs: g.legs.map((l) => drawn.get(l) ?? l) };
+}
+
+/** The masterlinks a leg hangs from. */
+const hungOn = (l: Leg) => [l.a, l.b].map((a) => ("node" in a ? a.node : "")).join("|");
+
+/**
+ * The sling redrawn to scale after lengths changed, or a leg was hung on a masterlink (`before` is how it was). Only
+ * those legs are redrawn, at the scale the sling was at: no other leg moves (#100). There are three exceptions. A leg
+ * that would run off the drawing rescales the whole sling to fit; when every leg changed, so there is no other leg to
+ * keep still, a sling whose longest would fill less than half its space fills it again; and a longer leg is lengthened
+ * where a short one's parts need more than it has (`drawToScale`). A free leg moves its end `held`.
  */
 export function toScale(before: Graph, after: Graph, held: "a" | "b" = "b"): Graph {
-  const longest = Math.max(0, ...after.legs.filter((l) => l.length > 0 && legReach(after, l)).map((l) => l.length));
-  if (!longest) return after;
+  const legs = after.legs.filter((l) => l.length > 0 && legReach(after, l));
+  if (!legs.length) return after;
+  const changed = legs.filter((l) => {
+    const was = before.legs.find((x) => x.id === l.id);
+    return !was || was.length !== l.length || hungOn(was) !== hungOn(l);
+  });
+  if (!changed.length) return after;
+  const longest = Math.max(...legs.map((l) => l.length));
   const s = scaleOf(before);
-  return drawToScale(after, s && s * longest <= 1.001 && s * longest >= 0.5 ? s : 1 / longest, held);
+  const fits = s && changed.every((l) => s * l.length <= 1.001) && (changed.length < legs.length || s * longest >= 0.5);
+  if (!fits) return drawToScale(after, 1 / longest, held);
+  return drawToScale(after, s, held, changed);
 }
 
 /** Lay a Guided spec out as a drawing, its legs to scale within the sling (#70). */
@@ -384,16 +455,32 @@ export function layout(s: Spec): Graph {
   return scaled({ nodes: [head], legs });
 }
 
+/**
+ * A Guided sling laid out again after an answer. Its legs stay as they were drawn unless a length, the number of legs,
+ * the masterlink or how much room a leg's parts take has changed, so an old FW keeps its drawing (#100, ADR 0003).
+ */
+export function layoutAgain(was: Graph | undefined, s: Spec): Graph {
+  const g = layout(s);
+  const drawnFrom = (x: Graph) => JSON.stringify([x.nodes.map((n) => n.kind), x.legs.map((l) => [l.id, l.length, leastLength(l), hungOn(l)])]);
+  if (!was || drawnFrom(was) !== drawnFrom(g)) return g;
+  return {
+    nodes: g.nodes.map((n, i) => ({ ...n, x: was.nodes[i]!.x, y: was.nodes[i]!.y })),
+    legs: g.legs.map((l, i) => ({ ...l, a: was.legs[i]!.a, b: was.legs[i]!.b })),
+  };
+}
+
 /** The grade every new chain leg gets: C&C only builds with alloy chain, so nobody picks one (CONTEXT.md, #46). */
 export const ALLOY = "Alloy";
 /** A chain's grade in running text: "alloy" for alloy chain, else the grade an older FW was saved with ("G80"). */
 export const gradeText = (grade: string) => (grade === ALLOY ? "alloy" : grade);
 
+/** Whether a size was picked: it is 0 until then. */
+const hasSize = (r: RopeSpec) => r.size > 0;
 /** In plain words for the materials list: "Wire rope, 16mm thick (6x36 IWRC galv)", "Chain, 16mm thick (alloy)". */
 const ropeName = (r: RopeSpec) => {
   const kind = r.material === "chain" ? [gradeText(r.grade)] : [r.construction, r.finish];
   const extra = kind.filter(Boolean).join(" ");
-  return `${r.material === "chain" ? "Chain" : "Wire rope"}, ${r.size}mm thick${extra ? ` (${extra})` : ""}`;
+  return `${r.material === "chain" ? "Chain" : "Wire rope"}, ${hasSize(r) ? `${r.size}mm thick` : "no size"}${extra ? ` (${extra})` : ""}`;
 };
 /** A part on the materials list: "Shackle 4.75T Bow Sp", "Masterlink assembly 38mm". */
 const listItem = (label: string, size: string, code: string) => [label, size ? sized(size) : "(no size)", code].filter(Boolean).join(" ");
@@ -401,7 +488,9 @@ const listItem = (label: string, size: string, code: string) => [label, size ? s
 const partText = (label: string, size: string, code: string) => [size ? sized(size) : "", label.toLowerCase(), code].filter(Boolean).join(" ");
 /** "16" → "16mm"; "4.75T" stays as typed. */
 export const sized = (size: string) => (/^\d+(\.\d+)?$/.test(size.trim()) ? `${size.trim()}mm` : size.trim());
-const metres = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} m`;
+/** A length as entered, never rounded (10.75 stays 10.75), without floating-point noise in totals (0.1 + 0.2 is 0.3). */
+const exact = (m: number) => Number(m.toPrecision(12));
+const metres = (m: number) => `${exact(m)} m`;
 
 /** Materials for one sling, multiplied by its quantity. Ferrules and thimbles are added for every eye. */
 export function materials(g: Graph, qtyText: string): MaterialLine[] {
@@ -439,15 +528,17 @@ export function materials(g: Graph, qtyText: string): MaterialLine[] {
   }
   for (const n of g.nodes) add(listItem(NODE_LABEL[n.kind], n.size, n.code), !!n.notStock);
   for (const l of g.legs) {
+    // a part that goes by the rope's size: "Stopper 16mm", or "Stopper (no size)" until the rope has one
+    const bySize = (sizedName: string, name: string) => add(hasSize(l.rope) ? sizedName : `${name} (no size)`);
     const d = l.rope.size;
     for (const e of [l.endA, l.endB]) {
       // the clutch sits below the top fitting, so it is listed between the leg's two ends
       if (e === l.endB && l.clutch && l.rope.material === "chain") add(listItem(CLUTCH_LABEL, l.clutch.size, ""), !!l.clutch.notStock);
-      if (e.term === "thimble-eye" || e.term === "clipped-eye") add(`Thimble ${d}mm (JIS)`);
-      else if (e.term === "solid-thimble") add(`Solid thimble for ${d}mm rope`);
-      else if (e.term === "closed-socket" || e.term === "open-socket") add(`${TERM_LABEL[e.term]} for ${d}mm rope`);
-      else if (e.term === "stopper") add(`Stopper ${d}mm`);
-      if (l.rope.material === "wire" && EYES.includes(e.term)) add(`Ferrule ${d}mm aluminium`);
+      if (e.term === "thimble-eye" || e.term === "clipped-eye") bySize(`Thimble ${d}mm (JIS)`, "Thimble");
+      else if (e.term === "solid-thimble") bySize(`Solid thimble for ${d}mm rope`, "Solid thimble");
+      else if (e.term === "closed-socket" || e.term === "open-socket") bySize(`${TERM_LABEL[e.term]} for ${d}mm rope`, TERM_LABEL[e.term]);
+      else if (e.term === "stopper") bySize(`Stopper ${d}mm`, "Stopper");
+      if (l.rope.material === "wire" && EYES.includes(e.term)) bySize(`Ferrule ${d}mm aluminium`, "Ferrule aluminium");
       if (e.term === "clipped-eye" && e.clips) {
         const c = e.clips;
         add(listItem(variantTitle("clip", c.type.trim() || "?"), c.size, ""), !!c.notStock || !!c.typeNotStock, c.count);
@@ -469,12 +560,12 @@ export type Fix =
 /**
  * A rule note: Check (warn), Suggestion or Note (info). Notes never block saving or printing, and never print.
  * `about` says which part of the sling it concerns, so the screen can show it beside that Guided question: "top" and
- * "bottom" are the fittings at each end, "topEnd" and "bottomEnd" the wire rope ends themselves (a clipped eye's clips).
+ * "size" is the rope or chain's own, "bottom" are the fittings at each end, "topEnd" and "bottomEnd" the wire rope ends themselves (a clipped eye's clips).
  */
 export type Advice = {
   level: "warn" | "suggest" | "info";
   text: string;
-  about: "head" | "top" | "bottom" | "topEnd" | "bottomEnd" | "clutch" | "length" | "quantity" | "terminations";
+  about: "size" | "head" | "top" | "bottom" | "topEnd" | "bottomEnd" | "clutch" | "length" | "quantity" | "terminations";
   fix?: Fix;
 };
 
@@ -502,6 +593,11 @@ export function advice(g: Graph, qtyText: string): Advice[] {
     groups.set(key, grp);
   };
 
+  // first, as the parts sized to the rope or chain take its size once it is picked
+  for (const m of ["wire", "chain"] as const) {
+    const idx = g.legs.flatMap((l, i) => (l.rope.material === m && !hasSize(l.rope) ? [i] : []));
+    if (idx.length) warn.push({ level: "warn", about: "size", text: forLegs(whichLegs(idx, total), `the ${m === "chain" ? "chain" : "wire rope"} has no size.`) });
+  }
   for (const n of g.nodes) {
     if (!n.size.trim()) warn.push({ level: "warn", about: "head", text: `The ${NODE_LABEL[n.kind].toLowerCase()} has no size.` });
     // the usual link from maker tables, while the size is blank (#63); legs of different ropes get none
@@ -551,7 +647,7 @@ export function advice(g: Graph, qtyText: string): Advice[] {
       }
       if (!size) {
         onLeg(`nosize:${which}:${e.fitting}`, i, (who) => ({ level: "warn", about: where, text: forLegs(who, `the ${part} has no size.`) }));
-      } else if (l.rope.material === "chain" && sizedInMm(e) && /^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
+      } else if (l.rope.material === "chain" && hasSize(l.rope) && sizedInMm(e) && /^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
         // Only chain fittings sized in mm are compared with the chain: shackles and hoist hooks are rated in tonnes.
         onLeg(`size:${which}:${e.fitting}:${size}:${d}`, i, (who, legIds) => ({
           level: "warn", about: where, text: forLegs(who, `the ${part} is ${sized(size)} but the chain is ${d}mm.`),
@@ -566,7 +662,7 @@ export function advice(g: Graph, qtyText: string): Advice[] {
     const size = c.size.trim();
     const d = l.rope.size;
     if (!size) onLeg("clutch:nosize", i, (who) => ({ level: "warn", about: "clutch", text: forLegs(who, "the shortening clutch has no size.") }));
-    else if (/^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
+    else if (hasSize(l.rope) && /^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
       onLeg(`clutch:size:${size}:${d}`, i, (who, legIds) => ({
         level: "warn", about: "clutch", text: forLegs(who, `the shortening clutch is ${sized(size)} but the chain is ${d}mm.`),
         fix: { label: `Make it ${d}mm`, legs: legIds, which: "clutch", set: { size: String(d) } },
@@ -582,11 +678,12 @@ export function advice(g: Graph, qtyText: string): Advice[] {
     const a = l.a;
     if (l.rope.material !== "chain" || !("node" in a) || l.endA.fitting !== "none") return;
     const node = g.nodes.find((n) => n.id === a.node);
-    const d = l.rope.size;
+    const d = hasSize(l.rope) ? String(l.rope.size) : "";
+    const lock = `${d && `${d}mm `}hammerlock`;
     onLeg(`join:${a.node}:${d}`, i, (_who, legIds) => ({
       level: "suggest", about: "top",
-      text: `Join the chain to the ${NODE_LABEL[node?.kind ?? "masterlink"].toLowerCase()} with a ${d}mm hammerlock.`,
-      fix: { label: `Add ${d}mm hammerlock`, legs: legIds, which: "a", set: { fitting: "hammerlock", fittingSize: String(d) } },
+      text: `Join the chain to the ${NODE_LABEL[node?.kind ?? "masterlink"].toLowerCase()} with a ${lock}.`,
+      fix: { label: `Add ${lock}`, legs: legIds, which: "a", set: { fitting: "hammerlock", fittingSize: d } },
     }));
   });
   for (const grp of groups.values()) {
@@ -704,10 +801,36 @@ export function withLegs(s: Spec, n: number): Spec {
   };
 }
 
+/** The questions about a leg's bottom that can differ per leg: its rope end, its fitting, its shortening clutch. */
+export type EndQuestion = "term" | "fitting" | "clutch";
+/** Whether a question is asked leg by leg. */
+export const isPerLeg = (s: Spec, q: EndQuestion) => s.legs > 1 && !!s.bottomsPerLeg && !s.sameEnds?.includes(q);
+/**
+ * Answer "Same for every leg" or "Different per leg" on one question. Different turns on for the others too, so a sling
+ * whose legs differ is asked for leg by leg. Same gives every leg leg 1's answer to this question only: what the legs
+ * have for the others is kept, and those are still asked per leg while they differ.
+ */
+export function withPerLeg(s: Spec, q: EndQuestion, on: boolean): Spec {
+  const { sameEnds, ...rest } = s;
+  const others = (sameEnds ?? []).filter((x) => x !== q);
+  if (on) return { ...rest, bottomsPerLeg: true, ...(s.bottomsPerLeg && others.length ? { sameEnds: others } : {}) };
+  const termOf = ({ term, eyeSize, clips }: End) => ({ term, ...(eyeSize ? { eyeSize } : {}), ...(clips ? { clips } : {}) });
+  const fittingOf = ({ term: _t, eyeSize: _e, clips: _c, ...fitting }: End) => fitting;
+  const first = s.bottoms[0]!;
+  const next: Spec = {
+    ...rest,
+    bottoms: q === "clutch" ? s.bottoms : s.bottoms.map((b) => (q === "term" ? { ...fittingOf(b), ...termOf(first) } : { ...fittingOf(first), ...termOf(b) })),
+    ...(q === "clutch" && s.clutches ? { clutches: s.clutches.map(() => s.clutches![0] ?? null) } : {}),
+  };
+  const match = (xs: unknown[]) => xs.every((x) => JSON.stringify(x) === JSON.stringify(xs[0]));
+  const allSame = match(next.bottoms.map(termOf)) && match(next.bottoms.map(fittingOf)) && match(next.clutches ?? []);
+  return allSame ? { ...next, bottomsPerLeg: false } : { ...next, sameEnds: [...others, q] };
+}
+
 /** Answer "Wire rope or chain?": wire starts with thimble eyes; chain with a hammerlock of the chain size at the top and clevis hooks below. */
 export function withMaterial(s: Spec, m: Material): Spec {
   if (m === s.rope.material) return s;
-  const { clutches: _, ...rest } = s;
+  const { clutches: _, sameEnds: _same, ...rest } = s;
   s = rest;
   // a shortening clutch is chain only, and chain starts without one
   if (m === "wire") return { ...s, rope: newSpec().rope, top: end("thimble-eye"), bottoms: s.bottoms.map(() => end("thimble-eye")) };
@@ -726,14 +849,15 @@ export function withRopeSize(s: Spec, size: number, lists?: FittingLists): Spec 
   const follow = (e: End): End => {
     // a fitting rated in tonnes doesn't go by the chain's size
     if (e.fitting === "none" || e.fitting === "shackle" || e.variant?.unit === "T" || (e.fittingSize !== "" && e.fittingSize !== String(s.rope.size))) return e;
-    const moved = { ...e, fittingSize: String(size) };
+    const moved = { ...e, fittingSize: sizeText(size) };
     return lists ? reflagFitting(moved, lists) : moved;
   };
   const clutches = s.clutches?.map((c) => (c ? clutchFollow(c, s.rope.size, size, lists) : c));
   return { ...s, rope: { ...s.rope, size }, top: follow(s.top), bottoms: s.bottoms.map(follow), ...(clutches ? { clutches } : {}) };
 }
 
-const ropeShort = (r: RopeSpec) => (r.material === "chain" ? `${r.size}mm ${gradeText(r.grade)} chain`.replace(/\s+/g, " ") : `${r.size}mm (${r.construction}) ${r.finish}`.trim());
+/** A missing size is a "?", as on the drawing. */
+const ropeShort = (r: RopeSpec) => (r.material === "chain" ? `${r.size || "?"}mm ${gradeText(r.grade)} chain`.replace(/\s+/g, " ") : `${r.size || "?"}mm (${r.construction}) ${r.finish}`.trim());
 /**
  * A fitting in the description line. One with a type reads part, type, size, Type code: "shackle Bow SP 4.75T Gunnebo",
  * "safety eye Bk hook 13mm". Others (and an old FW's) read as before: "16mm hammerlock + 3 link", "4.75T shackle Bow Sp".
@@ -768,6 +892,8 @@ export const variantPartOf = (f: FittingKind): "shackle" | "hook" | null => (f =
 const USUAL_SHAPE: Partial<Record<FittingKind, Shape>> = { shackle: "bow", hook: "eye", "eye-hook": "eye", "clevis-hook": "clevis", "grab-hook": "grab" };
 /** How a shackle or hook is drawn: its type's shape, else its part's usual one. Undefined for a hammerlock or link. */
 export const fittingShape = (e: Pick<End, "fitting" | "variant">): Shape | undefined => e.variant?.shape ?? USUAL_SHAPE[e.fitting];
+/** Whether an end's fitting is drawn as a hook, whose bowl hangs to one side. */
+export const isHook = (e: Pick<End, "fitting" | "variant">) => (VARIANT_PARTS.hook.shapes as (Shape | undefined)[]).includes(fittingShape(e));
 /** A fitting's name: "Shackle Bow SP", "Safety eye Bk hook", "Shackle ?" before a type is picked; "Hammerlock", or an old FW's "Eye hook". */
 export function fittingName(e: Pick<End, "fitting" | "variant">): string {
   const part = variantPartOf(e.fitting);
@@ -848,7 +974,7 @@ function clutchAt(size: string, lists?: Pick<FittingLists, "clutchSizes">): Clut
 }
 /** A clutch after the chain size changed: it follows while it was the old chain's size (or had none). */
 export function clutchFollow(c: Clutch, from: number, to: number, lists?: Pick<FittingLists, "clutchSizes">): Clutch {
-  return !c.size.trim() || c.size.trim() === String(from) ? clutchAt(String(to), lists) : c;
+  return !c.size.trim() || c.size.trim() === String(from) ? clutchAt(sizeText(to), lists) : c;
 }
 /** Which legs: one leg's index, or "all". */
 type Which = number | "all";
@@ -859,7 +985,7 @@ const onClutches = (s: Spec, which: Which, f: (c: Clutch | null, i: number) => C
 /** Put a shortening clutch on a chain leg (or all of them), at the chain's size; or take it off. Wire rope takes none. */
 export function withClutch(s: Spec, which: Which, on: boolean, lists?: Pick<FittingLists, "clutchSizes">): Spec {
   if (s.rope.material !== "chain") return s;
-  return onClutches(s, which, (c) => (!on ? null : c ?? clutchAt(String(s.rope.size), lists)));
+  return onClutches(s, which, (c) => (!on ? null : c ?? clutchAt(sizeText(s.rope.size), lists)));
 }
 /** A clutch's size, picked from the list or typed in (not stock). Legs without one stay without. */
 export function withClutchSize(s: Spec, which: Which, size: string, notStock: boolean): Spec {
@@ -867,7 +993,7 @@ export function withClutchSize(s: Spec, which: Which, size: string, notStock: bo
 }
 /** A leg's clutch, for Custom: put on at the chain's size, or resized. */
 export const clutchOnLeg = (l: Leg, lists?: Pick<FittingLists, "clutchSizes">): Leg =>
-  l.rope.material !== "chain" || l.clutch ? l : { ...l, clutch: clutchAt(String(l.rope.size), lists) };
+  l.rope.material !== "chain" || l.clutch ? l : { ...l, clutch: clutchAt(sizeText(l.rope.size), lists) };
 
 /** The clutches in the description: "13mm shortening clutch on each leg", or by leg ("leg 1 13mm shortening clutch"). */
 function clutchTexts(s: Spec): string[] {
@@ -886,7 +1012,9 @@ function clutchTexts(s: Spec): string[] {
   });
   return groups.map((g) => `${g.from === g.to ? `leg ${g.from + 1}` : `legs ${g.from + 1}-${g.to + 1}`} ${g.t}`);
 }
-const mtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
+const mtr = (m: number) => `${exact(m)} mtr`;
+/** How the description wrote a length until Dec 2026, rounded to 10 cm. Only for knowing a line saved back then. */
+const roundedMtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
 
 /**
  * A Guided sling's lengths after Custom changed its drawing's (dragging or typing a length): Guided leg i is drawn as
@@ -907,22 +1035,41 @@ export function lengthsFromGraph(s: Spec, g: Graph): Spec | null {
  * every leg had one length and still has; a line that says it twice, or not at all, is left for the requestor.
  */
 export function lineAfterLengths(text: string, from: Spec, to: Spec): string {
-  if (text === description(from)) return description(to);
+  if (isGuidedLine(text, from)) return description(to);
   const one = (x: Spec) => {
     const lens = x.lengths.slice(0, x.lengthsPerLeg ? x.legs : 1);
     return lens.length && lens.every((m) => m === lens[0]) && lens[0]! > 0 ? lens[0]! : null;
   };
   const was = one(from), now = one(to);
   if (was === null || now === null) return text;
-  const old = mtr(was);
+  const old = text.includes(mtr(was)) ? mtr(was) : roundedMtr(was);
   const at = text.indexOf(old);
   // just once, and as a whole number: "16 mtr" isn't "6 mtr"
   if (at < 0 || text.indexOf(old, at + 1) >= 0 || /[\d.]/.test(text[at - 1] ?? "")) return text;
   return text.slice(0, at) + mtr(now) + text.slice(at + old.length);
 }
 
+/**
+ * Whether a sling's line is still the one Guided wrote from these answers: as written now, with lengths rounded as
+ * before, with a missing size as "0mm" as before, or with "Alloy chain" as before 8 Dec 2026. Capitals and spaces
+ * around it don't make it the requestor's own.
+ */
+export const isGuidedLine = (text: string, s: Spec): boolean => {
+  const plain = (t: string) => t.trim().toLowerCase();
+  return [description(s), describe(s, roundedMtr)].some((line) =>
+    plain(line) === plain(text) || (!s.rope.size && plain(line.replace("?mm", "0mm")) === plain(text)));
+};
+
+/** The kind of sling a drawing shows, as it heads the drawing on the printed FW: "2-legged chain sling". Custom can mix the two. */
+export const slingKind = (g: Graph) => {
+  const has = (m: RopeSpec["material"]) => g.legs.some((l) => l.rope.material === m);
+  return `${g.legs.length}-legged ${has("wire") && has("chain") ? "wire rope and chain" : has("chain") ? "chain" : "wire rope"} sling`;
+};
+
 /** The FW description line from the Guided answers, in the words requestors write on the paper form. */
-export function description(s: Spec): string {
+export const description = (s: Spec): string => describe(s, mtr);
+
+function describe(s: Spec, lengthText: (m: number) => string): string {
   const isWire = s.rope.material === "wire";
   const bottoms = s.bottoms.slice(0, s.legs);
   const out = [`${s.legs > 1 ? `${s.legs}-leg ` : ""}${ropeShort(s.rope)}`];
@@ -950,8 +1097,8 @@ export function description(s: Spec): string {
   const lens = s.lengths.slice(0, s.legs).filter((m) => m > 0);
   const counts = new Map<number, number>();
   lens.forEach((m) => counts.set(m, (counts.get(m) ?? 0) + 1));
-  if (counts.size === 1) out.push(mtr(lens[0]!));
-  else if (counts.size > 1) out.push([...counts].map(([m, c]) => `${c} × ${mtr(m)}`).join(" + "));
+  if (counts.size === 1) out.push(lengthText(lens[0]!));
+  else if (counts.size > 1) out.push([...counts].map(([m, c]) => `${c} × ${lengthText(m)}`).join(" + "));
   return out.join(", ");
 }
 

@@ -150,7 +150,10 @@ describe("Part lists", () => {
     const db = openDb(file);
     const seeded = listParts(db).entries.length;
     expect(visibleLists(listParts(db).entries).masterlinkSizes).toEqual(['7/16"', '1/2" (13mm)', "16B7", "20B7", "22B7", "25B7", "28B7", "32B7", "38B7"]);
-    // a fresh database has everything already: the top-up finds nothing to add
+    // the constructions and finish C&C asked for in December (#99) are there from the start
+    expect(visibleLists(listParts(db).entries).constructions).toHaveLength(16);
+    expect(visibleLists(listParts(db).entries).finishes).toEqual(["galv", "ungalv", "S/S 304", "PVC Coated"]);
+    // a fresh database has everything already: the top-ups find nothing to add
     expect(listParts(db).log).toEqual([]);
     changeParts(db, { kind: "add", list: "wireSizes", value: "30" });
     // opening the same database again keeps the lists as staff left them
@@ -200,7 +203,7 @@ describe("Part lists", () => {
     const db = openDb(file);
     const after = listParts(db);
     const of = (list: string) => after.entries.filter((e) => e.list === list);
-    expect(of("finishes").map((e) => e.value)).toEqual(["galv", "ungalv", "S/S 304"]);
+    expect(of("finishes").map((e) => e.value)).toEqual(["galv", "ungalv", "S/S 304", "PVC Coated"]);
     // 16B7 comes back alongside the renamed one (the top-up can't know they are the same); 20B7 stays hidden
     expect(of("masterlinkSizes").map((e) => [e.value, e.hidden])).toEqual([
       ["16B7 Gunnebo", false], ["20B7", true], ['7/16"', false], ['1/2" (13mm)', false], ["16B7", false],
@@ -215,11 +218,52 @@ describe("Part lists", () => {
     expect(lists.shackleRatings[0]).toBe("0.5T");
     expect(after.log[0]!.text).toBe('Hid "20B7" on Masterlink sizes');
     expect(after.log.slice(1).map((l) => l.text)).toContain('Renamed "stainless" to "S/S 304" on Wire rope finishes from C&C spreadsheet V01 (Dec 2026)');
-    expect(after.log.slice(1).every((l) => l.text.endsWith("from C&C spreadsheet V01 (Dec 2026)"))).toBe(true);
+    // what came from the feedback after it (#99) says so
+    const feedback = after.log.filter((l) => l.text.endsWith("from C&C feedback (20 Dec 2026)"));
+    expect(feedback.map((l) => l.list)).toEqual(["constructions", "finishes"]);
+    expect(after.log.slice(1).filter((l) => !feedback.includes(l)).every((l) => l.text.endsWith("from C&C spreadsheet V01 (Dec 2026)"))).toBe(true);
+    expect(after.log.filter((l) => l.text.includes("35x7") || l.text.includes("PVC"))).toEqual(feedback);
 
     // staff rename a type the top-up added, then the server restarts: nothing is put back
     const bow = after.entries.find((e) => e.value === "Bow SP")!;
     changeParts(db, { kind: "rename", id: bow.id, value: "Bow screw pin" });
+    const again = listParts(openDb(file));
+    expect(again.entries).toHaveLength(after.entries.length);
+    expect(again.log).toHaveLength(after.log.length + 1);
+  });
+
+  it("adds the December feedback's constructions and PVC Coated to a database already set up, once, keeping what staff changed", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "fw-parts-")), "fw.db");
+    openDb(file);
+    // as it was before the feedback (#99): the spreadsheet's lists, topped up, then changed by staff
+    const old = new Database(file);
+    old.exec("DELETE FROM part_entries WHERE list IN ('constructions', 'finishes'); DELETE FROM meta WHERE key <> 'parts-top-up-2026-12'");
+    const put = old.prepare("INSERT INTO part_entries (list, value, hidden) VALUES (?, ?, ?)");
+    put.run("constructions", "6x24 FC", 0);
+    put.run("constructions", "6x36 IWRC galv core", 0); // renamed by staff from 6x36 IWRC
+    put.run("constructions", "6x19 FC", 1); // hidden by staff
+    put.run("constructions", "35 x 7 iwrc left hand", 0); // added by staff, written their way
+    put.run("constructions", "7x19 IWRC", 1); // added by staff, then hidden
+    for (const v of ["galv", "S/S 304"]) put.run("finishes", v, 0);
+    old.close();
+
+    const db = openDb(file);
+    const after = listParts(db);
+    const of = (list: string) => after.entries.filter((e) => e.list === list).map((e) => [e.value, e.hidden]);
+    expect(of("constructions").slice(0, 5)).toEqual([
+      ["6x24 FC", false], ["6x36 IWRC galv core", false], ["6x19 FC", true], ["35 x 7 iwrc left hand", false], ["7x19 IWRC", true],
+    ]);
+    // the ten they didn't have; 6x36 IWRC and 6x37 FC aren't put back
+    expect(of("constructions").slice(5).map(([v]) => v).sort()).toEqual([
+      "19x7 IWRC", "35x7 IWRC Right Hand", "4x39 FC", "6x12 FC", "6x19 IWRC", "6x29 IWRC", "6x31 IWRC", "6x7 FC", "7x7 IWRC", "8x26 IWRC",
+    ]);
+    expect(of("finishes")).toEqual([["galv", false], ["S/S 304", false], ["PVC Coated", false]]);
+    expect(after.log.map((l) => l.list)).toEqual(["constructions", "finishes"]);
+    expect(after.log[0]!.text).toMatch(/^Added .*"35x7 IWRC Right Hand".* to Wire rope constructions from C&C feedback \(20 Dec 2026\)$/);
+    expect(after.log[1]!.text).toBe('Added "PVC Coated" to Wire rope finishes from C&C feedback (20 Dec 2026)');
+
+    // staff rename one it added, then the server restarts: nothing is put back
+    changeParts(db, { kind: "rename", id: after.entries.find((e) => e.value === "PVC Coated")!.id, value: "PVC" });
     const again = listParts(openDb(file));
     expect(again.entries).toHaveLength(after.entries.length);
     expect(again.log).toHaveLength(after.log.length + 1);

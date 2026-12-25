@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SlingDraft } from "../../shared/fw";
-import { description, layout, SAMPLE_SPECS } from "../../shared/sling";
+import { description, layout, SAMPLE_SPECS, type Spec } from "../../shared/sling";
 import { ConfirmProvider } from "../ui/aria";
 import { SlingEditor } from "./SlingEditor";
 
@@ -12,11 +12,12 @@ import { SlingEditor } from "./SlingEditor";
 globalThis.CSS ??= {} as typeof CSS;
 CSS.escape ??= (s: string) => s.replace(/[^\w-]/g, (c) => `\\${c}`);
 
-function Harness({ start = { description: "", quantity: "" } }: { start?: SlingDraft }) {
+function Harness({ start = { description: "", quantity: "" }, line = false }: { start?: SlingDraft; line?: boolean }) {
   const [sling, setSling] = useState<SlingDraft>(start);
   return (
     <ConfirmProvider>
       <SlingEditor label="Sling A" sling={sling} onChange={setSling}>
+        {line && <input aria-label="Line" value={sling.description} onChange={(e) => setSling({ ...sling, description: e.target.value })} />}
         <p data-testid="description">{sling.description}</p>
         <p data-testid="finished">{sling.drawing?.finished ? "finished" : "not finished"}</p>
       </SlingEditor>
@@ -33,11 +34,14 @@ const pickGuided = (user: ReturnType<typeof userEvent.setup>) => user.click(scre
 const nextButton = () => screen.getByRole("button", { name: /^Next/ });
 const materialRows = () => within(screen.getByRole("region", { name: "Materials" })).getAllByRole("row").map((r) => r.textContent);
 type User = ReturnType<typeof userEvent.setup>;
-/** Type into a part list Picker and leave it: what is typed is picked (from the list, or as not stock). */
+/**
+ * Fill in a part list Picker and leave it: what is filled in is picked (from the list, or as not stock). Pasted, not
+ * typed: every key press redraws the editor and its open list, which on a busy machine took long tests past their limit.
+ */
 async function pick(user: User, name: string, text: string) {
   const box = screen.getByRole("combobox", { name });
-  await user.clear(box);
-  await user.type(box, text);
+  await user.clear(box); // this puts the cursor in it too
+  await user.paste(text);
   await user.click(document.body);
 }
 /** Click Next, keeping every answer, until the named question (or the Finish button) shows. */
@@ -155,7 +159,8 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     await user.click(screen.getByRole("button", { name: "Different per leg" }));
     for (const i of [1, 2]) {
       await pick(user, `Leg ${i} type`, "Clevis grab hook");
-      await user.type(screen.getByLabelText(`Leg ${i} type code`), "(LHS)");
+      await user.click(screen.getByLabelText(`Leg ${i} type code`));
+      await user.paste("(LHS)"); // the hammerlock's code above is typed key by key
     }
     for (const i of [3, 4]) await pick(user, `Leg ${i} type`, "Safety clevis Bk hook");
     expect(screen.queryByText(/has no type/)).toBeNull();
@@ -183,7 +188,7 @@ describe("Guided drawing of a 4-leg chain sling (Altech B)", () => {
     expect(screen.getByTestId("description").textContent).toBe(
       "4-leg 16mm alloy chain, 38mm masterlink assembly, 16mm hammerlock + 3 link, legs 1-2 clevis grab hook 16mm (LHS), legs 3-4 safety clevis Bk hook 16mm, 6 mtr",
     );
-  });
+  }, 60_000); // about 30 clicks and entries in one test: well inside the usual limit, but not on a busy machine
 });
 
 describe("Starting a sling", () => {
@@ -365,6 +370,51 @@ describe("Change answers", () => {
     expect(screen.getByRole("button", { name: /^Next/ })).toBeTruthy();
     expect(screen.getByTestId("finished").textContent).toBe("finished");
     expect(screen.getByTestId("description").textContent).toBe(description({ ...singmar, lengths: singmar.lengths.map(() => 5) }));
+  });
+
+  it("keeps a description Guided wrote up to date when it was saved with its length rounded", async () => {
+    const user = userEvent.setup();
+    const spec = { ...SAMPLE_SPECS.singmar, lengths: [10.75] };
+    const saved = description(spec).replace(/[\d.]+ mtr$/, "10.8 mtr");
+    render(<Harness start={{ description: saved, quantity: "2 lengths", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(screen.getByRole("button", { name: "Step 7: Length" }));
+    await user.clear(screen.getByLabelText("Finished length in metres"));
+    await user.type(screen.getByLabelText("Finished length in metres"), "5");
+    expect(screen.getByTestId("description").textContent).toMatch(/, 5 mtr$/);
+  });
+
+  it("keeps a description Guided wrote up to date when a stray space was typed after it (#95)", async () => {
+    const user = userEvent.setup();
+    const spec = SAMPLE_SPECS.singmar;
+    render(<Harness start={{ description: `${description(spec)} `, quantity: "2 lengths", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(screen.getByRole("button", { name: /^Step 3:/ }));
+    await pick(user, "Size", "24");
+    expect(screen.getByTestId("description").textContent).toMatch(/^24mm /);
+  });
+
+  it("keeps a line typed after Finish through Start again and a second Finish (#95)", async () => {
+    const user = userEvent.setup();
+    const spec = SAMPLE_SPECS.singmar;
+    render(<Harness line start={{ description: description(spec), quantity: "2 lengths", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await nextUntil(user, "Finish");
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+    await user.clear(screen.getByLabelText("Line"));
+    await user.type(screen.getByLabelText("Line"), "Tag in red");
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    await user.click(screen.getByRole("button", { name: "Start again" }));
+    await user.click(await screen.findByRole("button", { name: "Clear drawing" }));
+    await pickGuided(user);
+    // the new sling starts at the first question, with nothing answered yet
+    expect(screen.getByRole("heading", { name: "How many legs?" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: /^Step 3:/ }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "2 legs" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    await nextUntil(user, "Finish");
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+    expect(screen.getByTestId("description").textContent).toBe("Tag in red");
   });
 
   it("keeps a hand-written description while answers change", async () => {
@@ -853,5 +903,81 @@ describe("shortening clutches in Guided (#56)", () => {
     await user.click(screen.getByRole("button", { name: /Wire rope/ }));
     await nextUntil(user, "Finish");
     expect(screen.queryByRole("button", { name: /Clutch/ })).toBeNull();
+  });
+});
+
+describe("A finished sling with no size", () => {
+  it("shows a Check when its rope is changed to chain and no size is picked, and the Check goes to Size", async () => {
+    const user = userEvent.setup();
+    const spec = SAMPLE_SPECS.altechA;
+    render(<Harness start={{ description: description(spec), quantity: "2 sets", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(screen.getByRole("button", { name: "Step 2: Wire or chain" }));
+    await user.click(screen.getByRole("button", { name: /^Chain/ }));
+    await user.click(screen.getByRole("button", { name: "Step 9: Quantity" }));
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+    expect(screen.getByText("Legs 1-4: the chain has no size.")).toBeTruthy();
+    expect(materialRows()[0]).toContain("Chain, no size (alloy)");
+    await user.click(screen.getByRole("button", { name: "Go to Size" }));
+    expect(screen.getByRole("heading", { name: "Chain size" })).toBeTruthy();
+    await pick(user, "Size", "13");
+    expect(screen.queryByText("Legs 1-4: the chain has no size.")).toBeNull();
+  });
+});
+
+describe("Same for every leg", () => {
+  const perLegOn = (on: boolean) => screen.getByRole("button", { name: "Different per leg" }).getAttribute("aria-pressed") === String(on);
+  const step = (user: User, name: RegExp) => user.click(screen.getByRole("button", { name }));
+  const open = async (user: User, spec: Spec) => {
+    render(<Harness start={{ description: description(spec), quantity: "1 set", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+  };
+  const value = (label: string) => (screen.getByLabelText(label) as HTMLSelectElement).value;
+
+  it("on Add-ons keeps the bottom ends that differ per leg, and the other way round", async () => {
+    const user = userEvent.setup();
+    await open(user, SAMPLE_SPECS.altechA);
+    await step(user, /^Step 6: Bottom end/);
+    await user.click(screen.getByRole("button", { name: "Different per leg" }));
+    await user.selectOptions(screen.getByLabelText("Leg 2 bottom end"), "soft-eye");
+    await user.type(screen.getByLabelText("Leg 2 eye size in mm"), "300");
+    await step(user, /^Step 7: Add-ons/);
+    await user.selectOptions(screen.getByLabelText("Leg 3 fitting"), "none");
+    await user.click(screen.getByRole("button", { name: "Same for every leg" }));
+    expect(perLegOn(false)).toBe(true);
+
+    await step(user, /^Step 6: Bottom end/);
+    expect(perLegOn(true)).toBe(true);
+    expect([1, 2, 3, 4].map((n) => value(`Leg ${n} bottom end`))).toEqual(["thimble-eye", "soft-eye", "thimble-eye", "thimble-eye"]);
+    expect(value("Leg 2 eye size in mm")).toBe("300");
+
+    // the other way: Add-ons differ again, then Bottom end goes back to the same
+    await step(user, /^Step 7: Add-ons/);
+    await user.click(screen.getByRole("button", { name: "Different per leg" }));
+    expect([1, 2, 3, 4].map((n) => value(`Leg ${n} fitting`))).toEqual(["shackle", "shackle", "shackle", "shackle"]);
+    await user.selectOptions(screen.getByLabelText("Leg 4 fitting"), "none");
+    await step(user, /^Step 6: Bottom end/);
+    await user.click(screen.getByRole("button", { name: "Same for every leg" }));
+    await step(user, /^Step 7: Add-ons/);
+    expect([1, 2, 3, 4].map((n) => value(`Leg ${n} fitting`))).toEqual(["shackle", "shackle", "shackle", "none"]);
+  });
+
+  it("on Ends keeps a shortening clutch on leg 1 only", async () => {
+    const user = userEvent.setup();
+    await open(user, { ...SAMPLE_SPECS.altechB, clutches: [{ size: "16" }, null, null, null] });
+    await step(user, /^Step 7: Ends/);
+    await user.click(screen.getByRole("button", { name: "Same for every leg" }));
+    await step(user, /^Step 6: Clutch/);
+    expect([1, 2, 3, 4].map((n) => value(`Leg ${n} shortening clutch`))).toEqual(["yes", "no", "no", "no"]);
+  });
+
+  it("asks every question once again when nothing differs any more", async () => {
+    const user = userEvent.setup();
+    await open(user, SAMPLE_SPECS.altechA);
+    await step(user, /^Step 6: Bottom end/);
+    await user.click(screen.getByRole("button", { name: "Different per leg" }));
+    await user.click(screen.getByRole("button", { name: "Same for every leg" }));
+    await step(user, /^Step 7: Add-ons/);
+    expect(perLegOn(false)).toBe(true);
   });
 });

@@ -3,9 +3,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, layout, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
-  WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withRope, withRopeSize, withTerm,
-  type Advice, type End, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
+  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, isGuidedLine, isPerLeg, layout, layoutAgain, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
+  WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withPerLeg, withRope, withRopeSize, withTerm,
+  type Advice, type End, type EndQuestion, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
 import { useConfirm } from "../ui/aria";
 import { Icon } from "../ui/Icon";
@@ -155,7 +155,7 @@ function PerLegClutches({ spec, onChange }: { spec: Spec; onChange: (s: Spec) =>
             <select aria-label={`Leg ${i + 1} shortening clutch`} value={c ? "yes" : "no"} onChange={(x) => onChange(withClutch(spec, i, x.target.value === "yes", lists))}>
               <option value="no">No</option><option value="yes">Yes</option>
             </select>
-            {c ? <PartPicker hideLabel list="clutchSizes" label={`Leg ${i + 1} clutch size`} value={c.size} notStock={c.notStock} placeholder={String(spec.rope.size)}
+            {c ? <PartPicker hideLabel list="clutchSizes" label={`Leg ${i + 1} clutch size`} value={c.size} notStock={c.notStock} placeholder={String(spec.rope.size || "")}
               onChange={(v, n) => onChange(withClutchSize(spec, i, v, n))} /> : <span />}
           </div>
         );
@@ -219,6 +219,7 @@ function SameOrPerLeg({ perLeg, onChange, same = "Same for every leg", per = "Di
 /** Which Guided question a rule note sits beside. */
 function stepOf(a: Advice, chain: boolean): StepId {
   switch (a.about) {
+    case "size": return "size";
     case "head": return "top";
     case "top": return chain ? "join" : "top";
     case "bottom": return chain ? "ends" : "addons";
@@ -355,19 +356,18 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const spec = drawing ? drawing.spec ?? null : startSpec(sling.quantity);
   const steps = spec ? stepsFor(spec) : [];
   const step = Math.max(0, steps.indexOf(stepId));
-  /** Whether Finish may rewrite the description, decided when Guided starts or reopens: yes if it was empty or still the
-   *  text Guided wrote. A hand-written one is kept. Unknown (null) after a reload mid-Guided: then only an empty one is filled. */
-  const autoDesc = useRef<boolean | null>(null);
+  /** Whether Guided may write the description: only while it is empty or still what Guided wrote from these answers. A typed one is kept (#95). */
+  const autoDesc = !sling.description.trim() || (!!drawing?.spec && isGuidedLine(sling.description, drawing.spec));
   const reachedIdx = Math.max(step, reached);
   const cur = steps[step];
 
   const save = (s: Spec, finished: boolean, extra: Partial<SlingDraft> = {}) =>
-    onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layout(s), finished } });
+    onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layoutAgain(drawing?.source === "guided" ? drawing.graph : undefined, s), finished } });
   const { lists } = usePartLists();
   const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) => {
     if (cur && !picked.has(cur)) setPicked(new Set(picked).add(cur));
     // While changing a finished sling, a description Guided wrote follows the answers, as Finish would leave it
-    const desc = changing && autoDesc.current && !("description" in extra) ? { description: description(s) } : {};
+    const desc = changing && autoDesc && !("description" in extra) ? { description: description(s) } : {};
     save(s, drawing?.finished ?? false, { ...desc, ...extra });
   };
   const goTo = (id: StepId, s: Spec) => {
@@ -389,12 +389,12 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
       return;
     }
     const fixed = fixSpec(spec, fix);
-    const autoText = drawing.finished && sling.description === description(spec);
+    const autoText = drawing.finished && isGuidedLine(sling.description, spec);
     setSpec(fixed, autoText ? { description: description(fixed) } : {});
   };
   const finish = () => {
     if (!spec) return;
-    save(spec, true, autoDesc.current || !sling.description.trim() ? { description: description(spec) } : {});
+    save(spec, true, autoDesc ? { description: description(spec) } : {});
     setChanging(false);
   };
   /** Reopen Guided without starting over: every step stays ticked and clickable. Lands on `at`, else the first open Check's step, else Legs. */
@@ -411,7 +411,6 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     }
     const chain = spec.rope.material === "chain";
     const check = notes.find((n) => n.level === "warn" && n.about !== "quantity");
-    autoDesc.current = !sling.description.trim() || sling.description === description(spec);
     // Every answer was given, so none shows as "Usual"
     setPicked(new Set(stepsFor(spec)));
     setStepId(at ?? (check ? stepOf(check, chain) : "legs"));
@@ -427,9 +426,11 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     return { name: stepName(id, spec), go: () => void changeAnswers(id) };
   };
 
+  /** Dropping the drawing drops the line Guided wrote for it too, or it would print beside the next drawing (#95). A typed line stays. */
+  const lineDropped: Partial<SlingDraft> = drawing?.spec && isGuidedLine(sling.description, drawing.spec) ? { description: "" } : {};
   /** A blank Custom drawing: from the start screen, or Guided's "Other shape". */
   const startCustom = () => {
-    onChange({ ...sling, drawing: { source: "custom", spec: null, graph: EMPTY_GRAPH, finished: false } });
+    onChange({ ...sling, ...lineDropped, drawing: { source: "custom", spec: null, graph: EMPTY_GRAPH, finished: false } });
     setEditing(true);
     setChanging(false);
   };
@@ -447,7 +448,12 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   const startAgain = async () => {
     const ok = await confirm({ title: `Start ${label} again?`, body: "The drawing is cleared and you choose Guided or Custom again. Saved versions keep it.", confirm: "Clear drawing", danger: true });
     if (!ok) return;
-    onChange({ ...sling, drawing: null });
+    onChange({ ...sling, ...lineDropped, drawing: null });
+    // Guided starts from its first question, with nothing answered yet
+    setStepId("legs");
+    setReached(0);
+    setPicked(new Set());
+    setTried(new Set());
     setMethod(null);
     setEditing(false);
     setChanging(false);
@@ -508,13 +514,12 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const usual = step === reachedIdx && !picked.has(cur);
     const chain = spec.rope.material === "chain";
     const multi = spec.legs > 1;
-    const perLeg = !!spec.bottomsPerLeg && multi;
+    /** Which part of the legs' bottoms this question asks about, and whether it asks leg by leg. */
+    const about: EndQuestion = cur === "bottomEnd" ? "term" : cur === "clutch" ? "clutch" : "fitting";
+    const perLeg = isPerLeg(spec, about);
     const setBottoms = (f: (e: End, i: number) => End) => setSpec({ ...spec, bottoms: spec.bottoms.map(f) });
-    // Back to the same for every leg: leg 1's bottom end, and its shortening clutch, go to every leg.
-    const setPerLeg = (on: boolean) => setSpec({
-      ...spec, bottomsPerLeg: on, bottoms: on ? spec.bottoms : spec.bottoms.map(() => spec.bottoms[0]!),
-      ...(spec.clutches && !on ? { clutches: spec.clutches.map(() => spec.clutches![0] ?? null) } : {}),
-    });
+    // Same for every leg changes this question's answers only
+    const setPerLeg = (on: boolean) => setSpec(withPerLeg(spec, about, on));
     // Another kind of fitting takes its size from another list, so whether it is stock is worked out again.
     const pickFitting = (e: End, f: FittingKind): End => withFitting(e, f, chain ? spec.rope.size : undefined, lists);
     const ns = (f: "size" | "construction" | "finish" | "grade") => !!spec.rope.notStock?.includes(f);
@@ -630,7 +635,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                 </Choices>
                 {spec.clutches?.[0] && (
                   <div className="guided__fields guided__fields--after">
-                    <PartPicker list="clutchSizes" label="Clutch size" value={spec.clutches[0].size} notStock={spec.clutches[0].notStock} placeholder={String(spec.rope.size)}
+                    <PartPicker list="clutchSizes" label="Clutch size" value={spec.clutches[0].size} notStock={spec.clutches[0].notStock} placeholder={String(spec.rope.size || "")}
                       onChange={(v, n) => setSpec(withClutchSize(spec, "all", v, n))} />
                   </div>
                 )}

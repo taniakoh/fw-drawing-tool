@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-11T01:12:11.234Z",
+  "generatedAt": "2026-12-24T04:06:13.246Z",
   "title": "Design System: FW drawing tool",
   "extensions": {
     "colorMeta": {
@@ -82,16 +82,16 @@
       "cc-ground": {
         "role": "neutral",
         "displayName": "Workbench Ground",
-        "canonical": "#f6f9fd",
+        "canonical": "#eef0f3",
         "tonalRamp": [
           "#1d2633",
-          "#3a4656",
-          "#5b6879",
-          "#8996a8",
-          "#b8c4d4",
-          "#dde5ef",
-          "#eef3f9",
-          "#f6f9fd"
+          "#3c434e",
+          "#59626e",
+          "#858d98",
+          "#adb4bd",
+          "#c3c9d1",
+          "#e1e4e9",
+          "#eef0f3"
         ]
       },
       "cc-card": {
@@ -100,12 +100,12 @@
         "canonical": "#ffffff",
         "tonalRamp": [
           "#1d2633",
-          "#3a4656",
-          "#5b6879",
-          "#8996a8",
-          "#b8c4d4",
-          "#dde5ef",
-          "#f6f9fd",
+          "#3c434e",
+          "#59626e",
+          "#858d98",
+          "#adb4bd",
+          "#c3c9d1",
+          "#eef0f3",
           "#ffffff"
         ]
       },
@@ -127,61 +127,61 @@
       "cc-ink-2": {
         "role": "neutral",
         "displayName": "Ink 2",
-        "canonical": "#4a5666",
+        "canonical": "#59626e",
         "tonalRamp": [
-          "#151a21",
-          "#2a333f",
-          "#4a5666",
-          "#66717f",
-          "#8790a0",
-          "#adb5c1",
-          "#d5dae1",
-          "#f1f3f6"
+          "#171b21",
+          "#2d343d",
+          "#434b56",
+          "#59626e",
+          "#7d8590",
+          "#a5acb6",
+          "#d3d7dd",
+          "#f1f3f5"
         ]
       },
       "disabled-ink": {
         "role": "neutral",
         "displayName": "Disabled Ink",
-        "canonical": "#6f7b8b",
+        "canonical": "#56616f",
         "tonalRamp": [
-          "#1c2129",
-          "#353d48",
-          "#4f5967",
-          "#6f7b8b",
-          "#8d97a5",
-          "#b0b8c3",
-          "#d6dbe2",
-          "#f1f3f6"
+          "#161a20",
+          "#2b323b",
+          "#414a56",
+          "#56616f",
+          "#7b8591",
+          "#a4acb6",
+          "#d2d7dd",
+          "#f1f3f5"
         ]
       },
       "cc-line": {
         "role": "neutral",
         "displayName": "Line",
-        "canonical": "#d6dfeb",
+        "canonical": "#e1e4e9",
         "tonalRamp": [
-          "#26303d",
-          "#46546a",
-          "#6c7d96",
-          "#97a8bf",
-          "#bcc9da",
-          "#d6dfeb",
-          "#e8eef5",
-          "#f6f9fd"
+          "#1d2633",
+          "#3c434e",
+          "#59626e",
+          "#858d98",
+          "#adb4bd",
+          "#c3c9d1",
+          "#e1e4e9",
+          "#f6f7f9"
         ]
       },
       "cc-line-strong": {
         "role": "neutral",
         "displayName": "Line Strong",
-        "canonical": "#a9bbd2",
+        "canonical": "#c3c9d1",
         "tonalRamp": [
-          "#1f2a3a",
-          "#3c4e67",
-          "#5f7593",
-          "#839ab6",
-          "#a9bbd2",
-          "#c6d3e3",
-          "#e1e8f1",
-          "#f4f7fb"
+          "#1d2633",
+          "#3c434e",
+          "#59626e",
+          "#858d98",
+          "#a5acb6",
+          "#c3c9d1",
+          "#e1e4e9",
+          "#f6f7f9"
         ]
       },
       "tag-neutral": {
@@ -370,9 +370,13 @@
         "displayName": "Headline",
         "purpose": "Page titles (FW list, Part lists); 20px under 600px."
       },
+      "ask": {
+        "displayName": "Guided Question",
+        "purpose": "The Guided question: the one thing to answer on screen."
+      },
       "question": {
         "displayName": "Question",
-        "purpose": "The Guided question and the selected sling's name in its head."
+        "purpose": "The selected sling's name in its head, and panel titles."
       },
       "tag-label": {
         "displayName": "Tag Label",
@@ -432,9 +436,14 @@
         "purpose": "Background, border and colour changes on buttons, chips and inputs."
       },
       {
+        "name": "surface-ease",
+        "value": "0.15s cubic-bezier(0.2, 0.9, 0.25, 1)",
+        "purpose": "Answer cards, sling strip cards and the step row."
+      },
+      {
         "name": "press",
         "value": "transform scale(0.96), 0.15s ease-out",
-        "purpose": "Pressed buttons, icon buttons and chips."
+        "purpose": "Pressed buttons, icon buttons, chips and answer cards; the wide sling strip cards scale to 0.98."
       }
     ],
     "breakpoints": [
@@ -448,7 +457,7 @@
       },
       {
         "name": "workspace",
-        "value": "900px (editor fills exactly one window from here up)"
+        "value": "900px wide or 700px tall (editor fills at least one window from here up)"
       },
       {
         "name": "custom-panel",
@@ -460,7 +469,7 @@
       },
       {
         "name": "page-max",
-        "value": "1560px (page column; bars align their contents to it)"
+        "value": "1560px (page column; bars align their contents to it); the FW editor grows to 88vw, up to 1920px"
       }
     ]
   },
@@ -495,23 +504,23 @@
       "refersTo": "toggle-chip-on",
       "description": "Test ticks: the word, then a real checkbox.",
       "html": "<label class=\"ds-chip\"><span>MOM Test</span><input type=\"checkbox\" checked></label>",
-      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px 0 12px; border: 1.5px solid #c3c9d1; border-radius: 8px; background: #fff; font-family: Poppins, system-ui, sans-serif; font-size: 14px; font-weight: 500; color: #1d2633; cursor: pointer; transition: background 0.15s ease-out, border-color 0.15s ease-out; } .ds-chip input { width: 20px; height: 20px; accent-color: #003da5; } .ds-chip:has(input:checked) { background: #eaf5ff; border-color: #003da5; color: #003da5; }"
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px 0 12px; border: 1.5px solid #c3c9d1; border-radius: 8px; background: #fff; font-family: Poppins, system-ui, sans-serif; font-size: 14px; font-weight: 500; color: #1d2633; cursor: pointer; transition: background 0.15s ease-out, border-color 0.15s ease-out; } .ds-chip:hover { border-color: #003da5; } .ds-chip:active { transform: scale(0.96); } .ds-chip:has(input:focus-visible) { outline: 3px solid #003da5; outline-offset: 2px; } .ds-chip input { width: 20px; height: 20px; accent-color: #003da5; } .ds-chip:has(input:checked) { background: #eaf5ff; border-color: #003da5; color: #003da5; }"
     },
     {
       "name": "Sling Tag",
       "kind": "card",
       "refersTo": "sling-tag",
       "description": "Signature: white card, 48px head with the sling name, outlined WIRE/CHAIN badge, stamped spec line and a green Drawn tick.",
-      "html": "<article class=\"ds-tag\"><header class=\"ds-tag__head\"><span class=\"ds-tag__item\">Chain</span><span class=\"ds-tag__stamp\">16mm Alloy</span><span class=\"ds-tag__stamp\">4 legs</span><span class=\"ds-tag__stamp\">Qty 1 set</span><span class=\"ds-tag__done\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\"><path d=\"M3.5 8.5 6.5 11.5 12.5 4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Drawn</span></header><div class=\"ds-tag__body\">Drawing, materials and notes</div></article>",
-      "css": ".ds-tag { background: #fff; border: 1px solid #e1e4e9; border-radius: 12px; overflow: clip; font-family: Poppins, system-ui, sans-serif; color: #1d2633; } .ds-tag__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 48px; padding: 0 18px; border-bottom: 1px solid #e1e4e9; } .ds-tag__item { font-size: 11.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 9px; border-radius: 4px; border: 1.5px solid currentColor; color: #003da5; } .ds-tag__stamp { color: #59626e; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; } .ds-tag__stamp:not(:last-of-type)::after { content: \"·\"; margin-left: 12px; opacity: 0.5; } .ds-tag__done { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: #1d7a46; font-size: 13px; font-weight: 600; } .ds-tag__body { padding: 16px 18px; color: #59626e; }"
+      "html": "<article class=\"ds-tag\"><header class=\"ds-tag__head\"><b class=\"ds-tag__label\">Sling A</b><span class=\"ds-tag__item\">Chain</span><span class=\"ds-tag__stamp\">16mm Alloy</span><span class=\"ds-tag__stamp\">4 legs</span><span class=\"ds-tag__stamp\">Qty 1 set</span><span class=\"ds-tag__done\"><svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\"><path d=\"M3.5 8.5 6.5 11.5 12.5 4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Drawn</span></header><div class=\"ds-tag__body\">Drawing, materials and notes</div></article>",
+      "css": ".ds-tag { background: #fff; border: 1px solid #e1e4e9; border-radius: 12px; overflow: clip; font-family: Poppins, system-ui, sans-serif; color: #1d2633; } .ds-tag__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 48px; padding: 8px 18px; box-sizing: border-box; border-bottom: 1px solid #e1e4e9; } .ds-tag__label { font-size: 16px; font-weight: 600; } .ds-tag__item { font-size: 11.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 9px; border-radius: 4px; border: 1.5px solid currentColor; color: #003da5; } .ds-tag__stamp { color: #59626e; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; } .ds-tag__stamp:has(+ .ds-tag__stamp)::after { content: \"·\"; margin-left: 12px; opacity: 0.5; } .ds-tag__done { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: #1d7a46; font-size: 13px; font-weight: 600; } .ds-tag__body { padding: 16px 18px; color: #59626e; }"
     },
     {
       "name": "Choice Card",
       "kind": "custom",
       "refersTo": "choice-card",
-      "description": "Guided answers: a blue line glyph over the word; selected is Pale with a 2px blue border.",
-      "html": "<div class=\"ds-choices\"><button class=\"ds-choice\">2 legs</button><button class=\"ds-choice is-on\" aria-pressed=\"true\">4 legs</button></div>",
-      "css": ".ds-choices { display: grid; grid-template-columns: repeat(2, minmax(140px, 1fr)); gap: 10px; } .ds-choice { min-height: 96px; padding: 14px 16px; border-radius: 12px; border: 1.5px solid #c3c9d1; background: #fff; font-family: Poppins, system-ui, sans-serif; font-size: 15px; font-weight: 600; color: #1d2633; cursor: pointer; transition: background 0.15s ease-out, border-color 0.15s ease-out; } .ds-choice:hover { border-color: #003da5; background: #eaf5ff; } .ds-choice.is-on { border: 2px solid #003da5; background: #eaf5ff; color: #003da5; } .ds-choice:focus-visible { outline: 3px solid #003da5; outline-offset: 2px; }"
+      "description": "Guided answers: a blue line drawing centred over the word; hover is the blue border only, selected is Pale with a 2px blue border.",
+      "html": "<div class=\"ds-choices\"><button class=\"ds-choice\" aria-pressed=\"false\"><span class=\"ds-choice__glyph\"><svg viewBox=\"0 0 132 72\" width=\"132\" height=\"72\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><ellipse cx=\"66\" cy=\"11\" rx=\"6\" ry=\"8\"/><path d=\"M66 19 40 62\"/><circle cx=\"40\" cy=\"65\" r=\"3\"/><path d=\"M66 19 92 62\"/><circle cx=\"92\" cy=\"65\" r=\"3\"/></svg></span>2 legs</button><button class=\"ds-choice is-on\" aria-pressed=\"true\"><span class=\"ds-choice__glyph\"><svg viewBox=\"0 0 132 72\" width=\"132\" height=\"72\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><ellipse cx=\"66\" cy=\"11\" rx=\"6\" ry=\"8\"/><path d=\"M66 19 24 62\"/><circle cx=\"24\" cy=\"65\" r=\"3\"/><path d=\"M66 19 52 62\"/><circle cx=\"52\" cy=\"65\" r=\"3\"/><path d=\"M66 19 80 62\"/><circle cx=\"80\" cy=\"65\" r=\"3\"/><path d=\"M66 19 108 62\"/><circle cx=\"108\" cy=\"65\" r=\"3\"/></svg></span>4 legs</button></div>",
+      "css": ".ds-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .ds-choice { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; text-align: center; min-height: 128px; padding: 18px 14px 16px; border-radius: 12px; border: 1.5px solid #c3c9d1; background: #fff; font-family: Poppins, system-ui, sans-serif; font-size: 15px; font-weight: 600; color: #1d2633; cursor: pointer; transition: border-color 0.15s cubic-bezier(0.2, 0.9, 0.25, 1), background-color 0.15s cubic-bezier(0.2, 0.9, 0.25, 1), color 0.15s cubic-bezier(0.2, 0.9, 0.25, 1), transform 0.15s cubic-bezier(0.2, 0.9, 0.25, 1); } .ds-choice__glyph { display: grid; place-items: center; height: 72px; max-width: 100%; line-height: 0; color: #003da5; } .ds-choice__glyph svg { max-width: 100%; } .ds-choice:hover { border-color: #003da5; } .ds-choice:active { transform: scale(0.96); } .ds-choice.is-on { border: 2px solid #003da5; padding: 17.5px 13.5px 15.5px; background: #eaf5ff; color: #003da5; } .ds-choice:focus-visible { outline: 3px solid #003da5; outline-offset: 2px; }"
     },
     {
       "name": "Rule Notes",
@@ -525,9 +534,9 @@
       "name": "Sling Strip Card",
       "kind": "custom",
       "refersTo": "card",
-      "description": "One 260px card per sling at the bottom of the FW; the selected one is Pale with a blue ring.",
-      "html": "<button class=\"ds-scard is-on\"><span class=\"ds-scard__head\"><b>Sling A</b><span class=\"ds-scard__ok\">Drawn</span></span><span class=\"ds-scard__line\">16mm 6x36 IWRC · 4 legs · 2 m</span></button>",
-      "css": ".ds-scard { width: 260px; display: grid; padding: 6px 10px; text-align: left; background: #fff; border: 1px solid #e1e4e9; border-radius: 12px; font-family: Poppins, system-ui, sans-serif; color: #1d2633; cursor: pointer; } .ds-scard.is-on { border-color: #003da5; box-shadow: inset 0 0 0 1px #003da5; background: #eaf5ff; } .ds-scard__head { display: flex; justify-content: space-between; font-size: 14px; } .ds-scard__ok { font-size: 11.5px; font-weight: 600; color: #1d7a46; } .ds-scard__line { font-size: 13px; color: #59626e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+      "description": "One card per sling at the bottom of the FW, 220px growing to 300px: name and small WIRE/CHAIN tag, then size, legs, length and quantity. Only an unfinished sling adds a status word; the selected one is Pale with a blue ring.",
+      "html": "<button class=\"ds-scard is-on\"><span class=\"ds-scard__head\"><b>Sling A</b><span class=\"ds-scard__item\">Wire</span></span><span class=\"ds-scard__fact\">16mm · 4-leg · 2 m<span class=\"ds-scard__qty\"> · ×2 sets</span></span></button>",
+      "css": ".ds-scard { box-sizing: border-box; width: 100%; min-width: 220px; max-width: 300px; display: grid; padding: 6px 10px; text-align: left; background: #fff; border: 1px solid #e1e4e9; border-radius: 12px; font-family: Poppins, system-ui, sans-serif; color: #1d2633; cursor: pointer; transition: border-color 0.15s cubic-bezier(0.2, 0.9, 0.25, 1), background-color 0.15s cubic-bezier(0.2, 0.9, 0.25, 1), transform 0.15s cubic-bezier(0.2, 0.9, 0.25, 1); } .ds-scard:hover { border-color: #c3c9d1; } .ds-scard:active { transform: scale(0.98); } .ds-scard:focus-visible { outline: 3px solid #003da5; outline-offset: 2px; } .ds-scard.is-on { border-color: #003da5; box-shadow: inset 0 0 0 1px #003da5; background: #eaf5ff; } .ds-scard__head { display: flex; align-items: center; gap: 8px; font-size: 14px; } .ds-scard__head b { font-weight: 600; } .ds-scard__item { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; line-height: 16px; text-transform: uppercase; padding: 0 6px; border: 1px solid currentColor; border-radius: 3px; color: #0a5d93; } .ds-scard__fact { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-scard__qty { font-weight: 500; color: #59626e; }"
     },
     {
       "name": "Top Bar",
@@ -585,5 +594,10 @@
       "**Don't** load fonts or assets from a CDN.",
       "**Don't** tell wire from chain by colour alone: the badge always says WIRE or CHAIN."
     ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "9625ec1d95d9bd372d6cd38f4f58b26e7aaef14ad59126a076d993d2745e85cf"
   }
 }
