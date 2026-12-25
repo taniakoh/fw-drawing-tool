@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import { Hono } from "hono";
 import { materialRows, materialsPage, materialsWorkbook } from "./materialsFeed.js";
 import type { Db } from "./repo.js";
@@ -41,6 +42,8 @@ export function api(db: Db) {
     // The link goes to the address the workbook was downloaded from; behind staging's tunnel that is https.
     const url = new URL(c.req.url);
     if (c.req.header("x-forwarded-proto") === "https") url.protocol = "https:";
+    // "localhost" is a different computer for everyone the file is passed to, so the link names this one.
+    if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) url.hostname = hostname();
     const page = `${url.origin}${url.pathname.replace(/\.xlsx$/, "")}`;
     return c.body(new Uint8Array(materialsWorkbook(materialRows(db), page)), 200, {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

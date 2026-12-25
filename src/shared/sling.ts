@@ -481,17 +481,15 @@ export const gradeText = (grade: string) => (grade === ALLOY ? "alloy" : grade);
 
 /** Whether a size was picked: it is 0 until then. */
 const hasSize = (r: RopeSpec) => r.size > 0;
-/** In plain words for the materials list: "Wire rope, 16mm thick (6x36 IWRC galv)", "Chain, 16mm thick (alloy)". */
-const ropeName = (r: RopeSpec) => {
-  const kind = r.material === "chain" ? [gradeText(r.grade)] : [r.construction, r.finish];
-  const extra = kind.filter(Boolean).join(" ");
-  return `${r.material === "chain" ? "Chain" : "Wire rope"}, ${hasSize(r) ? `${r.size}mm thick` : "no size"}${extra ? ` (${extra})` : ""}`;
-};
-/** A rope or chain without its size: "Wire rope (6x36 IWRC galv)", "Chain (alloy)". */
-const ropeKind = (r: RopeSpec) => {
+/** "Wire rope" or "Chain", then `size`, then what it is made of. */
+const ropeText = (r: RopeSpec, size: string) => {
   const extra = (r.material === "chain" ? [gradeText(r.grade)] : [r.construction, r.finish]).filter(Boolean).join(" ");
-  return `${r.material === "chain" ? "Chain" : "Wire rope"}${extra ? ` (${extra})` : ""}`;
+  return `${r.material === "chain" ? "Chain" : "Wire rope"}${size}${extra ? ` (${extra})` : ""}`;
 };
+/** In plain words for the materials list: "Wire rope, 16mm thick (6x36 IWRC galv)", "Chain, 16mm thick (alloy)". */
+const ropeName = (r: RopeSpec) => ropeText(r, `, ${hasSize(r) ? `${r.size}mm thick` : "no size"}`);
+/** A rope or chain without its size: "Wire rope (6x36 IWRC galv)", "Chain (alloy)". */
+const ropeKind = (r: RopeSpec) => ropeText(r, "");
 /** A part on the materials list: "Shackle 4.75T Bow Sp", "Masterlink assembly 38mm". */
 const listItem = (label: string, size: string, code: string) => [label, size ? sized(size) : "(no size)", code].filter(Boolean).join(" ");
 /** A part in the description line: "4.75T shackle Bow Sp", "38mm masterlink assembly". */
@@ -502,13 +500,19 @@ export const sized = (size: string) => (/^\d+(\.\d+)?$/.test(size.trim()) ? `${s
 const exact = (m: number) => Number(m.toPrecision(12));
 const metres = (m: number) => `${exact(m)} m`;
 
+/** How many slings a quantity asks for: 2 for "2 sets", null when it doesn't say (the materials then count one). */
+export const slingCount = (qtyText: string): number | null => {
+  const n = parseInt(qtyText, 10);
+  return n > 0 ? n : null;
+};
+
 /** Materials for one sling, multiplied by its quantity, as the screen shows them. */
 export const materials = (g: Graph, qtyText: string): MaterialLine[] =>
   materialItems(g, qtyText).map(({ item, qty, note, notStock }) => ({ item, qty, ...(note ? { note } : {}), ...(notStock ? { notStock } : {}) }));
 
 /** Materials for one sling, multiplied by its quantity. Ferrules and thimbles are added for every eye. */
 export function materialItems(g: Graph, qtyText: string): MaterialItem[] {
-  const qty = Math.max(1, parseInt(qtyText, 10) || 1);
+  const qty = slingCount(qtyText) ?? 1;
   const lines: MaterialItem[] = [];
   /** The parts, counted by how the screen names them. */
   const count = new Map<string, { n: number; name: string; size: string; noType?: boolean }>();
@@ -551,15 +555,17 @@ export function materialItems(g: Graph, qtyText: string): MaterialItem[] {
   for (const n of g.nodes) addPart(NODE_LABEL[n.kind], n.size, n.code, !!n.notStock);
   for (const l of g.legs) {
     // a part that goes by the rope's size: "Stopper 16mm", or "Stopper (no size)" until the rope has one
-    const bySize = (sizedName: string, name: string, listed = name) =>
-      add(hasSize(l.rope) ? sizedName : `${name} (no size)`, { name: listed, size: hasSize(l.rope) ? `${l.rope.size}mm` : "" });
     const d = l.rope.size;
+    const bySize = (sizedName: string, name: string, { listed = name, size = `${d}mm` } = {}) =>
+      add(hasSize(l.rope) ? sizedName : `${name} (no size)`, { name: listed, size: hasSize(l.rope) ? size : "" });
+    // sockets have numbers of their own, so a bare "16mm" could be read as the socket's
+    const forRope = { size: `for ${d}mm rope` };
     for (const e of [l.endA, l.endB]) {
       // the clutch sits below the top fitting, so it is listed between the leg's two ends
       if (e === l.endB && l.clutch && l.rope.material === "chain") addPart(CLUTCH_LABEL, l.clutch.size, "", !!l.clutch.notStock);
-      if (e.term === "thimble-eye" || e.term === "clipped-eye") bySize(`Thimble ${d}mm (JIS)`, "Thimble", "Thimble (JIS)");
-      else if (e.term === "solid-thimble") bySize(`Solid thimble for ${d}mm rope`, "Solid thimble");
-      else if (e.term === "closed-socket" || e.term === "open-socket") bySize(`${TERM_LABEL[e.term]} for ${d}mm rope`, TERM_LABEL[e.term]);
+      if (e.term === "thimble-eye" || e.term === "clipped-eye") bySize(`Thimble ${d}mm (JIS)`, "Thimble", { listed: "Thimble (JIS)" });
+      else if (e.term === "solid-thimble") bySize(`Solid thimble for ${d}mm rope`, "Solid thimble", forRope);
+      else if (e.term === "closed-socket" || e.term === "open-socket") bySize(`${TERM_LABEL[e.term]} for ${d}mm rope`, TERM_LABEL[e.term], forRope);
       else if (e.term === "stopper") bySize(`Stopper ${d}mm`, "Stopper");
       if (l.rope.material === "wire" && EYES.includes(e.term)) bySize(`Ferrule ${d}mm aluminium`, "Ferrule aluminium");
       if (e.term === "clipped-eye" && e.clips) {

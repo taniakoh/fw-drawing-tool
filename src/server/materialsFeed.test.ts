@@ -1,9 +1,12 @@
+import { hostname } from "node:os";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { emptyFw, type FwData, type SlingDraft } from "../shared/fw.js";
 import { layout, materials, SAMPLE_SPECS, type Spec } from "../shared/sling.js";
 import { api } from "./app.js";
 import { MATERIAL_COLUMNS, materialRows } from "./materialsFeed.js";
-import { createFw, deleteFw, openDb, saveFw } from "./repo.js";
+import { createFw, deleteFw, openDb, revertFw, saveFw } from "./repo.js";
+import { fwVersions } from "./schema.js";
 
 const drawn = (spec: Spec, quantity: string): SlingDraft => ({ description: "", quantity, drawing: { source: "guided", spec, graph: layout(spec), finished: true } });
 const fw = (doNo: string, customer: string, slings: SlingDraft[]): FwData => ({ ...emptyFw("2026-12-25"), doNo, customer, slings });
@@ -55,6 +58,53 @@ describe("the materials of every saved FW (#97)", () => {
     ]);
   });
 
+  it("follows an FW through an edit and a revert, always matching the list on screen", () => {
+    const db = openDb(":memory:");
+    expect(rowsOf(db)).toEqual([]);
+    const { id } = createFw(db, fw("1", "X", [drawn(singmar, "2 lengths")]));
+    const shown = (spec: Spec, qty: string) => materials(layout(spec), qty).map((l) => parseFloat(l.qty));
+    const now = () => ({ version: rowsOf(db)[0]!.Version, amounts: rowsOf(db).map((r) => r.Quantity) });
+    saveFw(db, id, fw("1", "X", [drawn(altechB, "3 sets")]));
+    expect(now()).toEqual({ version: 2, amounts: shown(altechB, "3 sets") });
+    revertFw(db, id, 1);
+    expect(now()).toEqual({ version: 3, amounts: shown(singmar, "2 lengths") });
+  });
+
+  it("lists a Custom sling's parts even with no legs, and flags one saved without Done", () => {
+    const db = openDb(":memory:");
+    const custom = (finished: boolean, graph = layout(altechB)): SlingDraft => ({ description: "", quantity: "1 set", drawing: { source: "custom", spec: null, graph, finished } });
+    const noLegs = { ...layout(altechB), legs: [] };
+    createFw(db, fw("1", "X", [custom(true, noLegs), custom(false, noLegs), custom(true, { nodes: [], legs: [] }), custom(false)]));
+    const rows = rowsOf(db);
+    const of = (l: string) => rows.filter((r) => r.Sling === l);
+    expect(of("A").map((r) => [r.Item, r.Quantity, r.Flag])).toEqual([["Masterlink assembly", 1, ""]]);
+    expect(of("B").map((r) => [r.Item, r.Quantity, r.Flag])).toEqual([["Masterlink assembly", 1, "Drawing not finished"]]);
+    expect(of("C").map((r) => [r.Item, r.Flag])).toEqual([["", "No finished drawing"]]);
+    expect(of("D")).toHaveLength(materials(layout(altechB), "1 set").length);
+    expect(of("D").every((r) => r.Flag === "Drawing not finished")).toBe(true);
+  });
+
+  it("gives an FW it can't read one row saying so, and still lists the others", () => {
+    const db = openDb(":memory:");
+    createFw(db, fw("1", "Good", [drawn(singmar, "1 length")]));
+    for (const data of ["{}", "not JSON", '{"slings":[{"quantity":"1","drawing":{"source":"custom","finished":true}}]}']) {
+      const bad = createFw(db, fw("2", "Bad", [drawn(singmar, "1 length")]));
+      db.update(fwVersions).set({ data }).where(eq(fwVersions.fwId, bad.id)).run();
+      const rows = rowsOf(db);
+      expect(rows.filter((r) => r.Customer === "Good")).toHaveLength(3);
+      expect(rows.filter((r) => r.FW === `FW-${bad.id}`).map((r) => [r["D/O No."], r.Item, r.Flag])).toEqual([["2", "", "This FW can't be read: its materials are missing here"]]);
+    }
+  });
+
+  it("says which size is the rope's and not the part's own", () => {
+    const db = openDb(":memory:");
+    const g = layout(singmar);
+    g.legs = [{ ...g.legs[0]!, endA: { ...g.legs[0]!.endA, term: "closed-socket" }, endB: { ...g.legs[0]!.endB, term: "solid-thimble" } }];
+    createFw(db, fw("1", "X", [{ description: "", quantity: "1", drawing: { source: "custom", spec: null, graph: g, finished: true } }]));
+    const sizes = rowsOf(db).filter((r) => /socket|Solid/.test(String(r.Item))).map((r) => r.Size);
+    expect(sizes).toEqual(["for 20mm rope", "for 20mm rope"]);
+  });
+
   it("says so when a sling has no finished drawing, instead of leaving it out", () => {
     const db = openDb(":memory:");
     createFw(db, fw("1", "X", [
@@ -92,6 +142,13 @@ describe("the page and workbook Excel reads", () => {
     expect(file).toContain("11/2208");
     // Excel refuses to refresh a query whose range name is hidden
     expect(file).not.toContain('hidden="1"');
+  });
+
+  it("names this computer in the link when downloaded from localhost, so the file works on others", async () => {
+    for (const host of ["localhost", "127.0.0.1", "[::1]"]) {
+      const res = await app().request(`http://${host}:8787/materials.xlsx`);
+      expect(Buffer.from(await res.arrayBuffer()).toString("utf8")).toContain(`url="http://${hostname().toLowerCase()}:8787/materials"`);
+    }
   });
 
   it("links by https when staging's tunnel says the visitor came by https", async () => {

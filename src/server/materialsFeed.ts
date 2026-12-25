@@ -1,11 +1,11 @@
 import { and, desc, eq } from "drizzle-orm";
-import { unfinishedSlings, type FwData } from "../shared/fw.js";
-import { materialItems, type MaterialItem } from "../shared/sling.js";
+import { slingLetter, type FwData, type SlingDraft } from "../shared/fw.js";
+import { materialItems, slingCount, type MaterialItem } from "../shared/sling.js";
 import { escapeXml, linkedWorkbook, REFRESH_MINUTES, type Cell, type Column } from "./linkedWorkbook.js";
 import type { Db } from "./repo.js";
 import { fws, fwVersions } from "./schema.js";
 
-/** The columns of the linked Excel sheet (#97). Staff's formulas go by their place, so add new ones at the end. */
+/** The columns of the linked Excel sheet. Staff's formulas go by their place, so add new ones at the end (ADR 0004). */
 export const MATERIAL_COLUMNS: Column[] = [
   { name: "FW", width: 9 },
   { name: "Version", width: 8, numeric: true },
@@ -20,15 +20,22 @@ export const MATERIAL_COLUMNS: Column[] = [
 ];
 
 /** What to look at before drawing the item from stock: "Not on list, no size". */
-function flagOf(m: MaterialItem, quantity: string): string {
+function flagOf(m: MaterialItem, { drawing, quantity }: SlingDraft): string {
   const flags = [
-    m.notStock && "not on list", m.noType && "no type", m.size === "" && "no size", m.noLength && "no length",
-    !(parseInt(quantity, 10) > 0) && "no sling quantity (counted as 1)",
+    !drawing?.finished && "drawing not finished", m.notStock && "not on list", m.noType && "no type", m.size === "" && "no size", m.noLength && "no length",
+    slingCount(quantity) === null && "no sling quantity (counted as 1)",
   ].filter(Boolean).join(", ");
   return flags.charAt(0).toUpperCase() + flags.slice(1);
 }
 
-/** The Materials list of every saved FW's latest version, newest FW first: a row per item of each sling. */
+/** What to list for a sling: nothing until Guided is finished. A Custom drawing counts as it stands, as it prints. */
+const itemsOf = ({ drawing: d, quantity }: SlingDraft): MaterialItem[] =>
+  d && (d.source !== "guided" || d.finished) ? materialItems(d.graph, quantity) : [];
+
+/**
+ * The Materials list of every saved FW's latest version, newest FW first: a row per item of each sling. An FW that
+ * can't be read gets one row saying so, so it never holds up the others.
+ */
 export function materialRows(db: Db): Cell[][] {
   const saved = db
     .select({ id: fws.id, version: fws.currentVersion, doNo: fws.doNo, customer: fws.customer, data: fwVersions.data })
@@ -37,13 +44,17 @@ export function materialRows(db: Db): Cell[][] {
     .orderBy(desc(fws.id))
     .all();
   return saved.flatMap((f) => {
-    const { slings } = JSON.parse(f.data) as FwData;
-    const unfinished = unfinishedSlings(slings);
-    return slings.flatMap((s, i) => {
-      const about = [`FW-${f.id}`, f.version, f.doNo, f.customer, String.fromCharCode(65 + i)];
-      if (!s.drawing || unfinished.includes(i)) return [[...about, "", "", null, "", "No finished drawing"]];
-      return materialItems(s.drawing.graph, s.quantity).map((m) => [...about, m.name, m.size, m.amount, m.unit, flagOf(m, s.quantity)]);
-    });
+    const about = [`FW-${f.id}`, f.version, f.doNo, f.customer];
+    const onlyFlag = (sling: string, flag: string): Cell[] => [...about, sling, "", "", null, "", flag];
+    try {
+      return (JSON.parse(f.data) as FwData).slings.flatMap((s, i) => {
+        const items = itemsOf(s);
+        if (!items.length) return [onlyFlag(slingLetter(i), "No finished drawing")];
+        return items.map((m) => [...about, slingLetter(i), m.name, m.size, m.amount, m.unit, flagOf(m, s)]);
+      });
+    } catch {
+      return [onlyFlag("", "This FW can't be read: its materials are missing here")];
+    }
   });
 }
 
@@ -65,7 +76,9 @@ export const materialsWorkbook = (rows: Cell[][], url: string) => linkedWorkbook
     `It updates when you open this file, every ${REFRESH_MINUTES} minutes while it is open, and when you click Data > Refresh All.`,
     "If Excel shows a yellow bar when you open the file, click Enable Editing, then Enable Content. Until then the rows don't update.",
     "Don't type on the Materials sheet, or beside its rows: the next update writes over it, and rows move when FWs are added.",
-    "Add your own sheets for notes and formulas. Updates never touch them.",
+    "Add your own sheets for notes and formulas. Updates never write on them.",
+    "In formulas, look rows up by their FW number, for example with SUMIFS. Don't point at one cell, such as =Materials!C2: after the next update that row may belong to another FW.",
     "It works only where this computer can reach the FW tool. If it can't, the last rows stay.",
+    "If it never updates on this computer, open the FW tool here in a browser and download the file again.",
   ],
 });
