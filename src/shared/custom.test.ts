@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, dropEnd, EMPTY_GRAPH, endAt, endUnder, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, outView, atOut, atIn, zoomPercent, zoomTo, pullEnd } from "./custom.js";
+import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, dropEnd, EMPTY_GRAPH, endAt, endUnder, fitView, moveEnd, moveNode, nudgeLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, widenView, outView, atOut, atIn, zoomPercent, zoomTo, pullEnd } from "./custom.js";
 import { anchorPoint, end, endReach, layout, legReach, materials, SAMPLE_SPECS, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
@@ -181,6 +181,19 @@ describe("Custom drawing view", () => {
     expect(z.x + z.w / 2).toBeCloseTo(200);
     // a level past the limits stops at them
     expect(zoomTo(WHOLE, 10, 600).w).toBeCloseTo(outView(WHOLE.w / WHOLE.h).w);
+  });
+});
+
+describe("The room kept for the details panel", () => {
+  it("shows more on the right at the same scale, from the same left edge", () => {
+    const v = { x: -40, y: 2, w: 700, h: 440 };
+    const wide = widenView(v, 750, 300);
+    expect(wide).toMatchObject({ x: -40, y: 2, h: 440 });
+    expect(wide.w).toBeCloseTo(980);
+    expect(zoomPercent(wide, 1050)).toBe(zoomPercent(v, 750));
+    // no room to add, or no layout yet: the view as it is
+    expect(widenView(v, 750, 0)).toEqual(v);
+    expect(widenView(v, 0, 300)).toEqual(v);
   });
 });
 

@@ -53,6 +53,12 @@ export interface FwSummary {
   updatedAt: string;
 }
 
+/** A row on the FW list. */
+export interface FwListRow extends FwSummary {
+  /** The required-by date in the current version ("2026-09-17"), or "" if none was keyed in. */
+  requiredBy: string;
+}
+
 export interface FwVersionInfo {
   version: number;
   savedAt: string;

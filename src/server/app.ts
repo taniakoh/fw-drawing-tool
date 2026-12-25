@@ -8,7 +8,10 @@ export function api(db: Db) {
   const app = new Hono();
   const idOf = (s: string) => Number.parseInt(s, 10);
 
-  app.get("/fws", (c) => c.json(listFws(db, c.req.query("q") ?? "")));
+  app.get("/fws", (c) => {
+    const limit = idOf(c.req.query("limit") ?? "");
+    return c.json(listFws(db, c.req.query("q") ?? "", limit > 0 ? limit : undefined));
+  });
   app.post("/fws", async (c) => c.json(createFw(db, await c.req.json<FwData>()), 201));
   app.get("/fws/:id", (c) => {
     const fw = getFw(db, idOf(c.req.param("id")));

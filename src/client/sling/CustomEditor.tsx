@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
   addLeg, addNode, CANVAS, stretchEnd, defaultSpot, dragLength, dropEnd, endAt, endUnder, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, moveNode, pullEnd,
-  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, zoomPercent, zoomTo, zoomView,
+  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, widenView, zoomPercent, zoomTo, zoomView,
   type LengthHandle, type Point, type Target, type View,
 } from "../../shared/custom";
 import {
@@ -123,6 +123,11 @@ function CarryGlyph({ tool }: { tool: Tool }) {
   }
 }
 
+/** What the details panel takes from the drawing's width: its column and the gap beside it (.cust--details in sling.css). */
+const PANEL_ROOM = 280 + 16;
+/** On a narrow screen the panel opens below the drawing instead, and takes none of its width (sling.css). */
+const PANEL_BELOW = "(max-width: 1100px)";
+
 /** The zoom levels the zoom menu offers besides Fit. (Out past about 90% the drawing area is already whole on a laptop.) */
 const ZOOM_STEPS = [100, 200, 400];
 
@@ -179,6 +184,8 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const svgRef = useRef<SVGSVGElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const selected = exists(g, sel) ? sel : null;
+  /** What the details panel shows; it is open only while there is something. */
+  const details = selected && !holding ? selected : null;
 
   /**
    * Undo and redo. Each edit is a step, except that edits in one group make one step between them: a whole drag, or
@@ -206,13 +213,29 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const canUndo = hist.current.past.length > 0;
   const canRedo = hist.current.future.length > 0;
 
-  /** The part of the drawing on screen. Fit shows the whole sling; zoom and pan move about it. */
+  /**
+   * The part of the drawing on screen, in the width the drawing has with the details panel open. With the panel closed
+   * the drawing also shows PANEL_ROOM more on the right, so the panel opens over spare room: nothing moves, and nothing
+   * fitted on screen is hidden. Fit shows the whole sling; zoom and pan move about it.
+   */
   const [view, setView] = useState<View>(WHOLE);
   const pan = useRef<{ x: number; y: number; view: View; scale: number; moved: boolean; to?: View } | null>(null);
   const [panning, setPanning] = useState(false);
-  /** The drawing's width on screen, for the zoom level (100% is a drawing unit to a pixel). Without layout (tests), the drawing's own width. */
-  const [screenW, setScreenW] = useState(0);
-  const pxW = screenW || CANVAS.width;
+  /** The view's width on screen, for the zoom level (100% is a drawing unit to a pixel), and whether the panel opens beside it. Without layout (tests), the drawing's own width. */
+  const [area, setArea] = useState({ w: 0, beside: false });
+  const pxW = area.w || CANVAS.width;
+  /** The view's size on screen: the drawing's, less the room kept for the panel while it is closed. */
+  const measure = (svg: SVGSVGElement) => {
+    const r = svg.getBoundingClientRect();
+    const beside = typeof matchMedia === "function" && !matchMedia(PANEL_BELOW).matches;
+    const room = beside && !rootRef.current?.classList.contains("cust--details") ? PANEL_ROOM : 0;
+    return { w: Math.max(0, r.width - room), h: r.height, beside };
+  };
+  /** What the drawing shows of the view: with the panel closed, the room kept for it as well. */
+  const viewBoxOf = (v: View) => {
+    const b = widenView(v, area.w, area.beside && !details ? PANEL_ROOM : 0);
+    return `${b.x} ${b.y} ${b.w} ${b.h}`;
+  };
   /** Can the view be zoomed to this level, within the zoom's limits? (A level past them is greyed in the menu.) */
   const canZoomTo = (percent: number) => {
     const w = (pxW * 100) / percent;
@@ -220,16 +243,16 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   };
   const fit = () => {
     const svg = svgRef.current;
-    const r = svg?.getBoundingClientRect();
-    const aspect = r && r.width && r.height ? r.width / r.height : CANVAS.width / CANVAS.height;
+    const r = svg && measure(svg);
+    const aspect = r && r.w && r.h ? r.w / r.h : CANVAS.width / CANVAS.height;
     const content = svg?.querySelector<SVGGElement>(".pd-content");
     const drawn = g.nodes.length > 0 || g.legs.length > 0;
     const b = drawn && typeof content?.getBBox === "function" ? content.getBBox() : null;
     setView(fitView(b && { x: b.x, y: b.y, w: b.width, h: b.height }, aspect));
-    if (r) { lastRect.current = r; setScreenW(r.width); }
+    if (r) { lastArea.current = r; setArea({ w: r.w, beside: r.beside }); }
   };
-  /** The drawing area's size the view was last set for; a resize scales the view from it. */
-  const lastRect = useRef<DOMRect | null>(null);
+  /** The size on screen the view was last set for; a resize scales the view from it. */
+  const lastArea = useRef<{ w: number; h: number } | null>(null);
   // Custom opens fitted to the sling and scrolled into view.
   useLayoutEffect(() => {
     fit();
@@ -251,21 +274,21 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const r = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     return { x: r.x, y: r.y };
   };
-  // When the drawing area changes size (the details panel opening beside it, the window resized) the drawing keeps its
-  // size and place: the view grows or shrinks from its top-left corner, so nothing moves under the pointer.
+  // When the window is resized the drawing keeps its size, and stays on the drawing area. The details panel opening
+  // or closing isn't a resize: `measure` gives the same size either way, so the view is left alone.
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg || typeof ResizeObserver === "undefined") return;
-    lastRect.current ??= svg.getBoundingClientRect();
+    lastArea.current ??= measure(svg);
     const ro = new ResizeObserver(() => {
-      const r = svg.getBoundingClientRect();
-      const last = lastRect.current;
-      if (last && last.width && last.height && r.width && r.height && (r.width !== last.width || r.height !== last.height)) {
-        const kw = r.width / last.width, kh = r.height / last.height;
+      const r = measure(svg);
+      const last = lastArea.current;
+      if (last && last.w && last.h && r.w && r.h && (Math.abs(r.w - last.w) > 0.5 || Math.abs(r.h - last.h) > 0.5)) {
+        const kw = r.w / last.w, kh = r.h / last.h;
         setView((v) => clampView({ ...v, w: v.w * kw, h: v.h * kh }));
       }
-      lastRect.current = r;
-      setScreenW(r.width);
+      lastArea.current = r;
+      setArea((a) => (a.w === r.w && a.beside === r.beside ? a : { w: r.w, beside: r.beside }));
     });
     ro.observe(svg);
     return () => ro.disconnect();
@@ -482,7 +505,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       // the view is written straight onto the drawing while panning, and kept when the pan ends: no redraw per move
       if (p0.scale) {
         p0.to = clampView({ ...p0.view, x: p0.view.x - dx / p0.scale, y: p0.view.y - dy / p0.scale });
-        svgRef.current?.setAttribute("viewBox", `${p0.to.x} ${p0.to.y} ${p0.to.w} ${p0.to.h}`);
+        svgRef.current?.setAttribute("viewBox", viewBoxOf(p0.to));
       }
       return;
     }
@@ -738,7 +761,6 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     return () => document.removeEventListener("keydown", onKey);
   });
 
-  const details = selected && !holding ? selected : null;
   const node = selected?.type === "node" ? g.nodes.find((n) => n.id === selected.id) : undefined;
   const leg = selected && selected.type !== "node" ? g.legs.find((l) => l.id === selected.id) : undefined;
   const legNo = leg ? g.legs.indexOf(leg) + 1 : 0;
@@ -788,7 +810,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
         </PartGroup>
       </nav>
 
-      <div className="cust__canvas">
+      <div className="cust__main">
         <div className="cust__bar">
           {notice
             ? <p className="cust__hint is-warn" key={notice.n}>{notice.text}</p>
@@ -806,7 +828,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           <Button variant="quiet" onClick={onStartAgain}>Start again</Button>
           <Button variant="primary" onClick={onDone}>{doneLabel}</Button>
         </div>
-        <SlingSvg graph={g} selected={selected} onItemDown={onItemDown} onLength={onLength} svgRef={svgRef} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+        <SlingSvg graph={g} selected={selected} onItemDown={onItemDown} onLength={onLength} svgRef={svgRef} viewBox={viewBoxOf(view)}
           backdrop={<rect x={0} y={0} width={CANVAS.width} height={CANVAS.height} className="cust__area" />}
           svgProps={{
             className: `pd-svg pd-svg--edit${tool ? " is-placing" : ""}${panning ? " is-panning" : ""}`,

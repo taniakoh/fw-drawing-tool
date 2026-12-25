@@ -285,6 +285,7 @@
   .list-find input.search { margin: 0; }
   .list-failed { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .list-failed p { margin: 0; }
+  .list-more { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 16px 0; font-size: var(--t-control); }
   .unsaved, .saved-flag { transition: opacity 0.15s var(--ease-out); @starting-style { opacity: 0; } }
   .unsaved { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-label); font-weight: 600; color: var(--cc-warn-ink); white-space: nowrap; }
   .unsaved::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e0a100; }
@@ -386,6 +387,13 @@
     .page.editor .sheet { grid-template-rows: minmax(0, 1fr) auto; }
   }
 
+  /* a drawing or materials list taller than the screen scrolls under the strip, so the other slings are always in reach.
+     Not in Guided, whose Back / Next bar has that place. */
+  @media (min-width: 900px) {
+    .page.editor:not(:has(.sling.is-active .guided)) .sling-strip { position: sticky; bottom: 0; z-index: 10; margin-inline: -6px; padding: 8px 6px; background: var(--cc-ground); }
+    .page.editor:not(:has(.guided)) { padding-bottom: 8px; }
+  }
+
   /* slim strip: label inline, one short card per sling */
   .sling-strip { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; }
   .sling-strip__row { display: flex; gap: 10px; overflow-x: auto; padding: 6px; margin: -4px; } /* room for the focus ring, which overflow would clip */
@@ -431,7 +439,8 @@
     h1 { font-size: 20px; }
     .fw-bar .staging, .fw-bar__cust { display: none; }
     .fw-bar__do { flex-shrink: 1; min-width: 5em; overflow: hidden; text-overflow: ellipsis; }
-    table.list th:nth-child(3), table.list td:nth-child(3) { display: none; }
+    /* a phone has no room for the version and last saved */
+    table.list :is(th, td):is(:nth-child(4), :nth-child(5)) { display: none; }
     table.list th, table.list td { padding: 14px 12px; }
   }
 }

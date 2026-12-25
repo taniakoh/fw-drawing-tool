@@ -198,9 +198,9 @@
 
 /* Custom drawing: parts list | drawing | details (only while something is selected). Screen only. */
 @media screen {
-  .cust { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; align-items: start; min-height: 0; }
+  .cust { display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 10px 16px; align-items: start; min-height: 0; }
   .cust--details { grid-template-columns: 210px minmax(0, 1fr) 280px; }
-  .cust__parts { display: grid; gap: 14px; align-content: start; max-height: calc(100dvh - 250px); overflow-y: auto; scrollbar-width: thin; padding-right: 4px; }
+  .cust__parts { grid-row: 1 / span 2; display: grid; gap: 14px; align-content: start; max-height: calc(100dvh - 250px); overflow-y: auto; scrollbar-width: thin; padding-right: 4px; }
   .cust__group { display: grid; gap: 2px; }
   .cust__group-title, .cust__end legend {
     margin: 0 0 4px; padding: 0; font-size: var(--t-caps); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-ink-2);
@@ -216,12 +216,18 @@
   .cust-part__glyph * { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   @media (hover: hover) and (pointer: fine) { .cust-part:hover { background: var(--cc-ground); } .cust-part[aria-pressed="true"]:hover { background: var(--cc-pale); } }
 
-  .cust__canvas { display: grid; gap: 10px; min-width: 0; }
-  .cust__bar { display: flex; align-items: center; gap: 10px; }
+  /* the bar runs over the drawing and the details panel, so the panel opening never narrows it: a hint wrapping onto more lines would push the drawing down */
+  .cust__main { display: contents; }
+  .cust__bar { grid-column: 2 / -1; min-width: 0; display: flex; align-items: center; gap: 10px; }
   .cust__bar > .ui-btn { flex-shrink: 0; white-space: nowrap; }
   .cust__hint { margin: 0 auto 0 0; font-size: var(--t-label); color: var(--cc-ink-2); min-height: 1.4em; }
   /* As tall as the screen allows: the view keeps its shape inside it, so a tall sling and a wide one both fit. */
-  .cust .pd-svg--edit { background: var(--cc-ground); border: 1px solid var(--cc-line); border-radius: var(--r-card); height: max(360px, calc(100dvh - 276px)); touch-action: none; }
+  .cust .pd-svg--edit { grid-column: 2; min-width: 0; background: var(--cc-ground); border: 1px solid var(--cc-line); border-radius: var(--r-card); height: max(360px, calc(100dvh - 276px)); touch-action: none; }
+  /* with the strip pinned under it (ui.css): the parts list, the drawing and the strip fit the window together */
+  @media (min-width: 900px) {
+    .cust .pd-svg--edit { height: max(360px, calc(100dvh - 320px)); }
+    .cust__parts { max-height: max(410px, calc(100dvh - 270px)); }
+  }
   .pd-svg--edit { cursor: grab; user-select: none; -webkit-user-select: none; }
   .pd-svg--edit.is-panning, .pd-svg--edit.is-panning * { cursor: grabbing; }
   /* the drawing area: a white sheet on the grey surround, so its edge shows at any zoom */
@@ -307,7 +313,9 @@
     .cust__details { grid-column: 1 / -1; }
   }
   @media (max-width: 700px) {
-    .cust, .cust--details { grid-template-columns: minmax(0, 1fr); }
+    .cust, .cust--details { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .cust__parts { grid-row: auto; }
+    .cust__bar, .cust .pd-svg--edit { grid-column: 1; }
     .cust__parts { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: none; }
   }
 }
