@@ -21,14 +21,16 @@ export const MATERIAL_COLUMNS: Column[] = [
 
 /** What to look at before drawing the item from stock: "Not on list, no size". */
 function flagOf(m: MaterialItem, { drawing, quantity }: SlingDraft): string {
+  // a drawing needs a leg to be one: without it the app says the sling isn't finished, and it doesn't print
+  const finished = drawing?.finished && drawing.graph.legs.length > 0;
   const flags = [
-    !drawing?.finished && "drawing not finished", m.notStock && "not on list", m.noType && "no type", m.size === "" && "no size", m.noLength && "no length",
+    !finished && "drawing not finished", m.notStock && "not on list", m.noType && "no type", m.size === "" && "no size", m.noLength && "no length",
     slingCount(quantity) === null && "no sling quantity (counted as 1)",
   ].filter(Boolean).join(", ");
   return flags.charAt(0).toUpperCase() + flags.slice(1);
 }
 
-/** What to list for a sling: nothing until Guided is finished. A Custom drawing counts as it stands, as it prints. */
+/** What to list for a sling: nothing until Guided is finished. A Custom drawing counts as it stands, even before it has a leg. */
 const itemsOf = ({ drawing: d, quantity }: SlingDraft): MaterialItem[] =>
   d && (d.source !== "guided" || d.finished) ? materialItems(d.graph, quantity) : [];
 

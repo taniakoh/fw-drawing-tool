@@ -97,7 +97,7 @@ The line of words kept with a sling. Guided writes one when it finishes, and tha
 What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity. Shown on screen and in the Linked Excel, not on the printed FW.
 
 **Linked Excel**:
-An Excel file staff download once ("Materials in Excel" on the FW list) that pulls the Materials list of every saved FW's latest version from the tool, a row per item of each Sling. It updates itself; anything typed over its rows is lost, so notes and formulas go on staff's own sheets, and formulas look rows up by FW number because rows move. A Guided drawing counts once finished; a Custom drawing counts as it stands, flagged "Drawing not finished" until Done. Nothing in it changes an FW.
+An Excel file staff download once ("Materials in Excel" on the FW list) that pulls the Materials list of every saved FW's latest version from the tool, a row per item of each Sling. It updates itself; anything typed over its rows is lost, so notes and formulas go on staff's own sheets, and formulas look rows up by FW number because rows move. A Guided drawing counts once finished; a Custom drawing counts as it stands, flagged "Drawing not finished" until Done and until it has a leg. Nothing in it changes an FW.
 _Avoid_: export (it isn't a one-off copy)
 
 **Unspecified part**:

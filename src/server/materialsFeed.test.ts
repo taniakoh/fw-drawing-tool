@@ -25,6 +25,14 @@ describe("the materials of every saved FW (#97)", () => {
     ]);
   });
 
+  it("keeps its columns in this order: files already downloaded, and the formulas in them, rely on it (ADR 0004)", () => {
+    const db = openDb(":memory:");
+    createFw(db, fw("09/0974", "Singmar", [drawn(singmar, "2 lengths")]));
+    // a new column goes at the end; nothing here moves
+    expect(MATERIAL_COLUMNS.map((c) => c.name).slice(0, 10)).toEqual(["FW", "Version", "D/O No.", "Customer", "Sling", "Item", "Size", "Quantity", "Unit", "Flag"]);
+    expect(materialRows(db)[0]!.slice(0, 10)).toEqual(["FW-1", 1, "09/0974", "Singmar", "A", "Wire rope (6x24 FC galv)", "20mm", 8, "m", ""]);
+  });
+
   it("keeps slings apart, with the lines and quantities of the materials list on screen", () => {
     const db = openDb(":memory:");
     createFw(db, fw("1", "Altech", [drawn(altechB, "1 set"), drawn(altechB, "3 sets")]));
@@ -58,6 +66,17 @@ describe("the materials of every saved FW (#97)", () => {
     ]);
   });
 
+  it("flags one leg without a length among others, and clips without a type", () => {
+    const db = openDb(":memory:");
+    const g = layout(altechB);
+    const leg = layout(singmar).legs[0]!;
+    g.legs = [{ ...g.legs[0]!, length: 2 }, { ...g.legs[1]!, length: 0 }, { ...leg, id: "w", endA: { ...leg.endA, term: "clipped-eye", clips: { count: 3, type: "", size: "20mm" } } }];
+    createFw(db, fw("1", "X", [{ description: "", quantity: "1", drawing: { source: "custom", spec: null, graph: g, finished: true } }]));
+    const flags = Object.fromEntries(rowsOf(db).map((r) => [r.Item, r.Flag]));
+    expect(flags["Chain (alloy)"]).toBe("No length");
+    expect(flags["Wire rope clip ?"] ?? flags).toBe("No type");
+  });
+
   it("follows an FW through an edit and a revert, always matching the list on screen", () => {
     const db = openDb(":memory:");
     expect(rowsOf(db)).toEqual([]);
@@ -70,18 +89,19 @@ describe("the materials of every saved FW (#97)", () => {
     expect(now()).toEqual({ version: 3, amounts: shown(singmar, "2 lengths") });
   });
 
-  it("lists a Custom sling's parts even with no legs, and flags one saved without Done", () => {
+  it("lists a Custom sling's parts as it stands, flagged until it has a leg and Done was pressed", () => {
     const db = openDb(":memory:");
     const custom = (finished: boolean, graph = layout(altechB)): SlingDraft => ({ description: "", quantity: "1 set", drawing: { source: "custom", spec: null, graph, finished } });
     const noLegs = { ...layout(altechB), legs: [] };
-    createFw(db, fw("1", "X", [custom(true, noLegs), custom(false, noLegs), custom(true, { nodes: [], legs: [] }), custom(false)]));
+    createFw(db, fw("1", "X", [custom(true, noLegs), custom(false, noLegs), custom(true, { nodes: [], legs: [] }), custom(false), custom(true)]));
     const rows = rowsOf(db);
     const of = (l: string) => rows.filter((r) => r.Sling === l);
-    expect(of("A").map((r) => [r.Item, r.Quantity, r.Flag])).toEqual([["Masterlink assembly", 1, ""]]);
+    expect(of("A").map((r) => [r.Item, r.Quantity, r.Flag])).toEqual([["Masterlink assembly", 1, "Drawing not finished"]]);
     expect(of("B").map((r) => [r.Item, r.Quantity, r.Flag])).toEqual([["Masterlink assembly", 1, "Drawing not finished"]]);
     expect(of("C").map((r) => [r.Item, r.Flag])).toEqual([["", "No finished drawing"]]);
     expect(of("D")).toHaveLength(materials(layout(altechB), "1 set").length);
     expect(of("D").every((r) => r.Flag === "Drawing not finished")).toBe(true);
+    expect(of("E").every((r) => r.Flag === "")).toBe(true);
   });
 
   it("gives an FW it can't read one row saying so, and still lists the others", () => {
