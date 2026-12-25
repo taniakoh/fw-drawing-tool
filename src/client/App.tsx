@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api } from "./api";
 import { Button } from "./ui/controls";
@@ -17,11 +17,16 @@ import { envLabel } from "./env";
 import { PartListsProvider } from "./parts";
 import { PartListsPage } from "./PartListsPage";
 import { drawingStamps } from "../shared/sling";
-import { emptyFw, MAX_SLINGS, unfinishedSlings, type FwData, type FwDetail, type FwSummary } from "../shared/fw";
+import { emptyFw, MAX_SLINGS, unfinishedSlings, type FwData, type FwDetail, type FwListRow, type FwSummary } from "../shared/fw";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+/** "2026-09-17" to "17/09/2026", as on the printed FW. */
+const fmtDay = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
+/** How many FWs the list shows at first, and how many more each "Show more" adds. */
+const LIST_PAGE = 50;
 
 export function App() {
   // Component catalogue for development: /?ui
@@ -92,7 +97,9 @@ const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.c
 
 function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => void }) {
   const [q, setQ] = useState("");
-  const [rows, setRows] = useState<FwSummary[] | null>(null);
+  const [limit, setLimit] = useState(LIST_PAGE);
+  const [found, setFound] = useState<{ rows: FwListRow[]; more: boolean } | null>(null);
+  const rows = found?.rows ?? null;
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   /** What the last Duplicate or Delete from a row's menu failed to do, in words. */
@@ -118,10 +125,11 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
   useEffect(() => {
     let live = true;
     const t = setTimeout(() => {
-      api.list(q).then((r) => { if (live) { setRows(r); setFailed(false); } }, () => { if (live) setFailed(true); });
+      // one more than is shown, to know whether there are more
+      api.list(q, limit + 1).then((r) => { if (live) { setFound({ rows: r.slice(0, limit), more: r.length > limit }); setFailed(false); } }, () => { if (live) setFailed(true); });
     }, 150);
     return () => { live = false; clearTimeout(t); };
-  }, [q, attempt]);
+  }, [q, limit, attempt]);
   useEffect(() => { document.title = "Fabrication Worksheets"; }, []);
   return (
     <main className="page">
@@ -131,7 +139,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
       </div>
       <label className="list-find">
         <span className="ui-label">Find an FW</span>
-        <input type="search" className="search" placeholder="D/O No. or customer" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" className="search" placeholder="D/O No. or customer" value={q} onChange={(e) => { setQ(e.target.value); setLimit(LIST_PAGE); }} />
       </label>
       {rowError && <p className="list-row-error" role="alert"><Icon name="warn" size={16} />{rowError}</p>}
       {failed ? (
@@ -143,10 +151,10 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
         <p className="muted">Loading FWs…</p>
       ) : rows.length === 0 ? (
         <p className="muted">{q ? `No FWs match "${q}".` : "No FWs yet."}</p>
-      ) : (
+      ) : (<>
         <table className="list">
           <thead>
-            <tr><th>D/O No.</th><th>Customer</th><th>Version</th><th>Last saved</th><th className="list__actions"><span className="sr-only">Actions</span></th></tr>
+            <tr><th>D/O No.</th><th>Customer</th><th>Required by</th><th>Version</th><th>Last saved</th><th className="list__actions"><span className="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -157,6 +165,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
                   </a>
                 </td>
                 <td>{r.customer}</td>
+                <td>{fmtDay(r.requiredBy)}</td>
                 <td>v{r.currentVersion}</td>
                 <td>{fmtStamp(r.updatedAt)}</td>
                 {/* the row opens the FW; its ⋮ menu doesn't */}
@@ -170,7 +179,13 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
             ))}
           </tbody>
         </table>
-      )}
+        {found?.more && (
+          <div className="list-more">
+            <span className="muted">Showing the {rows.length} most recently saved</span>
+            <Button onClick={() => setLimit((n) => n + LIST_PAGE)}>Show more</Button>
+          </div>
+        )}
+      </>)}
     </main>
   );
 }
@@ -257,14 +272,15 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     setData((d) => ({ ...d, [k]: v }));
     setDirty(true);
   };
-  const setSlingDraft = (i: number, next: FwData["slings"][number]) => {
+  // these two never change, so a SlingSlot redraws only when its own sling does
+  const setSlingDraft = useCallback((i: number, next: FwData["slings"][number]) => {
     setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? next : s)) }));
     setDirty(true);
-  };
-  const setSling = (i: number, k: "description" | "quantity", v: string) => {
+  }, []);
+  const setSling = useCallback((i: number, k: "description" | "quantity", v: string) => {
     setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? { ...s, [k]: v } : s)) }));
     setDirty(true);
-  };
+  }, []);
 
   const cur = Math.min(sel, data.slings.length - 1);
   const addSling = () => {
@@ -398,19 +414,8 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
           <div className="body">
             <div className="drawing">
               {data.slings.map((s, i) => (
-                <div key={i} className={`sling${i === cur ? " is-active" : ""}`}>
-                  <ErrorBoundary resetOn={s} fallback={(retry) => (
-                    <div className="ui-note ui-note--warn action-error" role="alert">
-                      <Icon name="warn" />
-                      <span>Sling {letter(i)} can't be shown.{dirty && ` Your work is still here: press ${fw ? "Save" : "Create FW"} to keep it.`}</span>
-                      <Button onClick={retry}>Try again</Button>
-                    </div>
-                  )}>
-                  <SlingEditor label={`Sling ${String.fromCharCode(65 + i)}`} sling={s} active={i === cur} onChange={(next) => setSlingDraft(i, next)}>
-                  <PrintedLine sling={s} onDescription={(v) => setSling(i, "description", v)} onQuantity={(v) => setSling(i, "quantity", v)} />
-                  </SlingEditor>
-                  </ErrorBoundary>
-                </div>
+                <SlingSlot key={i} i={i} sling={s} active={i === cur} onDraft={setSlingDraft} onField={setSling}
+                  keepWith={dirty ? (fw ? "Save" : "Create FW") : null} />
               ))}
             </div>
           </div>
@@ -426,6 +431,30 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
 }
 
 const letter = (i: number) => String.fromCharCode(65 + i);
+
+/** One sling in the editor. Every sling stays mounted (switching keeps where you were in it), but typing in one, or in
+ *  the FW's own fields, redraws only what changed. `keepWith`: the button that keeps unsaved work, if there is any. */
+const SlingSlot = memo(function SlingSlot({ i, sling, active, onDraft, onField, keepWith }: {
+  i: number; sling: FwData["slings"][number]; active: boolean; keepWith: string | null;
+  onDraft: (i: number, next: FwData["slings"][number]) => void;
+  onField: (i: number, k: "description" | "quantity", v: string) => void;
+}) {
+  return (
+    <div className={`sling${active ? " is-active" : ""}`}>
+      <ErrorBoundary resetOn={sling} fallback={(retry) => (
+        <div className="ui-note ui-note--warn action-error" role="alert">
+          <Icon name="warn" />
+          <span>Sling {letter(i)} can't be shown.{keepWith && ` Your work is still here: press ${keepWith} to keep it.`}</span>
+          <Button onClick={retry}>Try again</Button>
+        </div>
+      )}>
+        <SlingEditor label={`Sling ${letter(i)}`} sling={sling} active={active} onChange={(next) => onDraft(i, next)}>
+          <PrintedLine sling={sling} onDescription={(v) => onField(i, "description", v)} onQuantity={(v) => onField(i, "quantity", v)} />
+        </SlingEditor>
+      </ErrorBoundary>
+    </div>
+  );
+});
 
 /** The paper in the workshop is out of date: the printed version is being changed, or a newer version was saved
  *  since. A reminder only: it never blocks saving or printing. */

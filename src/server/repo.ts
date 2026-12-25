@@ -1,8 +1,8 @@
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import { and, desc, eq, like, or } from "drizzle-orm";
+import { and, desc, eq, like, or, sql } from "drizzle-orm";
 import { ADDED_COLUMNS, CREATE_SQL, fwPrints, fws, fwVersions, meta, partEntries, partLog } from "./schema.js";
-import type { FwData, FwDetail, FwSummary } from "../shared/fw.js";
+import type { FwData, FwDetail, FwListRow, FwSummary } from "../shared/fw.js";
 import { checkChange, seedEntries, TOP_UPS, type PartChange, type PartEntry, type PartListKey, type PartListsData, type Shape, type Unit } from "../shared/parts.js";
 
 export type Db = BetterSQLite3Database;
@@ -65,10 +65,20 @@ function summary(row: typeof fws.$inferSelect): FwSummary {
   };
 }
 
-export function listFws(db: Db, q = ""): FwSummary[] {
+/** The FWs that match, last saved first; at most `limit` of them when one is given. */
+export function listFws(db: Db, q = "", limit?: number): FwListRow[] {
   const term = `%${q.trim()}%`;
   const where = q.trim() ? or(like(fws.doNo, term), like(fws.customer, term)) : undefined;
-  return db.select().from(fws).where(where).orderBy(desc(fws.updatedAt)).all().map(summary);
+  const rows = db
+    .select({ fw: fws, requiredBy: sql<string | null>`json_extract(${fwVersions.data}, '$.requiredBy')` })
+    .from(fws)
+    .leftJoin(fwVersions, and(eq(fwVersions.fwId, fws.id), eq(fwVersions.version, fws.currentVersion)))
+    .where(where)
+    // the id settles FWs saved in the same moment, so a longer list never reorders the rows already shown
+    .orderBy(desc(fws.updatedAt), desc(fws.id))
+    .limit(limit ?? -1)
+    .all();
+  return rows.map((r) => ({ ...summary(r.fw), requiredBy: r.requiredBy ?? "" }));
 }
 
 export function getFw(db: Db, id: number): FwDetail | null {

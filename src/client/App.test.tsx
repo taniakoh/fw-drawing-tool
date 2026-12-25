@@ -456,6 +456,22 @@ describe("When the server doesn't answer", () => {
     expect(await screen.findByRole("link", { name: "09/0974" })).toBeTruthy();
   });
 
+  it("shows 50 FWs at first, says so, and Show more adds the rest; a new search starts at 50 again", async () => {
+    const user = userEvent.setup();
+    for (let i = 2; i <= 60; i++) fws.set(i, detail(i, { ...emptyFw("2026-11-30"), doNo: `D${i}`, customer: "SMS" }));
+    const list = vi.spyOn(api, "list").mockImplementation(async (_q, limit) => [...fws.values()].slice(0, limit).map((f) => ({ ...f, requiredBy: "2026-09-17" })));
+    start("/");
+    expect((await screen.findAllByText("17/09/2026"))).toHaveLength(50);
+    expect(screen.getByText("Showing the 50 most recently saved")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByRole("link", { name: "D60" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    await user.type(screen.getByRole("searchbox"), "S");
+    expect(await screen.findByRole("button", { name: "Show more" })).toBeTruthy();
+    expect(list).toHaveBeenLastCalledWith("S", 51);
+    list.mockRestore();
+  });
+
   it("tells an unreachable server apart from an FW that doesn't exist", async () => {
     const user = userEvent.setup();
     vi.spyOn(api, "get").mockRejectedValueOnce(new Error("Failed to fetch"));

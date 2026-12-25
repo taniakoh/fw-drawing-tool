@@ -1,4 +1,4 @@
-import type { FwData, FwDetail, FwSummary } from "../shared/fw";
+import type { FwData, FwDetail, FwListRow } from "../shared/fw";
 import type { PartChange, PartListsData } from "../shared/parts";
 import { localApi } from "./localApi";
 
@@ -12,7 +12,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const serverApi = {
-  list: (q: string) => call<FwSummary[]>(`/fws?q=${encodeURIComponent(q)}`),
+  /** The first `limit` FWs that match, last saved first. */
+  list: (q: string, limit: number) => call<FwListRow[]>(`/fws?q=${encodeURIComponent(q)}&limit=${limit}`),
   get: (id: number) => call<FwDetail>(`/fws/${id}`),
   create: (data: FwData) => call<FwDetail>("/fws", { method: "POST", body: JSON.stringify(data) }),
   save: (id: number, data: FwData) => call<FwDetail>(`/fws/${id}`, { method: "PUT", body: JSON.stringify(data) }),

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SlingDraft } from "../../shared/fw";
 import { anchorPoint, CANVAS, description, end, layout, materials, SAMPLE_SPECS, type Spec } from "../../shared/sling";
 import { ConfirmProvider } from "../ui/aria";
@@ -613,6 +613,56 @@ describe("legs to scale in Custom (#70)", () => {
     screen.getByRole("slider", { name: "Leg 2 length" }).focus();
     await user.keyboard("{ArrowUp}{ArrowUp}"); // 3 to 4 m
     expect(span(1) / before).toBeCloseTo(4 / 3, 1);
+  });
+});
+
+describe("The details panel opening", () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  /** Lays the drawing out as a browser does: 1045 wide, or 749 with the panel beside it (both 1045 when it opens below). */
+  function layOut(beside: boolean) {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 1100px") ? !beside : false, media: q, addEventListener() {}, removeEventListener() {} }));
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const w = beside && this.closest(".cust")?.classList.contains("cust--details") ? 749 : 1045;
+      return { x: 0, y: 0, left: 0, top: 0, right: w, bottom: 492, width: w, height: 492, toJSON() {} } as DOMRect;
+    });
+  }
+  const box = () => document.querySelector(".pd-svg--edit")!.getAttribute("viewBox")!.split(" ").map(Number) as [number, number, number, number];
+  const open = async (user: User) => {
+    render(<Harness start={finishedGuided(SAMPLE_SPECS.altechB)} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+  };
+  const clickPart = () => {
+    const part = document.querySelector(".pd-svg--edit .pd-part")!;
+    fireEvent.pointerDown(part, { pointerId: 1 });
+    fireEvent.pointerUp(part, { pointerId: 1 });
+  };
+
+  it("doesn't move or resize the drawing, and closing it puts back the same view", async () => {
+    layOut(true);
+    const user = userEvent.setup();
+    await open(user);
+    const before = box();
+    clickPart();
+    expect(details()).toBeTruthy();
+    const after = box();
+    expect([after[0], after[1], after[3]]).toEqual([before[0], before[1], before[3]]);
+    expect(after[2] / 749).toBeCloseTo(before[2] / 1045, 6);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(details()).toBeNull();
+    expect(box()).toEqual(before);
+  });
+
+  it("keeps no room for the panel on a narrow screen, where it opens below", async () => {
+    layOut(false);
+    const user = userEvent.setup();
+    await open(user);
+    const before = box();
+    clickPart();
+    expect(details()).toBeTruthy();
+    expect(box()).toEqual(before);
+    // the drawing area is in the middle of the whole width
+    expect(before[0] + before[2] / 2).toBeCloseTo(CANVAS.width / 2, 0);
   });
 });
 

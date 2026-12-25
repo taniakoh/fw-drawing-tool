@@ -85,6 +85,20 @@ describe("FW versions", () => {
     expect(duplicateFw(db, a.id)!.data.slings[0]!.drawing).toEqual(drawing);
   });
 
+  it("lists at most the number asked for, last saved first, with the current version's required-by date", async () => {
+    const db = openDb(":memory:");
+    const a = createFw(db, { ...fw("1", "Altech"), requiredBy: "2026-09-17" });
+    for (const n of ["2", "3"]) createFw(db, fw(n, "SMS"));
+    saveFw(db, a.id, { ...a.data, requiredBy: "2026-09-20" });
+    expect(listFws(db, "Altech")).toMatchObject([{ doNo: "1", requiredBy: "2026-09-20" }]);
+    expect(listFws(db, "SMS").map((s) => [s.doNo, s.requiredBy])).toEqual([["3", ""], ["2", ""]]);
+    const all = listFws(db).map((s) => s.id);
+    expect(all).toHaveLength(3);
+    expect(listFws(db, "", 2).map((s) => s.id)).toEqual(all.slice(0, 2));
+    const rows = async (path: string) => ((await (await api(db).request(path)).json()) as unknown[]).length;
+    expect([await rows("/fws?q=&limit=2"), await rows("/fws"), await rows("/fws?limit=x")]).toEqual([2, 3, 3]);
+  });
+
   it("finds FWs by D/O No. or customer", () => {
     const db = openDb(":memory:");
     createFw(db, fw("09/0974", "Singmar"));

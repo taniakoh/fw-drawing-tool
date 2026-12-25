@@ -85,6 +85,8 @@ export function zoomView(v: View, factor: number, about: Point = { x: v.x + v.w 
   const k = w / v.w;
   return clampView({ x: about.x - (about.x - v.x) * k, y: about.y - (about.y - v.y) * k, w, h: v.h * k });
 }
+/** The view with room (screen pixels) added on its right, at the same scale and from the same left edge. `width`: the view's own width on screen. */
+export const widenView = (v: View, width: number, room: number): View => (width > 0 ? { ...v, w: v.w * (1 + room / width) } : v);
 /** How big the drawing is on screen, as a percentage: 100% is one drawing unit to a screen pixel. */
 export const zoomPercent = (v: View, screenWidth: number) => Math.round((screenWidth / v.w) * 100);
 /** The view zoomed to a percentage about its middle, within the zoom's limits. */

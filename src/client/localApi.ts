@@ -4,7 +4,7 @@
  * copies an old version forward, nothing is overwritten or deleted.
  * Data lives in this browser's localStorage, or in memory if that's blocked.
  */
-import { emptyFw, type FwData, type FwDetail, type FwSummary, type FwVersionInfo } from "../shared/fw";
+import { emptyFw, type FwData, type FwDetail, type FwListRow, type FwSummary, type FwVersionInfo } from "../shared/fw";
 import { SAMPLES } from "../shared/samples";
 import { applyChange, seedEntries, SPREADSHEET_TOP_UP_KEY, TOP_UPS, type PartChange, type PartListsData } from "../shared/parts";
 
@@ -129,12 +129,13 @@ export const localApi = {
     storeParts(parts);
     return clone(r);
   },
-  list: async (q: string): Promise<FwSummary[]> => {
+  list: async (q: string, limit: number): Promise<FwListRow[]> => {
     const term = q.trim().toLowerCase();
     return load()
-      .fws.map(summary)
+      .fws.map((f) => ({ ...summary(f), requiredBy: current(f).data.requiredBy }))
       .filter((s) => !term || s.doNo.toLowerCase().includes(term) || s.customer.toLowerCase().includes(term))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id - a.id)
+      .slice(0, limit);
   },
   get: async (id: number): Promise<FwDetail> => detail(find(id)),
   create: async (data: FwData): Promise<FwDetail> => {
