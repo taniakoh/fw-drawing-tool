@@ -11,6 +11,6 @@ The versioning rule still holds inside an FW: saving never overwrites a version,
 
 ## Consequences
 
-- A deleted FW can't be brought back from the app. The only way back is a backup of the database file (`%LOCALAPPDATA%\fw-staging\data\fw.db` on staging; the production backup is decided with C&C's server, ADR 0001).
+- A deleted FW can't be brought back from the app. The only way back is a backup of the database file (`%LOCALAPPDATA%\fw-staging\data\fw.db` on staging; the production backup is decided with C&C's server, ADR 0001; the scripts are in `scripts/backup`, see the README).
 - There are no logins (everyone can see every FW), so anyone can delete any FW. If that turns out to be a problem, the soft-delete option above is the way to change course, and this ADR should be superseded.
 - `DELETE /api/fws/:id` deletes; the demo build's in-browser store does the same.
