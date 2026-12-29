@@ -355,7 +355,7 @@
   .grid { border: 0; }
 
   /* the sling is the main card: its head reads as the workspace title */
-  .sling.is-active .ui-tag__label { font-size: var(--t-question); }
+  .sling .ui-tag__label { font-size: var(--t-question); }
   /* side panel: task first, then what prints, then remove at the bottom */
   .panel__section { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--cc-line); }
   .panel__label { margin: 0; font-size: var(--t-caps); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-ink-2); }
@@ -388,6 +388,14 @@
     .page.editor .sling.is-active, .page.editor .sling.is-active > .ui-tag:not(.is-full), .page.editor .sling.is-active > .ui-tag:not(.is-full) > .ui-tag__body { flex: 1 0 auto; }
     .page.editor > .layout, .page.editor .body, .page.editor .drawing, .page.editor .sling.is-active { display: flex; flex-direction: column; align-items: stretch; }
     .page.editor .sheet { grid-template-rows: minmax(0, 1fr) auto; }
+  }
+
+  /* drawn slings share one place, the hidden ones still holding their height: the card is as tall as the tallest, so
+     switching slings doesn't resize it. */
+  @media (min-width: 900px) {
+    .page.editor .drawing { display: grid; grid-template: minmax(min-content, 1fr) / minmax(0, 1fr); }
+    .page.editor .drawing > .sling { grid-area: 1 / 1; min-width: 0; }
+    .page.editor .drawing > .sling:not(.is-active):has(.sling-done) { display: flex; visibility: hidden; }
   }
 
   /* a drawing or materials list taller than the screen scrolls under the strip, so the other slings are always in reach.

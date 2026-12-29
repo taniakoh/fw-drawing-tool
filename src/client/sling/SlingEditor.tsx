@@ -551,7 +551,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     /** Legs and Wire or chain move on when picked, so they have no Next unless someone came back to them. */
     const canGo = ((cur !== "legs" && cur !== "item") || reached > step) && !needSize;
     body = (
-      <div className={`guided${multi && preview ? "" : " guided--one"}${preview ? "" : " guided--solo"}`}>
+      <div className={`guided${preview ? "" : " guided--solo"}`}>
         {/* the step after this one does what Next does (notes first, if any); the rest jump straight there */}
         <StepRail steps={steps.map((s) => stepName(s, spec))} current={step} reached={reached} canNext={canGo}
           onJump={(i) => (i === step + 1 && canGo ? go() : setStepId(steps[i]!))} />

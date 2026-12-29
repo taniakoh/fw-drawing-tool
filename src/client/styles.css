@@ -13,6 +13,8 @@
 }
 
 * { box-sizing: border-box; }
+/* room for the scrollbar is always kept, so the page doesn't shift sideways when a click makes it taller or shorter than the window */
+@media screen { html { scrollbar-gutter: stable; } }
 body { margin: 0; }
 button {
   font: inherit;
