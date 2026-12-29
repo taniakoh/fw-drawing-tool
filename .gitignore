@@ -6,3 +6,4 @@ data/
 .env
 .claude/worktrees/
 .claude/settings.local.json
+scripts/backup/settings.psd1

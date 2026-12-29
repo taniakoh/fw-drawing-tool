@@ -62,8 +62,11 @@
   .guided__usual { margin: 12px 0 0; font-size: var(--t-label); color: var(--cc-ink-2); }
   .guided__nav-wait { margin-left: auto; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   /* fields share a row, wrapping only when the column is too narrow for two */
-  .guided__fields > label, .guided__fields > .ui-picker { flex: 1 1 9em; max-width: 16em; min-width: 0; }
-  .guided__fields input, .guided__fields select { width: 100%; min-width: 0; }
+  /* 145px fits three across beside the drawing at 1366 wide; px because labels and pickers differ in font size, so em
+     gave uneven boxes. A name stays on one line and the field is at least as wide as it, so the boxes in a row line up */
+  .guided__fields > label, .guided__fields > .ui-picker { flex: 1 1 145px; max-width: 240px; min-width: min-content; }
+  .guided__fields label { white-space: nowrap; }
+  .guided__fields input, .guided__fields select { width: 100%; min-width: 0; font-weight: 400; color: var(--cc-ink); }
   /* Same / Different per leg: a small two-way switch on a ground track */
   .guided__seg { display: flex; width: fit-content; gap: 2px; padding: 3px; margin-bottom: 14px; border-radius: var(--r-pill); background: var(--cc-ground); border: 1px solid var(--cc-line); }
   .guided__seg button {
@@ -100,21 +103,17 @@
   .page:has(.guided) { padding-bottom: calc(var(--h-control) + 24px + 16px + env(safe-area-inset-bottom)); } /* the fixed Back / Next bar (control + 2×12px padding) and a 16px gap, so the strip under the drawing scrolls clear of it */
   .guided__preview, .sling-done__drawing { position: sticky; top: 16px; }
   .guided__preview .pd-svg, .sling-done__drawing .pd-svg { max-height: 68vh; }
-  /* A 1-leg sling draws as a short wide strip: in Guided it sits across the top and the questions get the full width;
-     finished, it sits beside the materials like any other sling, without the sticky pane it doesn't need */
-  .guided--one .guided__body { grid-template-columns: minmax(0, 1fr); }
-  .guided--one .guided__preview { order: -1; position: static; width: 100%; max-width: 1120px; justify-self: start; }
-  .guided--one .guided__question { max-width: 900px; }
   /* beside the drawing, the question and its answers are centered across their column, under the middle of the step row's
      left part. Fields keep their labels left-aligned over the box; notes read left to right as usual. */
-  .guided:not(.guided--one) .guided__question { text-align: center; }
-  .guided:not(.guided--one) .guided__fields { justify-content: center; }
+  .guided:not(.guided--solo) .guided__question { text-align: center; }
+  .guided:not(.guided--solo) .guided__fields { justify-content: center; }
   /* fields keep their own width (no stretching to fill the row), so the row can sit in the middle */
-  .guided:not(.guided--one) .guided__fields > label, .guided:not(.guided--one) .guided__fields > .ui-picker { flex-grow: 0; }
-  .guided:not(.guided--one) .guided__seg { margin-inline: auto; }
-  .guided:not(.guided--one) .perleg { justify-content: center; }
-  .guided:not(.guided--one) .guided__fields label, .guided:not(.guided--one) .perleg, .guided:not(.guided--one) .rule-notes { text-align: left; }
+  .guided:not(.guided--solo) .guided__fields > label, .guided:not(.guided--solo) .guided__fields > .ui-picker { flex-grow: 0; }
+  .guided:not(.guided--solo) .guided__seg { margin-inline: auto; }
+  .guided:not(.guided--solo) .perleg { justify-content: center; }
+  .guided:not(.guided--solo) .guided__fields label, .guided:not(.guided--solo) .perleg, .guided:not(.guided--solo) .rule-notes { text-align: left; }
   /* nothing drawn yet (How many legs?): the question stands alone in the middle, its answers in one row */
+  .guided--solo .guided__body { grid-template-columns: minmax(0, 1fr); }
   .guided--solo .guided__question { width: 100%; max-width: 1040px; justify-self: center; margin-top: 3vh; }
   .guided--solo .guided__q { text-align: center; margin-bottom: 20px; }
   .guided--solo .guided__choices[data-count="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } /* beats the inline --cols */
@@ -349,6 +348,7 @@
 /* Full screen: the sling's tag takes the whole window, tag strip across the top and the drawing filling the rest. Screen only. */
 @media screen {
   .has-full, .has-full body { overflow: hidden; }
+  .has-full { scrollbar-gutter: auto; } /* nothing scrolls behind it, so the tag covers the whole window */
   .ui-tag.is-full {
     position: fixed; inset: 0; z-index: 40; height: auto; border: 0; border-radius: 0;
     display: flex; flex-direction: column;
