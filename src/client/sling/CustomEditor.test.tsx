@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -249,7 +249,7 @@ describe("Custom drawing", () => {
 
     // drag the masterlink about: many moves, one step back
     const before = latest.drawing!.graph.nodes[0]!;
-    const svg = screen.getByRole("img", { name: "Sling drawing" });
+    const svg = screen.getByRole("group", { name: "Sling drawing" });
     const ring = svg.querySelector(".pd-part")!;
     fireEvent.pointerDown(ring, { pointerId: 1, clientX: 10, clientY: 10 });
     for (const x of [20, 30, 40]) fireEvent.pointerMove(svg, { pointerId: 1, clientX: x, clientY: x });
@@ -280,7 +280,7 @@ describe("Custom drawing", () => {
     const user = userEvent.setup();
     render(<Harness start={finishedGuided()} />);
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    const svg = screen.getByRole("img", { name: "Sling drawing" });
+    const svg = screen.getByRole("group", { name: "Sling drawing" });
     const box = () => svg.getAttribute("viewBox")!.split(" ").map(Number);
     const zoomOut = screen.getByRole("button", { name: "Zoom out" }) as HTMLButtonElement;
     const level = () => screen.getByRole("button", { name: /^Zoom: / }).textContent;
@@ -324,7 +324,7 @@ describe("Custom drawing", () => {
     render(<Harness start={finishedGuided()} />);
     expect(screen.queryAllByRole("slider")).toHaveLength(0); // Guided's drawing has no handles
     await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    expect(screen.getByText("Drag a leg to move it. Click a length to change it.")).toBeTruthy();
+    expect(screen.getByText("Click a part to edit it. Drag it to move it. Click a length to type it.")).toBeTruthy();
     // a free leg: either arrow
     expect(screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label"))).toEqual(["Leg 1 length, top end", "Leg 1 length, bottom end"]);
     const arrow = screen.getByRole("slider", { name: "Leg 1 length, bottom end" });
@@ -342,7 +342,7 @@ describe("Custom drawing", () => {
     expect(within(screen.getByRole("group", { name: /^Length/ })).getByText(/× 9\.5 mtr/)).toBeTruthy();
 
     // the leg's own Finished length field says the same
-    const svg = screen.getByRole("img", { name: "Sling drawing" });
+    const svg = screen.getByRole("group", { name: "Sling drawing" });
     const line = svg.querySelector(".pd-hit--line")!;
     fireEvent.pointerDown(line, { pointerId: 1 });
     fireEvent.pointerUp(svg, { pointerId: 1 });
@@ -558,8 +558,51 @@ describe("shortening clutches in Custom (#56)", () => {
     await user.click(screen.getByRole("button", { name: /Custom/ }));
     // no legs yet: nothing to put it on
     await user.click(screen.getByRole("button", { name: "Shackle" }));
-    await user.click(screen.getByRole("img", { name: "Sling drawing" }));
-    expect(document.querySelector(".cust__hint.is-warn")?.textContent).toBe("Draw a leg first, then put the shackle on one of its ends.");
+    await user.click(screen.getByRole("group", { name: "Sling drawing" }));
+    expect(document.querySelector(".cust__hint.is-warn")?.textContent).toBe("Draw a leg first, then add the shackle.");
+    // still picked, so it can be put somewhere it does go; Cancel puts it back
+    expect(screen.getByRole("button", { name: "Shackle" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Shackle" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
+  it("places one part a pick, marking where it can go, so the next leg end clicked is only selected", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided(SAMPLE_SPECS.altechA, "1 set")} />);
+    await user.click(screen.getByRole("button", { name: /Edit in Custom/ }));
+    const svg = screen.getByRole("group", { name: "Sling drawing" }) as unknown as SVGSVGElement;
+    // the pointer over leg 2's bottom end, then leg 3's
+    const ends = latest.drawing!.graph.legs.map((l) => l.b as { x: number; y: number });
+    svg.getScreenCTM = () => ({ a: 1, inverse: () => ({}) }) as unknown as DOMMatrix;
+    vi.stubGlobal("DOMPoint", class { constructor(public x: number, public y: number) {} matrixTransform() { return { x: this.x, y: this.y }; } });
+    await user.click(screen.getByRole("button", { name: "Hook" }));
+    expect(svg.querySelectorAll("circle.pd-can-drop")).toHaveLength(8);
+    fireEvent.pointerDown(svg, { clientX: ends[1]!.x, clientY: ends[1]!.y });
+    expect(latest.drawing!.graph.legs[1]!.endB.fitting).toBe("hook");
+    expect(screen.getByRole("button", { name: "Hook" }).getAttribute("aria-pressed")).toBe("false");
+    expect(svg.querySelectorAll(".pd-can-drop")).toHaveLength(0);
+    const before = latest.drawing!.graph;
+    fireEvent.pointerDown(svg, { clientX: ends[2]!.x, clientY: ends[2]!.y });
+    expect(latest.drawing!.graph).toBe(before);
+    vi.unstubAllGlobals();
+  });
+
+  it("picks a leg on the drawing, then one of its ends, with the keyboard", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={finishedGuided(SAMPLE_SPECS.altechA, "1 set")} />);
+    await user.click(screen.getByRole("button", { name: /Edit in Custom/ }));
+    expect(screen.queryByRole("button", { name: "Leg 2, bottom end" })).toBeNull();
+    screen.getByRole("button", { name: "Leg 2" }).focus();
+    await user.keyboard("{Enter}");
+    expect(within(details()!).getByRole("heading", { name: "Leg 2" })).toBeTruthy();
+    await user.tab();
+    await user.tab();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Leg 2, bottom end");
+    await user.keyboard("{Enter}");
+    expect(within(details()!).getByRole("heading", { name: "Leg 2, bottom end" })).toBeTruthy();
+    await place(user, "Shackle");
+    expect(latest.drawing!.graph.legs[1]!.endB.fitting).toBe("shackle");
   });
 });
 
@@ -743,7 +786,7 @@ describe("dragging in Custom only moves (#100)", () => {
   const lengths = () => graph().legs.map((l) => l.length);
   const bottom = (i: number) => anchorPoint(graph(), graph().legs[i]!.b);
   const canUndo = () => !(screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled;
-  const svg = () => screen.getByRole("img", { name: "Sling drawing" });
+  const svg = () => screen.getByRole("group", { name: "Sling drawing" });
   const chain = (i: number) => svg().querySelectorAll(".pd-hit--line")[i]!;
   /** A leg's bottom end, its hook. */
   const hook = (i: number) => svg().querySelectorAll(".pd-endhit")[i * 2 + 1]!;
@@ -814,6 +857,25 @@ describe("dragging in Custom only moves (#100)", () => {
     expect(svg().querySelector(".pd-pull-len")!.textContent).toBe("3 mtr");
     fireEvent.pointerUp(svg(), { pointerId: 1 });
     expect(svg().querySelector(".pd-pull-len")).toBeNull();
+  });
+
+  it("lights up what a press would move, closes the hand while it is held, and marks where the leg was", async () => {
+    await open();
+    const leg = () => svg().querySelectorAll(".pd-leg")[2]!;
+    fireEvent.pointerMove(chain(2), { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100 });
+    expect(leg().classList.contains("is-hover")).toBe(true);
+    fireEvent.pointerDown(chain(2), { pointerId: 1, clientX: 100, clientY: 100 });
+    expect(svg().classList.contains("is-held--move")).toBe(true);
+    const dims = svg().querySelectorAll(".pd-dim__line").length;
+    fireEvent.pointerMove(svg(), { pointerId: 1, clientX: 140, clientY: 100 });
+    await waitFor(() => expect(svg().querySelector(".pd-drag__was")).toBeTruthy());
+    // its length is shown once, on the leg
+    expect(svg().querySelectorAll(".pd-dim__line").length).toBe(dims - 1);
+    fireEvent.pointerUp(svg(), { pointerId: 1 });
+    expect(svg().classList.contains("is-held")).toBe(false);
+    expect(svg().querySelector(".pd-drag")).toBeNull();
+    fireEvent.pointerMove(svg(), { pointerId: 1, pointerType: "mouse", clientX: 5, clientY: 5 });
+    expect(leg().classList.contains("is-hover")).toBe(false);
   });
 
   it("keeps what a drag did when the browser takes the pointer away", async () => {

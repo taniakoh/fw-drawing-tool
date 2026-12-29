@@ -219,15 +219,19 @@
   .cust__main { display: contents; }
   .cust__bar { grid-column: 2 / -1; min-width: 0; display: flex; align-items: center; gap: 10px; }
   .cust__bar > .ui-btn { flex-shrink: 0; white-space: nowrap; }
-  .cust__hint { margin: 0 auto 0 0; font-size: var(--t-label); color: var(--cc-ink-2); min-height: 1.4em; }
+  .cust__say { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+  .cust__say > .ui-btn { flex-shrink: 0; padding-inline: 12px; }
+  .cust__hint { margin: 0; text-wrap: pretty; font-size: var(--t-label); color: var(--cc-ink-2); min-height: 1.4em; }
   /* As tall as the screen allows: the view keeps its shape inside it, so a tall sling and a wide one both fit. */
   .cust .pd-svg--edit { grid-column: 2; min-width: 0; background: var(--cc-ground); border: 1px solid var(--cc-line); border-radius: var(--r-card); height: max(360px, calc(100dvh - 276px - var(--cust-panel, 0px))); touch-action: none; }
   /* with the strip pinned under it (ui.css): the parts list, the drawing and the strip fit the window together */
   @media (min-width: 900px) {
     .cust .pd-svg--edit { height: max(360px, calc(100dvh - 320px)); }
     .cust__parts { max-height: max(410px, calc(100dvh - 270px)); }
+    /* as tall as the drawing at most, its fields scrolling inside it: the drawing stays in view while any of them is changed */
+    .cust__details { max-height: max(360px, calc(100dvh - 320px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   }
-  .pd-svg--edit { cursor: grab; user-select: none; -webkit-user-select: none; }
+  .pd-svg--edit { cursor: default; user-select: none; -webkit-user-select: none; }
   .pd-svg--edit.is-panning, .pd-svg--edit.is-panning * { cursor: grabbing; }
   /* the drawing area: a white sheet on the grey surround, so its edge shows at any zoom */
   .pd-svg .cust__area { fill: var(--cc-card); stroke: var(--cc-line-strong); stroke-width: 1; pointer-events: none; vector-effect: non-scaling-stroke; }
@@ -237,7 +241,35 @@
   .cust__tools > .ui-btn--quiet { margin: 0 8px 0 6px; }
   .pd-svg .is-sel path, .pd-svg .is-sel ellipse, .pd-svg .is-sel circle:not(.pd-hit), .pd-svg .is-sel rect:not(.pd-hit), .pd-svg .is-sel line:not(.pd-hit) { stroke: var(--cc-sky); }
   .pd-svg .pd-label.is-sel { fill: var(--cc-blue); }
-  .pd-svg--edit .pd-part { cursor: move; }
+  /* What can be taken hold of has an open hand over it, closed while held; two-way arrows are only for lengths. CSS has no
+     turning arrow, so a loose leg's ends have their own (docs/research/drag-feedback.md). */
+  .pd-svg--edit {
+    --turn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg id='a'%3E%3Cpath stroke='%23fff' stroke-width='5' d='M19 12a7 7 0 1 1-2.2-5.1M17.5 2.5v5h-5'/%3E%3Cpath stroke='%23111' stroke-width='2' d='M19 12a7 7 0 1 1-2.2-5.1M17.5 2.5v5h-5'/%3E%3C/g%3E%3C/svg%3E") 12 12, grab;
+  }
+  .pd-svg--edit .pd-part, .pd-svg--edit .pd-leg { cursor: grab; }
+  .pd-svg--edit .pd-leg.is-fixed { cursor: pointer; }
+  .pd-svg--edit .pd-leg.is-loose .pd-end { cursor: var(--turn); }
+  .pd-svg--edit.is-held--move, .pd-svg--edit.is-held--move * { cursor: grabbing !important; }
+  .pd-svg--edit.is-held--turn, .pd-svg--edit.is-held--turn * { cursor: var(--turn) !important; }
+  .pd-svg--edit.is-held--size, .pd-svg--edit.is-held--size * { cursor: var(--held) !important; }
+  /* what a press would take hold of, lit before it is pressed and for as long as it is held */
+  .pd-svg--edit .pd-leg.is-hover .pd-hit--line { stroke: var(--cc-sky); stroke-opacity: 0.22; stroke-linecap: round; }
+  .pd-svg--edit .pd-part.is-hover > .pd-hit, .pd-svg--edit .pd-leg.is-hover-a [data-end="a"] .pd-endhit, .pd-svg--edit .pd-leg.is-hover-b [data-end="b"] .pd-endhit { fill: var(--cc-sky); fill-opacity: 0.18; }
+  /* the selected part keeps a halo, stronger than that: Sky lines alone are faint on white */
+  .pd-svg--edit .pd-leg__body[aria-pressed="true"] .pd-hit--line { stroke: var(--cc-sky); stroke-opacity: 0.32; stroke-linecap: round; }
+  .pd-svg--edit .pd-part[aria-pressed="true"] > .pd-hit, .pd-svg--edit .pd-end[aria-pressed="true"] .pd-endhit { fill: var(--cc-sky); fill-opacity: 0.28; }
+  /* reached with the keyboard */
+  .pd-svg--edit :is(.pd-part, .pd-leg__body, .pd-end):focus { outline: none; }
+  .pd-svg--edit .pd-part:focus-visible > .pd-hit, .pd-svg--edit .pd-end:focus-visible .pd-endhit { stroke: var(--cc-blue); stroke-width: 2px; }
+  .pd-svg--edit .pd-leg__body:focus-visible .pd-hit--line { stroke: var(--cc-blue); stroke-opacity: 0.3; }
+  /* while a part is held the other lengths stay readable, but their lines and arrows step back */
+  .pd-svg--edit.is-held--move :is(.pd-dim__line, .pd-dim__ext, .pd-dim__arrow), .pd-svg--edit.is-held--turn :is(.pd-dim__line, .pd-dim__ext, .pd-dim__arrow) { opacity: 0.3; }
+  /* drawn over the sling while a leg is dragged (DragMarks): where it was, which way it goes, and the equal gaps it rests on */
+  .pd-svg .pd-drag { pointer-events: none; }
+  .pd-svg .pd-drag__was { stroke: var(--cc-ink-2); stroke-width: 1.5; stroke-dasharray: 3 5; stroke-opacity: 0.6; }
+  .pd-svg .pd-drag__way { fill: none; stroke: var(--cc-ink-2); stroke-width: 1.75; }
+  .pd-svg .pd-drag__even :is(path, line) { fill: none; stroke: var(--cc-sky); stroke-width: 2; }
+  .pd-svg .pd-drag__even .pd-drag__plumb { stroke-width: 1.5; stroke-dasharray: 4 4; }
   /* legs are thin lines: a wide invisible strip along each one makes them easy to click */
   .pd-svg--edit .pd-hit--line { stroke-width: 16px; }
   .pd-svg--edit.is-placing, .pd-svg--edit.is-placing * { cursor: crosshair !important; }
@@ -253,10 +285,10 @@
   .pd-svg--edit .pd-len__btn:hover .pd-hit { fill: var(--cc-pale); }
   .pd-svg--edit .pd-len__btn:hover .pd-label, .pd-svg--edit .pd-len__btn:focus-visible .pd-label { fill: var(--cc-blue); }
   .pd-svg--edit .pd-len__btn:focus-visible { outline: none; }
-  .pd-svg--edit .pd-len__btn:focus-visible .pd-hit { stroke: var(--cc-sky); stroke-width: 2px; }
+  .pd-svg--edit .pd-len__btn:focus-visible .pd-hit { stroke: var(--cc-blue); stroke-width: 2px; }
   .pd-len__box { position: relative; display: flex; align-items: center; width: 100px; height: 34px; margin: 0 auto; cursor: text; }
   /* .pd-svg: outranks the global input rule, whose 40px min-height spilled the input over its box and got clipped */
-  .pd-svg .pd-len__box input { width: 100%; height: 30px; min-height: 0; box-sizing: border-box; padding: 0 22px 0 8px; font: inherit; font-size: 16px; font-weight: 600; text-align: center; color: var(--cc-ink); background: var(--cc-card); border: 2px solid var(--cc-sky); border-radius: 6px; outline: none; }
+  .pd-svg .pd-len__box input { width: 100%; height: 30px; min-height: 0; box-sizing: border-box; padding: 0 22px 0 8px; font: inherit; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; color: var(--cc-ink); background: var(--cc-card); border: 2px solid var(--cc-sky); border-radius: var(--r-inner); outline: none; }
   .pd-svg .pd-len__box input[aria-invalid] { border-color: var(--cc-danger); }
   .pd-len__unit { position: absolute; right: 8px; font-size: 14px; color: var(--cc-ink-2); pointer-events: none; }
   .pd-len__err { position: absolute; top: 36px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--cc-danger); background: var(--cc-card); padding: 2px 4px; }
@@ -289,15 +321,16 @@
   .pd-svg .pd-can-drop--leg { stroke-opacity: 0.35; stroke-width: 12; stroke-dasharray: none; stroke-linecap: round; vector-effect: none; }
   .pd-svg .pd-drop-target.is-no { fill: var(--cc-warn-bg); stroke: var(--cc-warn-ink); stroke-dasharray: 4 3; }
   /* a message saying why a part didn't go in, where the hint is */
-  .cust__hint.is-warn { color: var(--cc-warn-ink); background: var(--cc-warn-bg); padding: 2px 10px; border-radius: var(--r-pill); font-weight: 500; }
+  .cust__hint.is-warn { color: var(--cc-warn-ink); background: var(--cc-warn-bg); margin-block: -2px; padding: 2px 10px; border-radius: var(--r-pill); font-weight: 500; }
   .pd-svg .pd-drop-target { fill: var(--cc-pale); fill-opacity: 0.6; stroke: var(--cc-sky); stroke-width: 2; pointer-events: none; }
+  .pd-svg .pd-drop-target--node { fill: var(--cc-sky); fill-opacity: 0.12; }
   .pd-svg .pd-drop-target--leg { fill: none; stroke: var(--cc-sky); stroke-opacity: 0.25; stroke-width: 18; stroke-linecap: round; }
   @media (prefers-reduced-motion: reduce) { .cust-carry.is-back { transition: opacity 0.12s ease-out; } }
   .cust__empty { fill: var(--cc-ink-2); font-size: 15px; }
 
-  .cust__details { display: grid; gap: 12px; align-content: start; padding: 16px; border: 1px solid var(--cc-line); border-radius: var(--r-card); background: var(--cc-card); }
+  .cust__details { display: grid; gap: 12px; align-content: start; padding: 0 16px 16px; border: 1px solid var(--cc-line); border-radius: var(--r-card); background: var(--cc-card); }
+  .cust__head { position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: 13px 16px 12px; border-bottom: 1px solid var(--cc-line); border-radius: var(--r-card) var(--r-card) 0 0; background: var(--cc-card); }
   .cust__title { margin: 0; padding-right: 36px; font-size: var(--t-body); font-weight: 600; }
-  .cust__details { position: relative; }
   .cust__close { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-color: transparent; background: none; color: var(--cc-ink-2); }
   .cust__details label { display: grid; gap: 6px; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .cust__details input, .cust__details select { width: 100%; min-width: 0; font-weight: 400; color: var(--cc-ink); }
@@ -307,6 +340,9 @@
   .cust__details > .ui-btn { justify-self: start; }
   /* the length with − and + beside its field: what a drag does, without dragging (#100) */
   .cust__len { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: end; }
+  .cust__len input { font-variant-numeric: tabular-nums; }
+  /* the disabled colours are enough: the page's faded buttons (styles.css) would make them all but vanish */
+  .cust .ui-iconbtn:disabled { opacity: 1; }
   .cust__fixed { margin: 0; font-size: var(--t-label); color: var(--cc-ink-2); }
   .cust__details .ui-picker { min-width: 0; }
 
@@ -320,14 +356,14 @@
     .cust, .cust--details { grid-template-columns: 180px minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
     .cust__parts { grid-row: 1 / span 3; }
     .cust__details { grid-column: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-    .cust__details > :is(.cust__title, .cust__fixed, .cust__len, .cust__end, .ui-btn) { grid-column: 1 / -1; }
+    .cust__details > :is(.cust__head, .cust__fixed, .cust__len, .cust__end, .ui-btn) { grid-column: 1 / -1; }
     /* the delete button takes the cell beside a last lone field, when there is one */
     .cust__details > .ui-btn--danger { grid-column: auto; align-self: end; }
     .cust__end { grid-template-columns: subgrid; }
     .cust__end > legend { grid-column: 1 / -1; }
     /* the hint has a line of its own over the tools, with room for two lines, so a longer hint never pushes the drawing down */
     .cust__bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: minmax(42px, auto) auto; gap: 6px 10px; }
-    .cust__hint { grid-column: 1 / -1; justify-self: start; }
+    .cust__say { grid-column: 1 / -1; }
     .cust .pd-svg--edit { height: max(360px, calc(100dvh - 326px - var(--cust-panel, 0px))); }
   }
   /* the drawing gives up the height the panel opens into (PANEL_ROOM_UNDER) */
@@ -356,6 +392,7 @@
   /* the drawing grows into the room the window gives it */
   .ui-tag.is-full .cust .pd-svg--edit { height: max(360px, calc(100dvh - 150px - var(--cust-panel, 0px))); }
   @media (max-width: 899.98px) { .ui-tag.is-full .cust .pd-svg--edit { height: max(360px, calc(100dvh - 200px - var(--cust-panel, 0px))); } }
+  @media (min-width: 900px) { .ui-tag.is-full .cust__details { max-height: max(360px, calc(100dvh - 150px)); } }
   .ui-tag.is-full .guided__preview .pd-svg, .ui-tag.is-full .sling-done__drawing .pd-svg { max-height: calc(100dvh - 200px); }
   .ui-tag.is-full .ui-tag__label { margin: 0; font-size: var(--t-control); }
   .ui-tag.is-full .ui-tag__full { margin-left: auto; }

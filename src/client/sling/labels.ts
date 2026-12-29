@@ -218,8 +218,39 @@ const legRoom = (l: Leg) => (l.rope.material === "chain" ? 9 : 6);
 /** The ways out from a part a label is tried in, and how far. */
 const WAYS = Array.from({ length: 24 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 12), y: Math.sin((i * Math.PI) / 12) }));
 const NEAR = 24, FAR = 260, STEP = 12;
-/** What a unit away from where a label last was costs, so labels keep their places while a leg is dragged. */
-const MOVE = 0.5;
+/** What a unit away from where a label last was costs, so labels keep their places from one edit in Custom to the next. */
+const MOVE = 2;
+
+const boxSize = (lines: string[], size: number) => ({ w: Math.max(...lines.map((t) => t.length)) * size * LETTER, h: lines.length * size * LINE });
+/** A label's arrows from `box`: one to each part it names, or one to part number `by`. */
+const arrowsFrom = (label: PartLabel, box: Box, by: number) => (label.arrows > 1 ? label.parts : [label.parts[by]!]).map((q) => { const f = leave(box, q.c); return { from: f, tip: edge(q, f) }; });
+/** Which leg a label is a length or rope label of. */
+const ropeLeg = (g: Graph, label: PartLabel) => g.legs.find((l) => l.id === label.legs[0]);
+
+/**
+ * The labels while a part is held in Custom: none is placed anew, so none hops about. `rest`: as they were when it was
+ * taken hold of. A label goes along with the part (or dimension line) it stands by, the rest stay put, and the arrows
+ * still reach their parts. A length being changed shows its new number. They are placed properly again on letting go.
+ */
+export function followLabels(rest: PlacedLabel[], g: Graph, size: number): PlacedLabel[] {
+  const now = new Map(partLabels(g, true).map((l) => [l.id, l]));
+  return rest.flatMap((r) => {
+    const n = now.get(r.id);
+    if (!n) return [];
+    const place = (p: PartLabel) => (r.by >= 0 && p.parts[r.by] ? p.parts[r.by]!.c : p.dim ? between(p.dim.from, p.dim.to, 0.5) : p.parts[0]!.c);
+    const by = (a: Pt, b: Pt) => ({ x: b.x - a.x, y: b.y - a.y });
+    let d = by(place(r), place(n));
+    // one that names several parts goes along only when they all move together, with their masterlink
+    if (r.arrows > 1 && n.parts.some((p, i) => { const e = by(r.parts[i]!.c, p.c); return Math.hypot(e.x - d.x, e.y - d.y) > 0.5; })) d = { x: 0, y: 0 };
+    const leg = r.dim && ropeLeg(g, r);
+    // the same wording as before, whichever leg would now have the rope's size on it
+    const full = leg ? ropeLines(leg) : n.lines;
+    const lines = leg && r.lengthOnly ? [`${leg.length || "?"} mtr`] : leg && r.lines.length === 1 ? [full.join(" ")] : full;
+    const at = { x: r.at.x + d.x, y: r.at.y + d.y }, { w, h } = boxSize(lines, size), box = boxOf(at, r.anchor, w, h);
+    const p = { ...r, parts: n.parts, dim: n.dim, lines, at, box };
+    return [{ ...p, leaders: r.leaders.length ? arrowsFrom(p, box, r.by) : [] }];
+  });
+}
 
 /**
  * Places a sling's labels. A rope's stands outside its dimension line; the others go close to their part, clear of
@@ -241,7 +272,7 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
   const eyes = eyeDimensions(g);
   for (const e of eyes) taken.push(eyeBox(e, outward(e.from, e.to, cx)));
 
-  const sizeOf = (lines: string[]) => ({ w: Math.max(...lines.map((t) => t.length)) * size * LETTER, h: lines.length * size * LINE });
+  const sizeOf = (lines: string[]) => boxSize(lines, size);
   const free = (b: Box) => !taken.some((t) => touch(b, t)) && !solids.some((s) => through(s.a, s.b, b, s.room));
   const inside = (b: Box) => !within || (b.l >= within.l && b.r <= within.r && b.t >= within.t && b.b <= within.b);
   const out = new Map<PartLabel, PlacedLabel>();
@@ -262,8 +293,6 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
   const shortLegs = new Set(g.legs.filter((l) => drawnShort(g, l)).map((l) => l.id));
   const legLines = new Map(g.legs.map((l) => [l.id, legGeometry(g, l)]));
   const legCrosses = (l: Leg, a: Pt, b: Pt) => { const { A, B } = legLines.get(l.id)!; return cross(a, b, A, B); };
-  /** A label's arrows from `box`: one to each part it names, or one to part number `by`. */
-  const arrowsFrom = (label: PartLabel, box: Box, by: number) => (label.arrows > 1 ? label.parts : [label.parts[by]!]).map((q) => { const f = leave(box, q.c); return { from: f, tip: edge(q, f) }; });
   const throughLabel = (leaders: PlacedLabel["leaders"]) => leaders.some((m) => taken.some((t) => through(m.from, m.tip, t)));
   const put = (p: PlacedLabel, of: PartLabel) => { out.set(of, p); taken.push(p.box); };
 

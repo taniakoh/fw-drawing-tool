@@ -2,7 +2,7 @@
  * Custom drawing: the edits a requestor makes to a sling's Graph by hand. Pure functions, no UI.
  * A Guided drawing opened in Custom is edited here as it is: nothing is redrawn.
  */
-import { anchorPoint, CANVAS, CHAIN_START, drawToScale, END_MARGIN, end, endReach, hangLevel, HANGS, leastLength, legReach, scaleOf, toScale, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, clutchFollow, clutchOnLeg, withFitting, withTerm } from "./sling.js";
+import { anchorPoint, CANVAS, CHAIN_START, drawToScale, END_MARGIN, end, endReach, hangLevel, HANGS, leastLength, legReach, scaleOf, toScale, type Anchor, type End, type Graph, type Leg, type Material, type NodeKind, type LegReach, type RopeSpec, type TermKind, type FittingKind, type FittingLists, clipsFollow, clutchFollow, clutchOnLeg, withFitting, withTerm } from "./sling.js";
 
 /** What can be selected in a drawing. An end is a leg's top ("a") or bottom ("b"). */
 export type Target = { type: "node"; id: string } | { type: "leg"; id: string } | { type: "end"; id: string; which: "a" | "b" };
@@ -342,6 +342,37 @@ function evenSpots(g: Graph, l: Leg, node: { id: string; x: number }, fixedX: nu
 }
 
 /**
+ * Why a hung leg rests where it does: the equal gaps between leg bottoms it makes there (from x to x), or `plumb`, the
+ * height it hangs straight down from. Null when it isn't on an evenly spaced place.
+ */
+export function evenMarks(g: Graph, id: string): { gaps: [number, number][]; plumb?: number } | null {
+  const l = g.legs.find((x) => x.id === id), which = l && freeEnd(l);
+  if (!l || !which || which === "both") return null;
+  const on = l[otherEnd(which)] as { node: string }, node = g.nodes.find((n) => n.id === on.node);
+  if (!node) return null;
+  const x = anchorPoint(g, l[which]).x, top = anchorPoint(g, on as Anchor);
+  const xs = g.legs.flatMap((o) => {
+    const w = o.id === id ? null : freeEnd(o);
+    if (!w || w === "both") return [];
+    const at = o[otherEnd(w)];
+    return "node" in at && at.node === node.id ? [anchorPoint(g, o[w]).x] : [];
+  }).sort((a, b) => a - b);
+  // over another leg isn't a place to rest: passing it marks nothing
+  if (xs.some((v) => Math.abs(v - x) < TAKEN)) return null;
+  // places are kept to a quarter unit, so two gaps meant to match can be half a unit apart
+  const same = (a: number, b: number) => Math.abs(a - b) <= 0.5 && a >= TAKEN;
+  if (!xs.length) return Math.abs(x - top.x) <= 0.25 ? { gaps: [], plumb: top.y } : null;
+  const left = xs.filter((v) => v < x), right = xs.filter((v) => v > x);
+  const [l1, l2] = [left.at(-1), left.at(-2)], [r1, r2] = [right[0], right[1]];
+  if (l1 !== undefined && r1 !== undefined && same(x - l1, r1 - x)) return { gaps: [[l1, x], [x, r1]] };
+  if (r1 === undefined && l1 !== undefined && l2 !== undefined && same(x - l1, l1 - l2)) return { gaps: [[l2, l1], [l1, x]] };
+  if (l1 === undefined && r1 !== undefined && r2 !== undefined && same(r1 - x, r2 - r1)) return { gaps: [[x, r1], [r1, r2]] };
+  // as far out as a leg on the other side
+  const twin = xs.find((v) => (v - node.x) * (x - node.x) < 0 && same(Math.abs(v - node.x), Math.abs(x - node.x)));
+  return twin === undefined ? null : { gaps: [[Math.min(x, twin), node.x], [node.x, Math.max(x, twin)]] };
+}
+
+/**
  * A leg hung on a masterlink swung sideways: its bottom goes left or right and stays level, as on the paper FW, so an
  * unsteady hand does nothing. Only a leg so short that its parts would be squashed together ends a little lower.
  */
@@ -538,7 +569,10 @@ export function dragLength(start: Graph, h: LengthHandle, distance: number): Gra
   if (!on) return start;
   const ro = reach(on)!;
   // how much longer than when taken hold of: in proportion up to the edge, then doubling
-  const p = ro.drawn + distance, edge = Math.max(ro.full, ro.drawn);
+  // with other legs to keep still, there is the room under the sling to grow into first
+  const some = start.legs.some((l) => l.length > 0 && !legs.includes(l) && legReach(start, l));
+  const most = (r: LegReach) => (some ? r.most : r.full);
+  const p = ro.drawn + distance, edge = Math.max(most(ro), ro.drawn);
   const k = p <= edge ? Math.max(0, p) / ro.drawn : (edge / ro.drawn) * 2 ** ((p - edge) / DOUBLE_EVERY);
   // a leg with no length to scale from yet: steps from 0
   const perMetre = UNITS_PER_STEP / LENGTH_STEP;
@@ -551,13 +585,14 @@ export function dragLength(start: Graph, h: LengthHandle, distance: number): Gra
     const length = lengthOf(l);
     const want = fromZero(l) ? r.drawn + (length - l.length) * perMetre : r.drawn * (length / l.length);
     // between where its parts would touch and its full reach; a leg already drawn past either stays put on that side
-    const t = Math.min(Math.max(r.full, r.drawn), Math.max(Math.min(r.least, r.drawn), want));
+    const t = Math.min(Math.max(most(r), r.drawn), Math.max(Math.min(r.least, r.drawn), want));
     const to = { x: Math.round(r.fixed.x + r.ux * t), y: Math.round(r.fixed.y + r.uy * t) };
     g = updateLeg(g, l.id, (x) => (r.which === "a" ? { ...x, a: to, length } : { ...x, b: to, length }));
   }
   // grown past what fits at this scale: the sling redrawn smaller, as it goes, so the drawing stays true
-  const longest = Math.max(0, ...g.legs.filter((l) => l.length > 0 && legReach(g, l)).map((l) => l.length));
-  return s && legs.some((l) => s * lengthOf(l) > 1.001) ? drawToScale(g, 1 / longest, h.which) : g;
+  const room = (l: Leg) => (some ? legReach(g, l, h.which)!.room : 1);
+  const long = g.legs.filter((l) => l.length > 0 && legReach(g, l)).reduce<Leg | null>((a, b) => (a && a.length >= b.length ? a : b), null);
+  return s && long && legs.some((l) => s * lengthOf(l) > room(l) + 0.001) ? drawToScale(g, room(long) / long.length, h.which) : g;
 }
 
 /**

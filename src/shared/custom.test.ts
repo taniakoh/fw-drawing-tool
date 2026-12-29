@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, EMPTY_GRAPH, dragPart, endAt, fitView, legsShrunk, nudgeLength, nudgePart, partUnder, stepLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, widenView, resizeView, inView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
+import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, EMPTY_GRAPH, dragPart, endAt, evenMarks, fitView, legsShrunk, nudgeLength, nudgePart, partUnder, stepLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, widenView, resizeView, inView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
 import { anchorPoint, end, endReach, layout, legReach, materials, SAMPLE_SPECS, SHORT_ROPE, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
@@ -280,13 +280,20 @@ describe("Dragging a length arrow", () => {
   it("redraws the rest of the sling smaller, as it goes, when the leg pulled outgrows the drawing", () => {
     const g = layout({ ...SAMPLE_SPECS.altechA }); // 4 legs at 2 m on a masterlink, each with its own dimension once they differ
     const lone = g.legs[0]!.id;
-    const r = dragLength(g, { legs: [lone], which: "b" }, DOUBLE_EVERY); // past its full reach: 4 m
+    const reach = legReach(g, g.legs[0]!)!;
+    // into the empty paper under the sling first: no other leg moves
+    const some = dragLength(g, { legs: [lone], which: "b" }, reach.drawn * 0.25);
+    expect(some.legs[0]!.length).toBe(2.5);
+    expect(some.legs.slice(1)).toEqual(g.legs.slice(1));
+    const r = dragLength(g, { legs: [lone], which: "b" }, reach.most - reach.drawn + DOUBLE_EVERY * 0.7); // well past that
     const reachOf = (x: typeof g, id: string) => legReach(x, x.legs.find((l) => l.id === id)!)!;
-    expect(r.legs[0]!.length).toBe(4);
-    // the pulled leg fills its reach; the others, still 2 m, now take about half theirs, or what their parts and some rope need
-    expect(reachOf(r, lone).drawn).toBeCloseTo(reachOf(r, lone).full, -1);
+    const long = r.legs[0]!, down = (id: string) => { const q = reachOf(r, id); return q.drawn * q.uy; };
+    expect(long.length).toBeGreaterThan(3);
+    // the pulled leg goes as far down as there is room; the others, still 2 m, in proportion, or what their parts and some rope need
+    expect(anchorPoint(r, long.b).y).toBe(CANVAS.height - 80);
     const other = r.legs[1]!.id;
-    expect(reachOf(r, other).drawn).toBeCloseTo(Math.max(reachOf(r, other).full / 2, reachOf(r, other).least), -0.5);
+    expect(down(other)).toBeCloseTo(Math.max((down(lone) * 2) / long.length, reachOf(r, other).least * reachOf(r, other).uy), -0.5);
+    expect(r.legs.slice(1).every((l) => l.length === 2)).toBe(true);
   });
 
   it("stretches every leg on a masterlink together when they share one dimension, from their free ends, still level (Altech A)", () => {
@@ -406,6 +413,21 @@ describe("Dragging moves, and never changes a length (#100)", () => {
     const one = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
     const l = addLeg(one.graph, "wire", { x: 300, y: 80 }, { x: 240, y: 360 });
     expect(tip(dragPart(l.graph, leg(l.id), { x: 57, y: 0 }), l.id).x).toBe(300);
+  });
+
+  it("says why a leg rests where it does: the equal gaps it makes, or hanging straight down", () => {
+    const g = layout(SAMPLE_SPECS.altechA); // bottoms at 105, 235, 365, 495
+    expect(evenMarks(g, "l2")).toEqual({ gaps: [[105, 235], [235, 365]] });
+    expect(evenMarks(g, "l4")).toEqual({ gaps: [[235, 365], [365, 495]] });
+    expect(evenMarks(dragPart(g, leg("l2"), { x: 10, y: 0 }), "l2")).toBeNull();
+    // passing over another leg, nothing: it doesn't rest there
+    expect(evenMarks(dragPart(g, leg("l1"), { x: 130, y: 0 }), "l1")).toBeNull();
+    // out as far as leg 4 on the other side, though its neighbours are no longer even
+    const uneven = nudgePart(g, leg("l2"), { x: 40, y: 0 });
+    expect(evenMarks(uneven, "l1")).toEqual({ gaps: [[105, 300], [300, 495]] });
+    const one = addNode(EMPTY_GRAPH, "masterlink", { x: 300, y: 70 });
+    const l = addLeg(one.graph, "wire", { x: 300, y: 80 }, { x: 300, y: 360 });
+    expect(evenMarks(l.graph, l.id)).toMatchObject({ gaps: [], plumb: expect.any(Number) });
   });
 
   it("moves a loose leg whole by its middle, and stops it whole at the edge", () => {
@@ -564,10 +586,20 @@ describe("Legs to scale within a sling (#70)", () => {
     expect(drawn(toScale(g, setLengths(g, ["l1"], 4.5)), 0) / drawn(g, 0)).toBeCloseTo(0.75, 2);
   });
 
+  it("grows a leg into the empty paper under the sling before any other leg is redrawn, and has no jump where that runs out", () => {
+    const g = layout(SAMPLE_SPECS.altechA), at = (m: number) => toScale(g, setLengths(g, ["l4"], m));
+    for (const m of [2.1, 2.3, 2.6]) expect(at(m).legs.slice(0, 3)).toEqual(g.legs.slice(0, 3));
+    expect(drawn(at(2.5), 3) / drawn(g, 3)).toBeCloseTo(1.25, 1);
+    const y = (m: number) => anchorPoint(g, at(m).legs[0]!.b).y;
+    for (let m = 2; m < 4; m += 0.05) expect(Math.abs(y(m + 0.05) - y(m))).toBeLessThan(8);
+    // every leg at once has none to keep still: they fill the usual space
+    expect(toScale(g, setLengths(g, g.legs.map((l) => l.id), 2.4)).legs.map((l) => anchorPoint(g, l.b).y)).toEqual([360, 360, 360, 360]);
+  });
+
   it("rescales the whole sling when a leg would run off the drawing, or the longest would fill less than half", () => {
     const g = two([3, 3]);
     const longer = toScale(g, setLengths(g, ["l1"], 6));
-    expect(drawn(longer, 0)).toBeCloseTo(drawn(g, 0), 0); // the 6 m leg takes the full length
+    expect(anchorPoint(longer, longer.legs[0]!.b).y).toBe(CANVAS.height - 80); // the 6 m leg takes all the room there is
     expect(drawn(longer, 1) / drawn(longer, 0)).toBeCloseTo(0.5, 2); // and the 3 m leg shrinks to half of it
     const shorter = toScale(g, setLengths(g, ["l1", "l2"], 1));
     expect(drawn(shorter, 0)).toBeCloseTo(drawn(g, 0), 0); // both 1 m: they fill the space again
