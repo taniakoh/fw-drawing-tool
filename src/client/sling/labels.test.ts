@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { addLeg, addNode, EMPTY_GRAPH, setLengths } from "../../shared/custom";
+import { addLeg, addNode, dragPart, EMPTY_GRAPH, setLengths } from "../../shared/custom";
 import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, TERM_LEN, toScale, withClutch, withEyeSize, withTerm, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
 import { eyeDimensions, legGeometry, lengthDimensions, lengthLine } from "./geometry";
 import { partLabels, placeLabels, type Box, type PlacedLabel } from "./labels";
@@ -254,6 +254,25 @@ describe("Where the labels go (#96)", () => {
         for (const p of placeLabels(g, { size, apart }).filter((q) => q.part === "rope")) for (const { from, tip } of p.leaders)
           for (const l of g.legs) if (l.id !== p.legs[0]) { const { A, B } = legGeometry(g, l); expect(Math.min(...line(from, tip).map((q) => away(q, A, B))), `${p.legs} by ${l.id} at ${size}`).toBeGreaterThan(8.9); }
     }
+  });
+
+  it("keeps a length's arrow off another leg's hook, as laid out and after a leg is moved near it (#100)", () => {
+    const sling = (lengths: number[]) => layout({ ...shortLegs(lengths), bottoms: lengths.map(() => end("none", "eye-hook", "8")) });
+    const slid = (g: Graph, id: string, x: number) => dragPart(g, { type: "leg", id }, { x, y: 0 });
+    const uneven = sling([0.8, 0.8, 3, 3]), outerShort = sling([2, 3, 3, 2]);
+    const drawings: [string, Graph][] = [
+      ["leg 4 moved in", slid(uneven, "l4", -50)], ["leg 3 moved out", slid(uneven, "l3", 40)],
+      ["nothing moved", outerShort], ["leg 3 moved out, short outer legs", slid(outerShort, "l3", 40)],
+    ];
+    const places = [{ size: 13.5, apart: true, within: { l: 4, t: 2, r: 596, b: 508 } }, ...[13.5, 19, 22, 24].map((size) => ({ size }))];
+    for (const [name, g] of drawings) for (const [i, place] of places.entries())
+      for (const p of placeLabels(g, place).filter((q) => q.part === "rope")) for (const { from, tip } of p.leaders)
+        for (const l of g.legs) if (l.id !== p.legs[0]) {
+          // the hook as drawn: 46 back from the leg's end, 8 to one side of it and 25 to the other
+          const { B, ux, uy } = legGeometry(g, l);
+          const on = line(from, tip).some((q) => { const back = (B.x - q.x) * ux + (B.y - q.y) * uy, side = (q.y - B.y) * ux - (q.x - B.x) * uy; return back > 0 && back < 46 && side > -8 && side < 25; });
+          expect(on, `${name} at ${place.size}${i ? "" : " in Custom"}: ${p.legs} over ${l.id}'s hook`).toBe(false);
+        }
   });
 
   it("stays inside Guided's fixed frame", () => {
