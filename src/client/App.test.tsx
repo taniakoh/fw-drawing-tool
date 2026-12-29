@@ -2,9 +2,9 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyFw, type FwData, type FwDetail, type SlingDraft } from "../shared/fw";
+import { copyOfFw, emptyFw, type FwData, type FwDetail, type SlingDraft } from "../shared/fw";
 import { SAMPLES } from "../shared/samples";
-import { description, layout, SAMPLE_SPECS } from "../shared/sling";
+import { description, layout, SAMPLE_SPECS, type Spec } from "../shared/sling";
 import { api } from "./api";
 import { App } from "./App";
 import { ConfirmProvider } from "./ui/aria";
@@ -29,8 +29,9 @@ vi.mock("./api", () => ({
       if (!fw) throw new Error("404");
       return fw;
     },
-    save: async (id: number, data: FwData) => {
+    save: async (id: number, data: FwData, base: number) => {
       const fw = fws.get(id)!;
+      if (base !== fw.currentVersion) throw new Error("409 saved since");
       const v = fw.currentVersion + 1;
       const next = { ...fw, data, currentVersion: v, versions: [{ version: v, savedAt: "2026-11-30T11:00:00Z", note: "Saved" }, ...fw.versions] };
       fws.set(id, next);
@@ -49,7 +50,7 @@ vi.mock("./api", () => ({
       return fw;
     },
     duplicate: async (id: number) => {
-      const fw = detail(Math.max(...fws.keys()) + 1, fws.get(id)!.data);
+      const fw = detail(Math.max(...fws.keys()) + 1, copyOfFw(fws.get(id)!.data, "2026-12-29"));
       fws.set(fw.id, fw);
       return fw;
     },
@@ -517,7 +518,9 @@ describe("Each FW's row menu on the list", () => {
     start("/");
     await user.click(await screen.findByRole("button", { name: "Actions for D/O 09/0974" }));
     await user.click(await screen.findByRole("menuitem", { name: "Duplicate" }));
-    expect(await screen.findByRole("heading", { name: /D\/O 09\/0974/ })).toBeTruthy();
+    // the old D/O No. stays behind: the bar asks for the new one, and the page says a print would have none
+    expect(await screen.findByRole("heading", { name: /No D\/O No\..*Altech.*Add D\/O No\./ })).toBeTruthy();
+    expect(screen.getByText("This FW has no D/O No. yet, so it prints without one.")).toBeTruthy();
     expect(location.pathname).toBe("/fw/2");
     expect(fws.size).toBe(2);
   });
@@ -881,5 +884,86 @@ describe("The mouse wheel over a number box", () => {
     expect(document.activeElement).toBe(box);
     await user.type(box, "2");
     expect(box.value).toBe("42");
+  });
+});
+
+describe("Someone saved the FW while it was open here", () => {
+  /** FW 1 open here with an unsaved customer, and version 2 saved by a colleague meanwhile. */
+  const clash = async () => {
+    const user = userEvent.setup();
+    start("/fw/1");
+    await user.click(await screen.findByRole("button", { name: /D\/O 09\/0974/ }));
+    const customer = screen.getByLabelText("Customer");
+    await user.clear(customer);
+    await user.type(customer, "Mine");
+    const was = fws.get(1)!;
+    fws.set(1, { ...was, currentVersion: 2, data: { ...was.data, requestor: "Colleague" }, versions: [{ version: 2, savedAt: "2026-11-30T10:30:00Z", note: "Saved" }, ...was.versions] });
+    return user;
+  };
+  const saveIt = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Save" }));
+
+  it("saves nothing at first and says so, then saves on top only when told to", async () => {
+    const user = await clash();
+    await saveIt(user);
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toContain("Not saved. Version 2 was saved on another screen");
+    expect(fws.get(1)!.data.requestor).toBe("Colleague");
+    expect(within(note).getByRole("link", { name: "See version 2 in a new tab" }).getAttribute("href")).toBe("/fw/1");
+
+    await user.click(within(note).getByRole("button", { name: "Save mine as version 3" }));
+    await waitFor(() => expect(fws.get(1)!.currentVersion).toBe(3));
+    expect(fws.get(1)!.data.customer).toBe("Mine");
+    expect(fws.get(1)!.versions.map((v) => v.version)).toEqual([3, 2, 1]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("can take the newer version instead, asking before the changes here go", async () => {
+    const user = await clash();
+    await saveIt(user);
+    await user.click(await screen.findByRole("button", { name: "Discard mine, use version 2" }));
+    await user.click(await screen.findByRole("button", { name: "Discard changes" }));
+    expect(await screen.findByText("FW-1 · version 2")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(fws.get(1)!.currentVersion).toBe(2);
+  });
+
+  it("still notices after a print, whose answer names the newer version", async () => {
+    const user = userEvent.setup();
+    start("/fw/1");
+    const title = await screen.findByRole("button", { name: /D\/O 09\/0974/ });
+    const was = fws.get(1)!;
+    fws.set(1, { ...was, currentVersion: 2, data: { ...was.data, requestor: "Colleague" }, versions: [{ version: 2, savedAt: "2026-11-30T10:30:00Z", note: "Saved" }, ...was.versions] });
+    await act(async () => { window.dispatchEvent(new Event("beforeprint")); window.dispatchEvent(new Event("afterprint")); });
+    expect(printed).toEqual([[1, 1]]);
+    expect(screen.getByText("FW-1 · version 1")).toBeTruthy();
+    await user.click(title);
+    await user.type(screen.getByLabelText("Customer"), "!");
+    await saveIt(user);
+    expect((await screen.findByRole("alert")).textContent).toContain("Not saved.");
+    expect(fws.get(1)!.data.requestor).toBe("Colleague");
+  });
+});
+
+describe("A finished sling with details missing", () => {
+  const sling = (spec: Spec): SlingDraft => ({ description: "", quantity: "2 sets", drawing: { source: "guided", spec, graph: layout(spec), finished: true } });
+  const open = async (spec: Spec) => {
+    fws.set(1, detail(1, { ...emptyFw("2026-11-30"), doNo: "09/0974", customer: "Altech", slings: [sling(spec)] }));
+    start("/fw/1");
+    return screen.findByRole("region", { name: "Sling A" });
+  };
+
+  it("says how many in amber instead of Drawn, on its card, and beside Print, which still works", async () => {
+    const tag = await open({ ...SAMPLE_SPECS.altechA, headSize: "" });
+    expect(within(tag).getByRole("button", { name: "1 detail missing" })).toBeTruthy();
+    expect(within(tag).queryByText("Drawn")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Sling A.*1 missing/ })).toBeTruthy();
+    expect(screen.getByText("Sling A has details missing, and prints without them.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Print" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("says Drawn, and nothing beside Print, when nothing is missing", async () => {
+    const tag = await open(SAMPLE_SPECS.altechA);
+    expect(within(tag).getByText("Drawn")).toBeTruthy();
+    expect(screen.queryByText(/details missing/)).toBeNull();
   });
 });

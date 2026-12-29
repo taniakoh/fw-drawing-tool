@@ -754,7 +754,8 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   }
 
   return (
-    <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} className={full ? "is-full" : undefined} showLabel tagRef={setTagEl}
+    <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} missing={notes.filter((n) => n.missing).length}
+      onMissing={doneView ? () => tagEl?.querySelector(".rule-notes")?.scrollIntoView?.({ block: "center" }) : undefined} className={full ? "is-full" : undefined} showLabel tagRef={setTagEl}
       actions={<>
         {actions}
         {/* icon only: the corners say what it does, the tooltip and the accessible name say it in words */}

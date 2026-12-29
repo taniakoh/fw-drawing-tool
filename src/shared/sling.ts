@@ -596,6 +596,8 @@ export type Advice = {
   text: string;
   about: "size" | "head" | "top" | "bottom" | "topEnd" | "bottomEnd" | "clutch" | "length" | "quantity" | "terminations";
   fix?: Fix;
+  /** A detail left blank, as opposed to one that looks wrong: the FW prints without it. */
+  missing?: true;
 };
 
 /** "Leg 3", "Legs 1-4", "Legs 1, 3 and 4"; null on a 1-leg sling, where there is only "the leg". */
@@ -608,6 +610,9 @@ function whichLegs(idx: number[], total: number): string | null {
 }
 const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const forLegs = (who: string | null, t: string) => (who ? `${who}: ${t}` : capital(t));
+
+/** The details left blank on a drawing: sizes, types, lengths and the quantity. The FW prints without them. */
+export const missingDetails = (g: Graph, qtyText: string): Advice[] => advice(g, qtyText).filter((a) => a.missing);
 
 /** The rule notes for one sling, from its drawing and quantity. Legs that share a problem share one note. */
 export function advice(g: Graph, qtyText: string): Advice[] {
@@ -625,10 +630,10 @@ export function advice(g: Graph, qtyText: string): Advice[] {
   // first, as the parts sized to the rope or chain take its size once it is picked
   for (const m of ["wire", "chain"] as const) {
     const idx = g.legs.flatMap((l, i) => (l.rope.material === m && !hasSize(l.rope) ? [i] : []));
-    if (idx.length) warn.push({ level: "warn", about: "size", text: forLegs(whichLegs(idx, total), `the ${m === "chain" ? "chain" : "wire rope"} has no size.`) });
+    if (idx.length) warn.push({ level: "warn", about: "size", text: forLegs(whichLegs(idx, total), `the ${m === "chain" ? "chain" : "wire rope"} has no size.`), missing: true });
   }
   for (const n of g.nodes) {
-    if (!n.size.trim()) warn.push({ level: "warn", about: "head", text: `The ${NODE_LABEL[n.kind].toLowerCase()} has no size.` });
+    if (!n.size.trim()) warn.push({ level: "warn", about: "head", text: `The ${NODE_LABEL[n.kind].toLowerCase()} has no size.`, missing: true });
     // the usual link from maker tables, while the size is blank (#63); legs of different ropes get none
     // a single masterlink on 3 or 4 legs gets no size and no comment: C&C do that on purpose (Ho Lee, #7)
     const on = g.legs.filter((l) => "node" in l.a && l.a.node === n.id);
@@ -654,7 +659,7 @@ export function advice(g: Graph, qtyText: string): Advice[] {
       if (e.term === "clipped-eye" && e.clips) {
         const at = which === "a" ? "topEnd" : "bottomEnd";
         for (const [field, missing] of [["type", !e.clips.type.trim()], ["size", !e.clips.size.trim()]] as const) {
-          if (missing) onLeg(`noclip${field}:${which}`, i, (who) => ({ level: "warn", about: at, text: forLegs(who, `the clipped eye's clips have no ${field}.`) }));
+          if (missing) onLeg(`noclip${field}:${which}`, i, (who) => ({ level: "warn", about: at, text: forLegs(who, `the clipped eye's clips have no ${field}.`), missing: true }));
         }
         const row = l.rope.material === "wire" ? clipRow(l.rope.size) : undefined;
         if (row && e.clips.count < row.clips) {
@@ -672,10 +677,10 @@ export function advice(g: Graph, qtyText: string): Advice[] {
       const d = l.rope.size;
       // a shackle or hook with no type yet: picked beside the question; nothing to fix in one click
       if (e.variant && !e.variant.name.trim()) {
-        onLeg(`notype:${which}:${e.fitting}`, i, (who) => ({ level: "warn", about: where, text: forLegs(who, `the ${part} has no type.`) }));
+        onLeg(`notype:${which}:${e.fitting}`, i, (who) => ({ level: "warn", about: where, text: forLegs(who, `the ${part} has no type.`), missing: true }));
       }
       if (!size) {
-        onLeg(`nosize:${which}:${e.fitting}`, i, (who) => ({ level: "warn", about: where, text: forLegs(who, `the ${part} has no size.`) }));
+        onLeg(`nosize:${which}:${e.fitting}`, i, (who) => ({ level: "warn", about: where, text: forLegs(who, `the ${part} has no size.`), missing: true }));
       } else if (l.rope.material === "chain" && hasSize(l.rope) && sizedInMm(e) && /^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
         // Only chain fittings sized in mm are compared with the chain: shackles and hoist hooks are rated in tonnes.
         onLeg(`size:${which}:${e.fitting}:${size}:${d}`, i, (who, legIds) => ({
@@ -690,7 +695,7 @@ export function advice(g: Graph, qtyText: string): Advice[] {
     if (!c || l.rope.material !== "chain") return;
     const size = c.size.trim();
     const d = l.rope.size;
-    if (!size) onLeg("clutch:nosize", i, (who) => ({ level: "warn", about: "clutch", text: forLegs(who, "the shortening clutch has no size.") }));
+    if (!size) onLeg("clutch:nosize", i, (who) => ({ level: "warn", about: "clutch", text: forLegs(who, "the shortening clutch has no size."), missing: true }));
     else if (hasSize(l.rope) && /^\d+(\.\d+)?$/.test(size) && Number(size) !== d) {
       onLeg(`clutch:size:${size}:${d}`, i, (who, legIds) => ({
         level: "warn", about: "clutch", text: forLegs(who, `the shortening clutch is ${sized(size)} but the chain is ${d}mm.`),
@@ -700,7 +705,7 @@ export function advice(g: Graph, qtyText: string): Advice[] {
   });
   g.legs.forEach((l, i) => {
     if (!l.length) onLeg("nolength", i, (who) => ({
-      level: "warn", about: "length", text: who ? `${who} ${who.startsWith("Legs") ? "have" : "has"} no length.` : "The leg has no length.",
+      level: "warn", about: "length", text: who ? `${who} ${who.startsWith("Legs") ? "have" : "has"} no length.` : "The leg has no length.", missing: true,
     }));
   });
   g.legs.forEach((l, i) => {
@@ -719,7 +724,7 @@ export function advice(g: Graph, qtyText: string): Advice[] {
     const a = grp.make(whichLegs(grp.idx, total), grp.idx.map((i) => g.legs[i]!.id));
     (a.level === "warn" ? warn : suggest).push(a);
   }
-  if (!qtyText.trim()) warn.push({ level: "warn", about: "quantity", text: "Enter the quantity." });
+  if (!qtyText.trim()) warn.push({ level: "warn", about: "quantity", text: "Enter the quantity.", missing: true });
 
   const qty = Math.max(1, parseInt(qtyText, 10) || 1);
   const eyes = qty * g.legs.reduce((c, l) => c + ferrulesOn(l), 0);

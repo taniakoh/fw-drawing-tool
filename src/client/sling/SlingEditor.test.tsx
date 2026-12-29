@@ -981,3 +981,42 @@ describe("Same for every leg", () => {
     expect(perLegOn(false)).toBe(true);
   });
 });
+
+describe("Enter in a part list", () => {
+  const atSize = async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await pickGuided(user);
+    await user.click(screen.getByRole("button", { name: "1 leg" }));
+    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
+    return { user, size: screen.getByRole("combobox", { name: "Size" }) as HTMLInputElement };
+  };
+
+  it("keeps the size typed, closes the list and opens the way on", async () => {
+    const { user, size } = await atSize();
+    await user.type(size, "16{Enter}");
+    expect(size.value).toBe("16mm");
+    expect(screen.getByRole("heading", { name: "Rope size and construction" })).toBeTruthy();
+    expect(screen.queryByText("Pick a size to go on")).toBeNull();
+    expect(size.getAttribute("aria-expanded")).toBe("false");
+    expect(nextButton()).toBeTruthy();
+  });
+
+  it("keeps a size that isn't on the list, flagged, and refuses text that isn't a size", async () => {
+    const { user, size } = await atSize();
+    await user.type(size, "abc{Enter}");
+    expect(screen.getByText("Pick a size to go on")).toBeTruthy();
+    await user.clear(size);
+    await user.type(size, "17{Enter}");
+    expect(size.value).toBe("17mm"); expect(size.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText("Not on list")).toBeTruthy();
+  });
+
+  it("still picks the option the arrow keys are on", async () => {
+    const { user, size } = await atSize();
+    await user.type(size, "1{ArrowDown}");
+    const on = document.getElementById(size.getAttribute("aria-activedescendant")!)!.textContent;
+    await user.keyboard("{Enter}");
+    expect(size.value).toBe(on);
+  });
+});

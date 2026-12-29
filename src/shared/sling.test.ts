@@ -307,8 +307,8 @@ describe("a rope or chain with no size", () => {
   const checks = (s: Spec) => advice(layout(s), "2 sets").filter((a) => a.level === "warn");
 
   it("gets a Check about the size question, first in the list so the fittings that follow it come after", () => {
-    expect(checks(toChain)[0]).toEqual({ level: "warn", about: "size", text: "Legs 1-4: the chain has no size." });
-    expect(checks(toWire)[0]).toEqual({ level: "warn", about: "size", text: "Legs 1-4: the wire rope has no size." });
+    expect(checks(toChain)[0]).toEqual({ level: "warn", missing: true, about: "size", text: "Legs 1-4: the chain has no size." });
+    expect(checks(toWire)[0]).toEqual({ level: "warn", missing: true, about: "size", text: "Legs 1-4: the wire rope has no size." });
     expect(checks(withMaterial(SAMPLE_SPECS.singmar, "chain"))[0]!.text).toBe("The chain has no size.");
   });
 
