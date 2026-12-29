@@ -967,3 +967,48 @@ describe("A finished sling with details missing", () => {
     expect(screen.queryByText(/details missing/)).toBeNull();
   });
 });
+
+describe("Copying a sling within an FW", () => {
+  const drawn = (spec: Spec): SlingDraft => ({ description: "Tag in red", quantity: "2 sets", drawing: { source: "guided", spec, graph: layout(spec), finished: true } });
+  const open = (slings: SlingDraft[]) => {
+    fws.set(1, detail(1, { ...emptyFw("2026-11-30"), doNo: "09/0974", customer: "Altech", slings }));
+    start("/fw/1");
+    return screen.findByRole("region", { name: "Sling A" });
+  };
+  const copyButton = () => screen.queryByRole("button", { name: /^Copy Sling/ });
+
+  it("adds the sling on screen as the last one and shows it; changing the copy leaves the first alone", async () => {
+    const user = userEvent.setup();
+    const a = drawn(SAMPLE_SPECS.altechA);
+    await open([a, drawn(SAMPLE_SPECS.altechB)]);
+    await user.click(screen.getByRole("button", { name: "Copy Sling A" }));
+    expect(screen.getByRole("button", { name: /^Sling C/ }).getAttribute("aria-current")).toBe("true");
+
+    const c = screen.getByRole("region", { name: "Sling C" });
+    const qty = within(c).getByRole("spinbutton", { name: "Quantity" });
+    await user.clear(qty);
+    await user.type(qty, "5");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(fws.get(1)!.currentVersion).toBe(2));
+    const { slings } = fws.get(1)!.data;
+    expect(slings.map((s) => s.quantity)).toEqual(["2 sets", "2 sets", "5 sets"]);
+    expect(slings[0]).toEqual(a);
+    expect(slings[2]!.drawing!.graph).toEqual(a.drawing!.graph);
+    expect(slings[2]!.description).toBe("Tag in red");
+  });
+
+  it("isn't offered for a sling with no finished drawing, or once there are 4", async () => {
+    const user = userEvent.setup();
+    const a = drawn(SAMPLE_SPECS.altechA);
+    await open([a, { ...a, drawing: { ...a.drawing!, finished: false } }, { description: "", quantity: "" }]);
+    await user.click(screen.getByRole("button", { name: /^Sling B/ }));
+    expect(copyButton()).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Sling C/ }));
+    expect(copyButton()).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Sling A/ }));
+    await user.click(copyButton()!);
+    expect(screen.getByRole("button", { name: /^Sling D/ })).toBeTruthy();
+    expect(copyButton()).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add sling" })).toBeNull();
+  });
+});

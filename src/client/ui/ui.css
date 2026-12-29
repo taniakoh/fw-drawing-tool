@@ -429,7 +429,7 @@
   .sling-card__item { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; padding: 0 6px; border-radius: 3px; border: 1px solid currentColor; line-height: 16px; }
   .sling-card__item.is-wire { color: #0a5d93; }
   .sling-card__item.is-chain { color: var(--cc-blue); }
-  .sling-card__name { font-weight: 600; }
+  .sling-card__name { font-weight: 600; white-space: nowrap; }
   .sling-card__status { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-label); color: var(--cc-ink-2); }
   .sling-card__status.is-wip { color: var(--cc-warn-ink); }
   .sling-card__line { font-size: var(--t-label); color: var(--cc-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -439,6 +439,8 @@
   .sling-card__main { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .sling-card__qty { flex: none; font-weight: 500; color: var(--cc-ink-2); } /* short of room, the quantity wraps onto the hidden second line, whole or not at all; the title still has it */
   .sling-card--add { flex: 0 0 120px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; border-style: dashed; border-color: var(--cc-line-strong); color: var(--cc-blue); font-weight: 600; font-size: var(--t-control); }
+  .sling-card--copy { flex-basis: 144px; }
+  @media (max-width: 1100px) { .sling-card--copy { flex-basis: 90px; } .sling-card__which { display: none; } } /* the slings need the room; its name still says which */
 
   @media (max-width: 860px) {
     .page { padding: 20px 16px 96px; }
@@ -446,6 +448,7 @@
     .fw-bar__meta, .fw-bar__sum { display: none; }
     .fw-details__grid { grid-template-columns: 1fr; }
     .sling-strip { grid-template-columns: minmax(0, 1fr); }
+    .sling-strip__row { flex-wrap: wrap; } /* every card and button in view, on a second row if need be */
   }
   @media (max-width: 600px) {
     .grid.header { grid-template-columns: 1fr; }

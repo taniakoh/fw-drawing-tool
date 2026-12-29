@@ -295,6 +295,12 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     set("slings", [...data.slings, { description: "", quantity: "" }]);
     setSel(data.slings.length);
   };
+  /** The sling on screen again, as the FW's last one, ready to change. Drawings are never edited in place, so sharing
+   *  this one is safe: a change to either sling makes a new drawing. */
+  const copySling = (i: number) => {
+    set("slings", [...data.slings, { ...data.slings[i]! }]);
+    setSel(data.slings.length);
+  };
   const removeSling = async (i: number) => {
     const s = data.slings[i]!;
     const hasWork = !!s.drawing || s.description.trim() !== "" || s.quantity.trim() !== "";
@@ -444,7 +450,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
             </div>
           </div>
 
-          <SlingStrip slings={data.slings} current={cur} onSelect={setSel} onAdd={addSling} onRemove={(i) => void removeSling(i)} />
+          <SlingStrip slings={data.slings} current={cur} onSelect={setSel} onAdd={addSling} onCopy={copySling} onRemove={(i) => void removeSling(i)} />
         </section>
 
       </div>
@@ -606,7 +612,7 @@ function CardFacts({ drawing, quantity }: { drawing: NonNullable<FwData["slings"
   );
 }
 
-export function SlingStrip({ slings, current, onSelect, onAdd, onRemove }: { slings: FwData["slings"]; current: number; onSelect: (i: number) => void; onAdd: () => void; onRemove: (i: number) => void }) {
+export function SlingStrip({ slings, current, onSelect, onAdd, onCopy, onRemove }: { slings: FwData["slings"]; current: number; onSelect: (i: number) => void; onAdd: () => void; onCopy: (i: number) => void; onRemove: (i: number) => void }) {
   return (
     <nav className="sling-strip no-print" aria-labelledby="sling-strip-label">
       <p className="sling-strip__label" id="sling-strip-label">Slings on this FW <span>{slings.length} {slings.length === 1 ? "sling" : "slings"}</span></p>
@@ -639,7 +645,11 @@ export function SlingStrip({ slings, current, onSelect, onAdd, onRemove }: { sli
           </div>
         );
       })}
-      {/* an FW holds up to 4 slings: at 4, Add sling just goes */}
+      {/* an FW holds up to 4 slings: at 4, Copy and Add sling just go. Copy names the sling on screen, and waits until
+          it has a drawing worth copying (Guided's half-answered questions aren't). */}
+      {slings.length < MAX_SLINGS && slings[current] && printedParts(slings[current]).graph && (
+        <button type="button" className="sling-card sling-card--add sling-card--copy" aria-label={`Copy Sling ${slingLetter(current)}`} title={`Copy Sling ${slingLetter(current)}`} onClick={() => onCopy(current)}><Icon name="copy" />Copy<span className="sling-card__which">Sling {slingLetter(current)}</span></button>
+      )}
       {slings.length < MAX_SLINGS && <button type="button" className="sling-card sling-card--add" onClick={onAdd}><Icon name="plus" />Add sling</button>}
       </div>
     </nav>

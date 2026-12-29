@@ -242,10 +242,10 @@ describe("Sling limit", () => {
     const user = userEvent.setup();
     const blank = { description: "", quantity: "" };
     let added = 0;
-    const { rerender } = render(<SlingStrip slings={[blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} onRemove={() => {}} />);
+    const { rerender } = render(<SlingStrip slings={[blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} onCopy={() => {}} onRemove={() => {}} />);
     await user.click(screen.getByRole("button", { name: "Add sling" }));
     expect(added).toBe(1);
-    rerender(<SlingStrip slings={[blank, blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} onRemove={() => {}} />);
+    rerender(<SlingStrip slings={[blank, blank, blank, blank]} current={0} onSelect={() => {}} onAdd={() => added++} onCopy={() => {}} onRemove={() => {}} />);
     expect(screen.queryByRole("button", { name: "Add sling" })).toBeNull();
   });
 });
