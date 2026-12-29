@@ -12,11 +12,9 @@ type Set = <K extends keyof FwData>(k: K, v: FwData[K]) => void;
 const fmt = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
 const missing = (d: FwData) => !d.doNo.trim() || !d.customer.trim();
 
-export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, onSave, history, savedAs = null, onPrint, printBlocked = false, onDelete }: {
+export function FwBar({ data, set, saved, meta, onHome, unsaved, busy, onSave, history, savedAs = null, onPrint, printBlocked = false, onDelete }: {
   data: FwData;
   set: Set;
-  /** a new FW not yet created: its details open pinned, since D/O No. and customer are needed to save */
-  isNew: boolean;
   /** a saved FW (has an id), as opposed to the blank form */
   saved: boolean;
   /** reference line, e.g. "FW-4 · version 1" */
@@ -39,7 +37,7 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
   onDelete?: () => void;
 }) {
   const [hover, setHover] = useState(false);
-  const [pinned, setPinned] = useState(isNew && missing(data));
+  const [pinned, setPinned] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const job = useRef<HTMLDivElement>(null);
   const open = pinned || hover;
@@ -92,6 +90,12 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
     }
     onSave();
   };
+  // Clicking the title pins the details open, ready to type in the first empty needed field; clicking again closes them.
+  const toggle = () => {
+    if (pinned) { close(); return; }
+    setPinned(true);
+    if (needDoNo || needCustomer) setFocusField(needDoNo ? "doNo" : "customer");
+  };
   const nothingToSave = saved && !unsaved;
   const tests = TEST_TICKS.filter((t) => data.ticks[t.key]).length;
 
@@ -101,19 +105,21 @@ export function FwBar({ data, set, isNew, saved, meta, onHome, unsaved, busy, on
       <button type="button" className="fw-bar__back" onClick={onHome} disabled={busy} title="Back to all FWs (Esc)"><Icon name="back" />All FWs</button>
       <div className="fw-bar__job" ref={job} onMouseEnter={enter} onMouseLeave={leave}>
         <h1 className="fw-bar__h">
-          <button type="button" className={`fw-bar__title${open ? " is-open" : ""}`} aria-expanded={open} aria-controls="fw-details" onClick={() => setPinned((p) => !p)}>
+          <button type="button" className={`fw-bar__title${open ? " is-open" : ""}`} aria-expanded={open} aria-controls="fw-details" onClick={toggle}>
             <span className="fw-bar__do">{title}</span>
             {data.customer && <span className="fw-bar__cust">{data.customer}</span>}
             <span className="fw-bar__sum">
               {missing(data)
-                ? <span className="fw-bar__need">Add D/O No. and customer</span>
+                ? <span className="fw-bar__need">Add {needDoNo && needCustomer ? "D/O No. and customer" : needDoNo ? "D/O No." : "customer"}</span>
                 : <>Due {data.requiredBy ? fmt(data.requiredBy).slice(0, 5) : "not set"} · {tests} {tests === 1 ? "test" : "tests"}</>}
             </span>
             <Icon name="chevron" />
           </button>
         </h1>
         {open && (
-          <div className="fw-details" id="fw-details" role="group" aria-label="FW details">
+          <div className="fw-details" id="fw-details" role="group" aria-label="FW details"
+            /* using a field keeps hover-opened details open, so they don't vanish mid-typing when the pointer drifts off */
+            onFocus={() => setPinned(true)}>
             <div className="fw-details__grid">
               {/* the hint sits outside the label so it describes the field without becoming part of its name */}
               <div className={`fw-details__field${tried && needDoNo ? " is-missing" : ""}`}>
