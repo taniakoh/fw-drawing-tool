@@ -116,4 +116,4 @@ export async function pick(page: Page, name: string, entry: string) {
 
 /** The Materials list on screen, a string per row. */
 export const materials = (page: Page) => page.getByRole("region", { name: "Materials" }).getByRole("row");
-export const drawing = (page: Page) => page.getByRole("img", { name: "Sling drawing" });
+export const drawing = (page: Page) => page.getByLabel("Sling drawing");
