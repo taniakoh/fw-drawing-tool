@@ -1,14 +1,21 @@
 import { hostname } from "node:os";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { materialRows, materialsPage, materialsWorkbook } from "./materialsFeed.js";
 import type { Db } from "./repo.js";
-import { changeParts, createFw, deleteFw, duplicateFw, getFw, listFws, listParts, recordPrint, revertFw, saveFw } from "./repo.js";
+import { changeParts, createFw, deleteFw, duplicateFw, getFw, listFws, listParts, OutOfDate, recordPrint, revertFw, saveFw } from "./repo.js";
 import type { FwData } from "../shared/fw.js";
 import { isPartChange } from "../shared/parts.js";
 
 export function api(db: Db) {
   const app = new Hono();
   const idOf = (s: string) => Number.parseInt(s, 10);
+  /** ?base=3: the version a change was made from. */
+  const baseOf = (c: Context) => idOf(c.req.query("base") ?? "") || undefined;
+  app.onError((e, c) => {
+    if (e instanceof OutOfDate) return c.json({ error: e.message }, 409);
+    console.error(e);
+    return c.text("Internal Server Error", 500);
+  });
 
   app.get("/fws", (c) => {
     const limit = idOf(c.req.query("limit") ?? "");
@@ -20,11 +27,11 @@ export function api(db: Db) {
     return fw ? c.json(fw) : c.json({ error: "Not found" }, 404);
   });
   app.put("/fws/:id", async (c) => {
-    const fw = saveFw(db, idOf(c.req.param("id")), await c.req.json<FwData>());
+    const fw = saveFw(db, idOf(c.req.param("id")), await c.req.json<FwData>(), undefined, baseOf(c));
     return fw ? c.json(fw) : c.json({ error: "Not found" }, 404);
   });
   app.post("/fws/:id/revert/:version", (c) => {
-    const fw = revertFw(db, idOf(c.req.param("id")), idOf(c.req.param("version")));
+    const fw = revertFw(db, idOf(c.req.param("id")), idOf(c.req.param("version")), baseOf(c));
     return fw ? c.json(fw) : c.json({ error: "Not found" }, 404);
   });
   app.post("/fws/:id/print/:version", (c) => {

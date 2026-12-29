@@ -113,7 +113,9 @@ export function StepRail({ steps, current, reached = current, canNext = false, o
 export type Stamp = { key: string; text: string };
 
 /** The sling ID tag: a card whose head strip shows what the sling is so far. */
-export function SlingTag({ label, showLabel, item, stamps, done, actions, children, className, tagRef }: {
+const missingWords = (n: number) => `${n} ${n === 1 ? "detail" : "details"} missing`;
+
+export function SlingTag({ label, showLabel, item, stamps, done, missing = 0, onMissing, actions, children, className, tagRef }: {
   label: string;
   /** Name the sling in its head strip ("Sling A"): the editor always does, so the sling on screen says which it is. */
   showLabel?: boolean;
@@ -122,6 +124,10 @@ export function SlingTag({ label, showLabel, item, stamps, done, actions, childr
   item: "wire" | "chain" | null;
   stamps: Stamp[];
   done?: boolean;
+  /** Details still blank on a finished sling: said in amber in place of the green "Drawn". */
+  missing?: number;
+  /** Clicking that goes to the notes that name them; without it, it is only words. */
+  onMissing?: () => void;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -148,7 +154,13 @@ export function SlingTag({ label, showLabel, item, stamps, done, actions, childr
         {stamps.length === 0
           ? <span className="ui-tag__empty">Not drawn yet</span>
           : <ul ref={specsRef} className="ui-tag__specs" aria-label={`${label} so far`}>{stamps.map((s) => <li key={s.key} data-stamp={s.key} className="ui-tag__stamp">{s.text}</li>)}</ul>}
-        {done && <span ref={doneRef} className="ui-tag__done"><Icon name="check" size={16} />Drawn</span>}
+        {done && (
+          <span ref={doneRef} className={`ui-tag__done${missing ? " is-missing" : ""}`}>
+            {!missing ? <><Icon name="check" size={16} />Drawn</>
+              : onMissing ? <button type="button" title="Show what's missing" onClick={onMissing}><Icon name="warn" size={16} />{missingWords(missing)}</button>
+              : <><Icon name="warn" size={16} />{missingWords(missing)}</>}
+          </span>
+        )}
         {actions}
       </header>
       <div className="ui-tag__body">{children}</div>

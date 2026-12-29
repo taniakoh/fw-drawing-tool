@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { and, desc, eq, like, or, sql } from "drizzle-orm";
 import { ADDED_COLUMNS, CREATE_SQL, fwPrints, fws, fwVersions, meta, partEntries, partLog } from "./schema.js";
-import type { FwData, FwDetail, FwListRow, FwSummary } from "../shared/fw.js";
+import { copyOfFw, localDay, type FwData, type FwDetail, type FwListRow, type FwSummary } from "../shared/fw.js";
 import { checkChange, seedEntries, TOP_UPS, type PartChange, type PartEntry, type PartListKey, type PartListsData, type Shape, type Unit } from "../shared/parts.js";
 
 export type Db = BetterSQLite3Database;
@@ -119,12 +119,19 @@ export function createFw(db: Db, data: FwData, note = "Created"): FwDetail {
   return getFw(db, id)!;
 }
 
-/** Saves `data` as a new version. Never overwrites an earlier one. */
-export function saveFw(db: Db, id: number, data: FwData, note = "Saved"): FwDetail | null {
+/** The FW has a newer version than the one the change was made from, so nothing was saved. */
+export class OutOfDate extends Error {}
+
+/**
+ * Saves `data` as a new version. Never overwrites an earlier one. `base` is the version the change was made from: if
+ * someone saved since, it throws OutOfDate, so their changes are never replaced without anyone being told.
+ */
+export function saveFw(db: Db, id: number, data: FwData, note = "Saved", base?: number): FwDetail | null {
   const ts = now();
   const ok = db.transaction((tx) => {
     const row = tx.select().from(fws).where(eq(fws.id, id)).get();
     if (!row) return false;
+    if (base !== undefined && base !== row.currentVersion) throw new OutOfDate(`Version ${row.currentVersion} was saved since`);
     const version = row.currentVersion + 1;
     tx.insert(fwVersions).values({ fwId: id, version, data: JSON.stringify(data), savedAt: ts, note }).run();
     tx.update(fws)
@@ -136,15 +143,15 @@ export function saveFw(db: Db, id: number, data: FwData, note = "Saved"): FwDeta
   return ok ? getFw(db, id) : null;
 }
 
-/** Copies version `version` forward as a new current version. */
-export function revertFw(db: Db, id: number, version: number): FwDetail | null {
+/** Copies version `version` forward as a new current version. `base` as for saveFw. */
+export function revertFw(db: Db, id: number, version: number, base?: number): FwDetail | null {
   const old = db
     .select()
     .from(fwVersions)
     .where(and(eq(fwVersions.fwId, id), eq(fwVersions.version, version)))
     .get();
   if (!old) return null;
-  return saveFw(db, id, JSON.parse(old.data) as FwData, `Reverted to version ${version}`);
+  return saveFw(db, id, JSON.parse(old.data) as FwData, `Reverted to version ${version}`, base);
 }
 
 /** Records that `version` was printed now. Adds a row; the FW and its versions are unchanged and stay editable. */
@@ -159,10 +166,11 @@ export function recordPrint(db: Db, id: number, version: number): FwDetail | nul
   return getFw(db, id);
 }
 
+/** A new FW with the same slings, for a repeat order (see copyOfFw for what isn't carried over). */
 export function duplicateFw(db: Db, id: number): FwDetail | null {
   const src = getFw(db, id);
   if (!src) return null;
-  return createFw(db, src.data, `Duplicated from ${src.doNo || `FW ${id}`}`);
+  return createFw(db, copyOfFw(src.data, localDay()), `Duplicated from ${src.doNo || `FW ${id}`}`);
 }
 
 /**

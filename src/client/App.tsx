@@ -16,10 +16,9 @@ import { hrefOf, useRoute } from "./route";
 import { envLabel, materialsFile } from "./env";
 import { PartListsProvider } from "./parts";
 import { PartListsPage } from "./PartListsPage";
-import { drawingStamps } from "../shared/sling";
-import { emptyFw, MAX_SLINGS, slingLetter, unfinishedSlings, type FwData, type FwDetail, type FwListRow, type FwSummary } from "../shared/fw";
+import { drawingStamps, missingDetails } from "../shared/sling";
+import { emptyFw, localDay, MAX_SLINGS, slingLetter, unfinishedSlings, type FwData, type FwDetail, type FwListRow, type FwSummary } from "../shared/fw";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -210,6 +209,8 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
   const [loadAttempt, setLoadAttempt] = useState(0);
   /** What the last Save, Revert or Duplicate failed to do, in words; cleared by the next one that works. */
   const [actionError, setActionError] = useState<string | null>(null);
+  /** Save found that a newer version had been saved since this one was opened: that version. Nothing was saved. */
+  const [newer, setNewer] = useState<FwDetail | null>(null);
   /** The version the last Save made, shown for a moment beside Save. */
   const [savedAs, setSavedAs] = useState<number | null>(null);
   useEffect(() => {
@@ -217,7 +218,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     const t = setTimeout(() => setSavedAs(null), 4000);
     return () => clearTimeout(t);
   }, [savedAs]);
-  const [data, setData] = useState<FwData>(() => emptyFw(today()));
+  const [data, setData] = useState<FwData>(() => emptyFw(localDay()));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   // The sling shown in the workspace; the strip at the bottom switches it. Print shows every sling.
@@ -228,6 +229,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     setFw(d);
     setData(d.data);
     setDirty(false);
+    setNewer(null);
   }, []);
   useEffect(() => {
     if (id === undefined) return;
@@ -252,7 +254,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     const before = () => {
       flushSync(() => { setPrinting(new Date().toISOString()); setPrintTried(true); });
       const { fw: f, dirty: d } = printFrom.current;
-      if (f && !d) api.print(f.id, f.currentVersion).then((next) => setFw((cur) => (cur?.id === next.id ? next : cur)), () => {});
+      if (f && !d) api.print(f.id, f.currentVersion).then((next) => setFw((cur) => (cur?.id === next.id ? withPrints(cur, next) : cur)), () => {});
     };
     const after = () => setPrinting(null);
     window.addEventListener("beforeprint", before);
@@ -322,8 +324,9 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     }
   };
 
-  /** Runs Save, Revert or Duplicate. A failure keeps everything on screen as it was and says so (`failed`). */
-  const run = async (fn: () => Promise<FwDetail>, failed: string) => {
+  /** Runs Save or Revert. A failure keeps everything on screen as it was and says so (`failed`). If someone saved a
+   *  newer version since this one was opened, nothing is saved and `onNewer` gets that version. */
+  const run = async (fn: () => Promise<FwDetail>, failed: string, onNewer: (latest: FwDetail) => void) => {
     setBusy(true);
     try {
       const d = await fn();
@@ -331,22 +334,31 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
       setActionError(null);
       onSaved(d.id);
       return d;
-    } catch {
-      setActionError(failed);
+    } catch (e) {
+      const latest = fw && e instanceof Error && e.message.startsWith("409") ? await api.get(fw.id).catch(() => null) : null;
+      if (latest) { setActionError(null); onNewer(latest); }
+      else setActionError(failed);
       return null;
     } finally {
       setBusy(false);
     }
   };
-  const save = async () => {
-    const d = await run(() => (fw ? api.save(fw.id, data) : api.create(data)),
-      `Couldn't ${fw ? "save" : "create the FW"}. Your changes are still here: check the connection and press ${fw ? "Save" : "Create FW"} again.`);
+  /** `base`: the version the changes go on top of; the one that was opened, unless someone's newer one was seen first. */
+  const save = async (base = fw?.currentVersion ?? 0) => {
+    const d = await run(() => (fw ? api.save(fw.id, data, base) : api.create(data)),
+      `Couldn't ${fw ? "save" : "create the FW"}. Your changes are still here: check the connection and press ${fw ? "Save" : "Create FW"} again.`, setNewer);
     if (d) setSavedAs(d.currentVersion);
   };
   const revert = async (v: number) => {
     if (!fw) return;
     const ok = await confirm({ title: `Revert to version ${v}?`, body: "This saves version " + v + " again as the newest version. Nothing is deleted: your current version stays in the history.", confirm: "Revert" });
-    if (ok) void run(() => api.revert(fw.id, v), `Couldn't go back to version ${v}. Nothing changed: check the connection and try again.`);
+    if (ok) void run(() => api.revert(fw.id, v, fw.currentVersion), `Couldn't go back to version ${v}. Nothing changed: check the connection and try again.`,
+      // nothing here is unsaved (Revert waits for that), so the newer version can simply be shown
+      (latest) => { load(latest); setActionError(`Version ${latest.currentVersion} was saved on another screen, so nothing was reverted. It's shown here now. If you still want version ${v}, revert again.`); });
+  };
+  const takeNewer = async () => {
+    if (!newer) return;
+    if (await confirm({ title: "Discard your changes?", body: `Version ${newer.currentVersion} opens here, and the changes you haven't saved are lost.`, confirm: "Discard changes", cancel: "Keep editing", danger: true })) load(newer);
   };
 
   if (loadError) {
@@ -391,12 +403,17 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     </>)}
   </>);
 
+  const newerNote = fw && newer && (
+    <NewerNote opened={fw.currentVersion} newer={newer} busy={busy} onSave={() => void save(newer.currentVersion)} onDiscard={() => void takeNewer()} />
+  );
+
   // Something other than a sling's drawing crashed. This editor still holds the FW, so it can be saved from here (#93).
   const cantShow = (retry: () => void) => (
     <main className="page no-print">
       <h1>This FW can't be shown</h1>
       <p role="alert">{dirty ? "Something went wrong, but your changes are still here. Save them, then try again." : "Something went wrong. Nothing is lost: the saved FW is as it was."}</p>
       {actionError && <p className="ui-note ui-note--warn action-error" role="alert"><Icon name="warn" /><span>{actionError}</span></p>}
+      {newerNote}
       <div className="row">
         {dirty && <Button variant="primary" icon="save" disabled={busy} onClick={() => void save()}>{fw ? "Save" : "Create FW"}</Button>}
         <Button onClick={retry}>Try again</Button>
@@ -413,8 +430,9 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
       busy={busy} onSave={() => void save()} />
     <main className="page editor">
       {actionError && <p className="ui-note ui-note--warn action-error no-print" role="alert"><Icon name="warn" /><span>{actionError}</span></p>}
+      {newerNote}
       {fw && <PrintedNote fw={fw} dirty={dirty} />}
-      <UnfinishedNote slings={data.slings} quiet={(!fw || dirty) && !printTried} keepRoom={!!fw && dirty && unfinishedSlings(fw.data.slings).length > 0} />
+      <BeforePrintNotes data={data} quiet={(!fw || dirty) && !printTried} before={fw && dirty ? fw.data : null} />
       <div className="layout no-print">
         <section className="sheet">
           <div className="body">
@@ -474,15 +492,63 @@ export function PrintedNote({ fw, dirty }: { fw: FwDetail; dirty: boolean }) {
   return <p className={`ui-note ${text ? "ui-note--warn" : "ui-note--suggest"} printed-note no-print`} role="status"><Icon name="print" /><span>{text ?? `Version ${last.version} is printed, and the paper is up to date.`}</span></p>;
 }
 
-/** Under Print: the slings whose drawing the printed page leaves out. It shows once the FW is saved, when Print can be
- *  used, or after a Ctrl+P. A reminder only: it never blocks printing, and never prints. `quiet`: say nothing for now;
- *  `keepRoom`: it was showing before the first edit, so leave its line empty rather than move the sling up. */
-function UnfinishedNote({ slings, quiet, keepRoom }: { slings: FwData["slings"]; quiet: boolean; keepRoom: boolean }) {
-  const names = unfinishedSlings(slings).map(slingLetter);
-  if (quiet || !names.length) return keepRoom ? <p className="ui-note printed-note no-print" style={{ visibility: "hidden" }} aria-hidden="true"><Icon name="warn" /></p> : null;
-  const text = names.length === 1
-    ? `Sling ${names[0]} isn't finished, so its drawing won't print.`
-    : `Slings ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} aren't finished, so their drawings won't print.`;
+/** `fw` with the print times in `next`, which was fetched later: only those. Its version stays the one on screen, or a
+ *  Save would pass for a change to a newer version that was never seen here. */
+const withPrints = (fw: FwDetail, next: FwDetail): FwDetail =>
+  ({ ...fw, versions: fw.versions.map((v) => next.versions.find((n) => n.version === v.version) ?? v) });
+
+/** Save found a newer version, saved since this one was opened. Nothing was saved: it says so, and offers every way on. */
+function NewerNote({ opened, newer, busy, onSave, onDiscard }: { opened: number; newer: FwDetail; busy: boolean; onSave: () => void; onDiscard: () => void }) {
+  const v = newer.currentVersion;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView?.({ block: "nearest" }); }, [newer]);
+  return (
+    <div ref={ref} className="ui-note ui-note--warn action-error no-print" role="alert">
+      <Icon name="warn" />
+      <div>
+        <p className="newer-note__text"><b>Not saved.</b> Version {v} was saved on another screen ({fmtStamp(newer.updatedAt)}) after you opened version {opened}. Your changes are still here. If you save yours, version {v} stays in the history.</p>
+        <div className="row newer-note__ways">
+          <a className="ui-btn ui-btn--secondary" href={hrefOf({ kind: "fw", id: newer.id })} target="_blank" rel="noreferrer">See version {v} in a new tab</a>
+          <Button disabled={busy} onClick={onSave}>Save mine as version {v + 1}</Button>
+          <Button disabled={busy} onClick={onDiscard}>Discard mine, use version {v}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const namesOf = (idx: number[]) => {
+  const n = idx.map(slingLetter);
+  return n.length === 1 ? `Sling ${n[0]}` : `Slings ${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`;
+};
+/** How many details are blank on a sling whose drawing prints. */
+const missingOn = (s: FwData["slings"][number]) => {
+  const { graph } = printedParts(s);
+  return graph ? missingDetails(graph, s.quantity).length : 0;
+};
+
+/** What to know before printing, or null: a copy with no D/O No. yet, the slings whose drawing the page leaves out, and
+ *  the slings that print with details blank. */
+const noDoNoText = (d: FwData) => (d.doNo.trim() ? null : "This FW has no D/O No. yet, so it prints without one.");
+const unfinishedText = (d: FwData) => {
+  const idx = unfinishedSlings(d.slings);
+  return !idx.length ? null : `${namesOf(idx)} ${idx.length === 1 ? "isn't finished, so its drawing" : "aren't finished, so their drawings"} won't print.`;
+};
+const missingText = (d: FwData) => {
+  const idx = d.slings.flatMap((s, i) => (missingOn(s) ? [i] : []));
+  return !idx.length ? null : `${namesOf(idx)} ${idx.length === 1 ? "has" : "have"} details missing, and ${idx.length === 1 ? "prints" : "print"} without them.`;
+};
+
+/** Under Print: those reminders. They show once the FW is saved, when Print can be used, or after a Ctrl+P. They never
+ *  block printing, and never print. `quiet`: say nothing for now; `before`: the saved FW while it is being edited, as a
+ *  line that showed for it keeps its room rather than move the sling up. */
+function BeforePrintNotes({ data, quiet, before }: { data: FwData; quiet: boolean; before: FwData | null }) {
+  return <>{[noDoNoText, unfinishedText, missingText].map((say, i) => (
+    <BeforePrintNote key={i} text={say(data)} quiet={quiet} keepRoom={!!before && say(before) !== null} />
+  ))}</>;
+}
+function BeforePrintNote({ text, quiet, keepRoom }: { text: string | null; quiet: boolean; keepRoom: boolean }) {
+  if (quiet || !text) return keepRoom ? <p className="ui-note printed-note no-print" style={{ visibility: "hidden" }} aria-hidden="true"><Icon name="warn" /></p> : null;
   return <p className="ui-note ui-note--warn printed-note no-print" role="status"><Icon name="warn" /><span>{text}</span></p>;
 }
 
@@ -547,6 +613,7 @@ export function SlingStrip({ slings, current, onSelect, onAdd, onRemove }: { sli
       <div className="sling-strip__row">
       {slings.map((s, i) => {
         const status = s.drawing?.finished ? "Drawn" : s.drawing ? "In progress" : "Not drawn";
+        const missing = status === "Drawn" ? missingOn(s) : 0;
         const line = s.drawing?.finished ? drawingStamps(s.drawing, s.quantity).join(" · ") : s.description.trim() || (s.drawing ? (s.drawing.source === "custom" ? "Drawing in Custom" : "Answering questions") : "No details yet");
         // the same Wire / Chain tag as the sling's header, once it's drawn
         const item = s.drawing?.finished ? s.drawing.graph.legs[0]?.rope.material ?? null : null;
@@ -558,6 +625,7 @@ export function SlingStrip({ slings, current, onSelect, onAdd, onRemove }: { sli
               {item && <span className={`sling-card__item is-${item}`}>{item === "chain" ? "Chain" : "Wire"}</span>}
               {/* a finished sling needs no word: only what's still to do is called out */}
               {status !== "Drawn" && <span className={`sling-card__status is-${status === "In progress" ? "wip" : "none"}`}>{status}</span>}
+              {missing > 0 && <span className="sling-card__status is-wip">{missing} missing</span>}
             </span>
             {s.drawing?.finished && s.drawing.graph.legs.length
               ? <span className="sling-card__line" title={line}><CardFacts drawing={s.drawing} quantity={s.quantity} /></span>

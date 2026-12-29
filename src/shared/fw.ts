@@ -46,6 +46,18 @@ export interface FwData {
   requestor: string;
 }
 
+/** A day as "2026-09-17" by this computer's own clock. (toISOString is UTC: before 8am in Singapore, still yesterday.) */
+export function localDay(d = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** What a duplicate starts with: the slings, customer, tests and requestor. The D/O No. and dates belong to the old order,
+ *  so the copy is dated today and the rest is keyed in again. */
+export function copyOfFw(data: FwData, today: string): FwData {
+  return { ...data, date: today, doNo: "", requiredBy: "", requiredTime: "" };
+}
+
 export function emptyFw(today: string): FwData {
   return {
     date: today,

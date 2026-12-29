@@ -155,6 +155,8 @@
   .ui-tag__done { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--cc-ok); font-size: var(--t-label); font-weight: 600; }
   .ui-tag__strip > .ui-btn { margin-left: auto; background: rgba(255, 255, 255, 0.92); border-color: transparent; min-height: var(--h-control); font-size: 13px; font-weight: 600; }
   .ui-tag__done ~ .ui-btn { margin-left: 0; }
+  .ui-tag__done.is-missing { color: var(--cc-warn-ink); }
+  .ui-tag__done button { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 8px; border: 0; border-radius: var(--r-control); background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   /* main's sling workspace padded its side panel (16px 18px); the Guided editor sits straight in the body, so the body takes that padding */
   .ui-tag__body { padding: 16px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-height: 0; }
 
@@ -283,6 +285,8 @@
   .fw-bar__right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
   .saved-flag { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-label); font-weight: 600; color: var(--cc-ok); white-space: nowrap; }
   .action-error { margin: 0 0 10px; flex-shrink: 0; }
+  .newer-note__text { margin: 0 0 8px; }
+  .newer-note__ways { flex-wrap: wrap; gap: 8px; }
   .menu-hint { margin: 6px 4px 2px; font-size: var(--t-label); color: var(--cc-warn-ink); }
   .list-find { display: grid; max-width: 560px; margin: 16px 0; }
   .list-find input.search { margin: 0; }

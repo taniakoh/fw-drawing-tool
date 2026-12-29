@@ -4,7 +4,7 @@
  * copies an old version forward, nothing is overwritten or deleted.
  * Data lives in this browser's localStorage, or in memory if that's blocked.
  */
-import { emptyFw, type FwData, type FwDetail, type FwListRow, type FwSummary, type FwVersionInfo } from "../shared/fw";
+import { copyOfFw, emptyFw, localDay, type FwData, type FwDetail, type FwListRow, type FwSummary, type FwVersionInfo } from "../shared/fw";
 import { SAMPLES } from "../shared/samples";
 import { applyChange, seedEntries, SPREADSHEET_TOP_UP_KEY, TOP_UPS, type PartChange, type PartListsData } from "../shared/parts";
 
@@ -78,8 +78,9 @@ function find(id: number): StoredFw {
   return fw;
 }
 
-function save(id: number, data: FwData, note: string): FwDetail {
+function save(id: number, data: FwData, note: string, base: number): FwDetail {
   const fw = find(id);
+  if (base !== current(fw).version) throw new Error(`409 Version ${current(fw).version} was saved since`);
   fw.versions.push({ version: current(fw).version + 1, savedAt: now(), note, data: clone(data) });
   persist();
   return detail(fw);
@@ -143,11 +144,11 @@ export const localApi = {
     persist();
     return detail(fw);
   },
-  save: async (id: number, data: FwData): Promise<FwDetail> => save(id, data, "Saved"),
-  revert: async (id: number, v: number): Promise<FwDetail> => {
+  save: async (id: number, data: FwData, base: number): Promise<FwDetail> => save(id, data, "Saved", base),
+  revert: async (id: number, v: number, base: number): Promise<FwDetail> => {
     const old = find(id).versions.find((x) => x.version === v);
     if (!old) throw new Error("404 Not found");
-    return save(id, old.data, `Reverted to version ${v}`);
+    return save(id, old.data, `Reverted to version ${v}`, base);
   },
   print: async (id: number, v: number): Promise<FwDetail> => {
     const fw = find(id);
@@ -159,7 +160,7 @@ export const localApi = {
   },
   duplicate: async (id: number): Promise<FwDetail> => {
     const src = detail(find(id));
-    const fw = insert(load(), src.data, `Duplicated from ${src.doNo || `FW ${id}`}`);
+    const fw = insert(load(), copyOfFw(src.data, localDay()), `Duplicated from ${src.doNo || `FW ${id}`}`);
     persist();
     return detail(fw);
   },

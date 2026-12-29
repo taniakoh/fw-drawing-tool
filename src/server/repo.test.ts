@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { api } from "./app.js";
-import { changeParts, createFw, deleteFw, duplicateFw, getFw, listFws, listParts, openDb, recordPrint, revertFw, saveFw } from "./repo.js";
+import { changeParts, createFw, deleteFw, duplicateFw, getFw, listFws, listParts, openDb, OutOfDate, recordPrint, revertFw, saveFw } from "./repo.js";
 import { visibleLists, type PartListsData } from "../shared/parts.js";
-import { emptyFw } from "../shared/fw.js";
+import { emptyFw, localDay } from "../shared/fw.js";
 import { layout, SAMPLE_SPECS } from "../shared/sling.js";
 
 const fw = (doNo: string, customer: string) => ({ ...emptyFw("2026-09-16"), doNo, customer });
@@ -52,6 +52,26 @@ describe("FW versions", () => {
     expect(d.id).not.toBe(a.id);
     expect(d.currentVersion).toBe(1);
     expect(d.data.customer).toBe("Singmar");
+    // the old order's D/O No. and dates don't go with it
+    expect([d.doNo, d.data.doNo, d.data.date, d.data.requiredBy]).toEqual(["", "", localDay(), ""]);
+    expect(d.versions[0]!.note).toBe("Duplicated from 09/0974");
+    expect(getFw(db, a.id)!.doNo).toBe("09/0974");
+  });
+
+  it("refuses a save or revert made from a version that is no longer the newest, and saves nothing", async () => {
+    const db = openDb(":memory:");
+    const a = createFw(db, fw("09/0974", "Singmar"));
+    saveFw(db, a.id, { ...a.data, requestor: "Colleague" }, undefined, 1);
+    expect(() => saveFw(db, a.id, { ...a.data, customer: "Mine" }, undefined, 1)).toThrow(OutOfDate);
+    expect(() => revertFw(db, a.id, 1, 1)).toThrow(OutOfDate);
+    expect(getFw(db, a.id)).toMatchObject({ currentVersion: 2, data: { requestor: "Colleague", customer: "Singmar" } });
+
+    const put = (base: number) => api(db).request(`/fws/${a.id}?base=${base}`, { method: "PUT", body: JSON.stringify({ ...a.data, customer: "Mine" }) });
+    expect((await put(1)).status).toBe(409);
+    expect((await api(db).request(`/fws/${a.id}/revert/1?base=1`, { method: "POST" })).status).toBe(409);
+    expect(getFw(db, a.id)!.versions).toHaveLength(2);
+    expect((await put(2)).status).toBe(200);
+    expect(getFw(db, a.id)!.versions).toHaveLength(3);
   });
 
   it("keeps each sling's drawing through save, reopen, revert and duplicate", () => {

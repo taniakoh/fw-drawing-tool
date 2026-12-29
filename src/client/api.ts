@@ -16,8 +16,9 @@ const serverApi = {
   list: (q: string, limit: number) => call<FwListRow[]>(`/fws?q=${encodeURIComponent(q)}&limit=${limit}`),
   get: (id: number) => call<FwDetail>(`/fws/${id}`),
   create: (data: FwData) => call<FwDetail>("/fws", { method: "POST", body: JSON.stringify(data) }),
-  save: (id: number, data: FwData) => call<FwDetail>(`/fws/${id}`, { method: "PUT", body: JSON.stringify(data) }),
-  revert: (id: number, v: number) => call<FwDetail>(`/fws/${id}/revert/${v}`, { method: "POST" }),
+  /** `base`: the version the change was made from. If a newer one was saved since, it fails with a 409 and saves nothing. */
+  save: (id: number, data: FwData, base: number) => call<FwDetail>(`/fws/${id}?base=${base}`, { method: "PUT", body: JSON.stringify(data) }),
+  revert: (id: number, v: number, base: number) => call<FwDetail>(`/fws/${id}/revert/${v}?base=${base}`, { method: "POST" }),
   /** Records that version `v` was printed now. */
   print: (id: number, v: number) => call<FwDetail>(`/fws/${id}/print/${v}`, { method: "POST" }),
   duplicate: (id: number) => call<FwDetail>(`/fws/${id}/duplicate`, { method: "POST" }),

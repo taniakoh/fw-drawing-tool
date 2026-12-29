@@ -1,8 +1,8 @@
 // The hard controls, built on React Aria Components for keyboard and screen-reader behaviour (ADR 0002).
 // Styling comes from ui.css; React Aria adds only behaviour and data-* state attributes.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
-  Button as AriaButton, Calendar, CalendarCell, CalendarGrid, ComboBox, DateInput, DatePicker, DateSegment, Dialog, DialogTrigger, Group,
+  Button as AriaButton, Calendar, CalendarCell, CalendarGrid, ComboBox, ComboBoxStateContext, DateInput, DatePicker, DateSegment, Dialog, DialogTrigger, Group,
   Heading, I18nProvider, Input, Label, ListBox, ListBoxItem, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover, TimeField,
 } from "react-aria-components";
 import { parseDate, parseTime } from "@internationalized/date";
@@ -12,6 +12,13 @@ import { Icon, type IconName } from "./Icon";
 
 export type PickValue = { value: string; notStock: boolean };
 const CUSTOM = "__not-stock__";
+
+/** Closes the list for as long as `entered` is set: a typed "16" becoming "16mm" would otherwise open it again. */
+function CloseAfterEnter({ entered }: { entered: RefObject<boolean> }) {
+  const list = useContext(ComboBoxStateContext);
+  useEffect(() => { if (entered.current && list?.isOpen) list.close(); });
+  return null;
+}
 
 export function Picker({ label, options, value, onChange, placeholder, unit, hideLabel, accept }: {
   label: string;
@@ -55,28 +62,40 @@ export function Picker({ label, options, value, onChange, placeholder, unit, hid
       onChange({ value: key, notStock: false });
     }
   };
+  /** Enter just kept what was typed, so the list stays closed until the field is used again. */
+  const entered = useRef(false);
+  /** Keep what was typed, from the list or as not on it. Text that can't be used isn't kept. */
+  const commitTyped = () => {
+    if (!typed || typed === value?.value || !(exact || usable)) return false;
+    commit(exact ?? CUSTOM);
+    return true;
+  };
   return (
     <ComboBox
       className="ui-picker"
       items={items}
       inputValue={input}
-      onInputChange={setInput}
+      onInputChange={(t) => { entered.current = false; setInput(t); }}
       selectedKey={value && !value.notStock ? value.value : value ? CUSTOM : null}
       onSelectionChange={(k) => commit(k === null ? null : String(k))}
       menuTrigger="focus"
       allowsCustomValue
       onBlur={() => {
-        if (typed && typed !== value?.value) {
-          // Text that can't be used goes back to what is saved, so the field never shows a value the FW doesn't have.
-          if (exact || usable) commit(exact ?? CUSTOM);
-          else setInput(value?.value ?? "");
-        }
+        // Text that can't be used goes back to what is saved, so the field never shows a value the FW doesn't have.
+        if (typed && typed !== value?.value && !commitTyped()) setInput(value?.value ?? "");
         // Emptied: say so, and show the value again if the field can't be left empty (the parent keeps it).
         if (!typed && value) { onChange(null); setInput(value.value); }
       }}
     >
       <Label className={hideLabel ? "sr-only" : "ui-label"}>{label}</Label>
-      <div className="ui-picker__field">
+      {/* Enter keeps what was typed, as leaving the field does; with an option highlighted, the list picks that instead.
+          It is used up here, so the same press doesn't also send the form (Next) before the value is in. */}
+      <div className="ui-picker__field" onPointerDownCapture={() => { entered.current = false; }} onKeyDownCapture={(e) => {
+        entered.current = false;
+        if (e.key !== "Enter" || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement) || e.target.getAttribute("aria-activedescendant")) return;
+        if (commitTyped()) { e.preventDefault(); entered.current = true; }
+      }}>
+        <CloseAfterEnter entered={entered} />
         <Input className="ui-input" placeholder={placeholder} />
         <AriaButton className="ui-picker__open" aria-label={`Show ${label.toLowerCase()} list`}><Icon name="chevron" size={16} /></AriaButton>
       </div>
