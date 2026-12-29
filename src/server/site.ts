@@ -8,6 +8,18 @@ const keep = (how: string): MiddlewareHandler => async (c, next) => {
   if (c.res.ok) c.res.headers.set("Cache-Control", how);
 };
 
+/**
+ * Releases before 25 Dec 2026 sent the page without "no-cache", so a browser that kept it can go on opening the old app
+ * without asking the server. That old app does still ask for its data: the first answer each browser gets tells it, once,
+ * to drop what it kept, and its next visit opens the current release. (Browsers heed this over https and on localhost.)
+ */
+export const dropOldPages: MiddlewareHandler = async (c, next) => {
+  await next();
+  if (/(^|;\s*)fw-cache=1(;|$)/.test(c.req.header("cookie") ?? "")) return;
+  c.res.headers.set("Clear-Site-Data", '"cache"');
+  c.res.headers.append("Set-Cookie", "fw-cache=1; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly");
+};
+
 /** The built client in `dir`. */
 export function site(dir: string) {
   const app = new Hono();
