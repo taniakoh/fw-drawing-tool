@@ -4,8 +4,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
   addLeg, addNode, CANVAS, canMove, defaultSpot, dragLength, dragPart, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, legsShrunk, MOVE_STEP, nudgePart, partUnder, stepLength,
-  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, widenView, zoomPercent, zoomTo, zoomView,
-  type LengthHandle, type Point, type Target, type View,
+  legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, resizeView, widenView, zoomPercent, zoomTo, zoomView,
+  type LengthHandle, type Point, type Room, type Target, type View,
 } from "../../shared/custom";
 import {
   anchorPoint, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, toScale, withFinish, NODE_LABEL, offered, TERM_LABEL, TERM_LEN, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
@@ -149,8 +149,18 @@ function CarryGlyph({ tool }: { tool: Tool }) {
 
 /** What the details panel takes from the drawing's width: its column and the gap beside it (.cust--details in sling.css). */
 const PANEL_ROOM = 280 + 16;
-/** On a narrow screen the panel opens below the drawing instead, and takes none of its width (sling.css). */
-const PANEL_BELOW = "(max-width: 1100px)";
+/** On an upright tablet the panel opens under the drawing, and takes this much of its height (--cust-panel in sling.css). */
+const PANEL_ROOM_UNDER = 300;
+/** Where the panel opens, as in sling.css. On anything smaller it goes below, and takes nothing from the drawing. */
+const PANEL_BESIDE = "(min-width: 900px)";
+const PANEL_UNDER = "(min-width: 701px) and (max-width: 899.98px) and (min-height: 900px)";
+const NO_ROOM: Room = { right: 0, bottom: 0 };
+/** The room the details panel opens into on this screen. */
+function panelRoom(): Room {
+  if (typeof matchMedia !== "function") return NO_ROOM;
+  if (matchMedia(PANEL_BESIDE).matches) return { right: PANEL_ROOM, bottom: 0 };
+  return matchMedia(PANEL_UNDER).matches ? { right: 0, bottom: PANEL_ROOM_UNDER } : NO_ROOM;
+}
 
 /** The zoom levels the zoom menu offers besides Fit. (Out past about 90% the drawing area is already whole on a laptop.) */
 const ZOOM_STEPS = [100, 200, 400];
@@ -244,26 +254,32 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const canRedo = hist.current.future.length > 0;
 
   /**
-   * The part of the drawing on screen, in the width the drawing has with the details panel open. With the panel closed
-   * the drawing also shows PANEL_ROOM more on the right, so the panel opens over spare room: nothing moves, and nothing
-   * fitted on screen is hidden. Fit shows the whole sling; zoom and pan move about it.
+   * The part of the drawing on screen, in the size the drawing has with the details panel open. With the panel closed
+   * the drawing also shows the panel's room (on the right, or underneath on an upright tablet), so the panel opens over
+   * spare room: nothing moves, and nothing fitted on screen is hidden. Fit shows the whole sling; zoom and pan move about it.
    */
   const [view, setView] = useState<View>(WHOLE);
   const pan = useRef<{ x: number; y: number; view: View; scale: number; slack: number; moved: boolean; to?: View } | null>(null);
   const [panning, setPanning] = useState(false);
-  /** The view's width on screen, for the zoom level (100% is a drawing unit to a pixel), and whether the panel opens beside it. Without layout (tests), the drawing's own width. */
-  const [area, setArea] = useState({ w: 0, beside: false });
+  /** The view's width on screen, for the zoom level (100% is a drawing unit to a pixel), and the room the panel opens into. Without layout (tests), the drawing's own width. */
+  const [area, setArea] = useState({ w: 0, room: NO_ROOM });
   const pxW = area.w || CANVAS.width;
   /** The view's size on screen: the drawing's, less the room kept for the panel while it is closed. */
   const measure = (svg: SVGSVGElement) => {
     const r = svg.getBoundingClientRect();
-    const beside = typeof matchMedia === "function" && !matchMedia(PANEL_BELOW).matches;
-    const room = beside && !rootRef.current?.classList.contains("cust--details") ? PANEL_ROOM : 0;
-    return { w: Math.max(0, r.width - room), h: r.height, beside };
+    const room = panelRoom();
+    const open = rootRef.current?.classList.contains("cust--details");
+    return { w: Math.max(0, r.width - (open ? 0 : room.right)), h: Math.max(0, r.height - (open ? 0 : room.bottom)), room };
+  };
+  /** What is drawn, labels and all, in drawing coordinates. Nothing without layout (tests). */
+  const drawnBox = (svg: SVGSVGElement | null): View | null => {
+    const content = svg?.querySelector<SVGGElement>(".pd-content");
+    const b = typeof content?.getBBox === "function" ? content.getBBox() : null;
+    return b && { x: b.x, y: b.y, w: b.width, h: b.height };
   };
   /** What the drawing shows of the view: with the panel closed, the room kept for it as well. */
   const viewBoxOf = (v: View) => {
-    const b = widenView(v, area.w, area.beside && !details ? PANEL_ROOM : 0);
+    const b = widenView(v, area.w, details ? NO_ROOM : area.room);
     return `${b.x} ${b.y} ${b.w} ${b.h}`;
   };
   /** Can the view be zoomed to this level, within the zoom's limits? (A level past them is greyed in the menu.) */
@@ -275,14 +291,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const svg = svgRef.current;
     const r = svg && measure(svg);
     const aspect = r && r.w && r.h ? r.w / r.h : CANVAS.width / CANVAS.height;
-    const content = svg?.querySelector<SVGGElement>(".pd-content");
     const drawn = g.nodes.length > 0 || g.legs.length > 0;
-    const b = drawn && typeof content?.getBBox === "function" ? content.getBBox() : null;
-    setView(fitView(b && { x: b.x, y: b.y, w: b.width, h: b.height }, aspect));
-    if (r) { lastArea.current = r; setArea({ w: r.w, beside: r.beside }); }
+    setView(fitView(drawn ? drawnBox(svg) : null, aspect));
+    if (r) { lastArea.current = r; setArea({ w: r.w, room: r.room }); }
   };
   /** The size on screen the view was last set for; a resize scales the view from it. */
-  const lastArea = useRef<{ w: number; h: number } | null>(null);
+  const lastArea = useRef<{ w: number; h: number; room: Room } | null>(null);
   // Custom opens fitted to the sling and scrolled into view.
   useLayoutEffect(() => {
     fit();
@@ -304,8 +318,8 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const r = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     return { x: r.x, y: r.y };
   };
-  // When the window is resized the drawing keeps its size, and stays on the drawing area. The details panel opening
-  // or closing isn't a resize: `measure` gives the same size either way, so the view is left alone.
+  // When the window is resized (or a tablet turned) the drawing keeps its size and stays on the drawing area, but a sling
+  // that showed whole still does: it is fitted again if it would be cut off. The details panel opening or closing isn't a resize: `measure` gives the same size either way, so the view is left alone.
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg || typeof ResizeObserver === "undefined") return;
@@ -314,11 +328,13 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       const r = measure(svg);
       const last = lastArea.current;
       if (last && last.w && last.h && r.w && r.h && (Math.abs(r.w - last.w) > 0.5 || Math.abs(r.h - last.h) > 0.5)) {
-        const kw = r.w / last.w, kh = r.h / last.h;
-        setView((v) => clampView({ ...v, w: v.w * kw, h: v.h * kh }));
+        const box = drawnBox(svg);
+        const shown = !rootRef.current?.classList.contains("cust--details");
+        const from = { ...last, room: shown ? last.room : NO_ROOM }, to = { ...r, room: shown ? r.room : NO_ROOM };
+        setView((v) => resizeView(v, box && box.w && box.h ? box : null, from, to));
       }
       lastArea.current = r;
-      setArea((a) => (a.w === r.w && a.beside === r.beside ? a : { w: r.w, beside: r.beside }));
+      setArea((a) => (a.w === r.w && a.room.right === r.room.right && a.room.bottom === r.room.bottom ? a : { w: r.w, room: r.room }));
     });
     ro.observe(svg);
     return () => ro.disconnect();

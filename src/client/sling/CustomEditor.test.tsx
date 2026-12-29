@@ -619,14 +619,34 @@ describe("legs to scale in Custom (#70)", () => {
 describe("The details panel opening", () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  /** Lays the drawing out as a browser does: 1045 wide, or 749 with the panel beside it (both 1045 when it opens below). */
-  function layOut(beside: boolean) {
-    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width: 1100px") ? !beside : false, media: q, addEventListener() {}, removeEventListener() {} }));
+  type Screen = { at: [width: number, height: number]; closed: [number, number]; open: [number, number] };
+  /** A laptop, a tablet on its side and upright, and a phone: the window, and the drawing in it with the panel closed and open. */
+  const LAPTOP: Screen = { at: [1366, 768], closed: [1045, 492], open: [749, 492] };
+  const TABLET: Screen = { at: [1024, 768], closed: [742, 448], open: [446, 448] };
+  const UPRIGHT: Screen = { at: [768, 1024], closed: [502, 748], open: [502, 448] };
+  const PHONE: Screen = { at: [390, 844], closed: [320, 568], open: [320, 568] };
+  let now: Screen;
+  let resized: () => void;
+  /** Lays the drawing out as a browser does, answering the media queries for the window's size. */
+  function layOut(screen: Screen) {
+    now = screen;
+    vi.stubGlobal("matchMedia", (q: string) => {
+      const px = (name: string, or: number) => Number(q.match(new RegExp(`${name}: ([\\d.]+)px`))?.[1] ?? or);
+      const [w, h] = now.at;
+      return { matches: w >= px("min-width", 0) && w <= px("max-width", Infinity) && h >= px("min-height", 0), media: q, addEventListener() {}, removeEventListener() {} };
+    });
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private cb: () => void) {}
+      // the drawing's own: the menus and pickers watch their sizes too
+      observe(el: Element) { if (el.matches(".pd-svg--edit")) resized = this.cb; }
+      unobserve() {} disconnect() {}
+    });
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-      const w = beside && this.closest(".cust")?.classList.contains("cust--details") ? 749 : 1045;
-      return { x: 0, y: 0, left: 0, top: 0, right: w, bottom: 492, width: w, height: 492, toJSON() {} } as DOMRect;
+      const [w, h] = this.closest(".cust")?.classList.contains("cust--details") ? now.open : now.closed;
+      return { x: 0, y: 0, left: 0, top: 0, right: w, bottom: h, width: w, height: h, toJSON() {} } as DOMRect;
     });
   }
+  const turn = (to: Screen) => act(() => { now = to; resized(); });
   const box = () => document.querySelector(".pd-svg--edit")!.getAttribute("viewBox")!.split(" ").map(Number) as [number, number, number, number];
   const open = async (user: User) => {
     render(<Harness start={finishedGuided(SAMPLE_SPECS.altechB)} />);
@@ -639,7 +659,7 @@ describe("The details panel opening", () => {
   };
 
   it("doesn't move or resize the drawing, and closing it puts back the same view", async () => {
-    layOut(true);
+    layOut(LAPTOP);
     const user = userEvent.setup();
     await open(user);
     const before = box();
@@ -653,8 +673,57 @@ describe("The details panel opening", () => {
     expect(box()).toEqual(before);
   });
 
-  it("keeps no room for the panel on a narrow screen, where it opens below", async () => {
-    layOut(false);
+  it("opens beside the drawing on a tablet on its side too, moving nothing", async () => {
+    layOut(TABLET);
+    const user = userEvent.setup();
+    await open(user);
+    const before = box();
+    clickPart();
+    const after = box();
+    expect([after[0], after[1], after[3]]).toEqual([before[0], before[1], before[3]]);
+    expect(after[2] / 446).toBeCloseTo(before[2] / 742, 6);
+  });
+
+  it("opens under the drawing on an upright tablet, moving nothing", async () => {
+    layOut(UPRIGHT);
+    const user = userEvent.setup();
+    await open(user);
+    const before = box();
+    clickPart();
+    const after = box();
+    expect([after[0], after[1], after[2]]).toEqual([before[0], before[1], before[2]]);
+    expect(after[3] / 448).toBeCloseTo(before[3] / 748, 6);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(box()).toEqual(before);
+  });
+
+  it("still shows the whole sling after the tablet is turned, with the panel closed or open", async () => {
+    layOut(UPRIGHT);
+    const user = userEvent.setup();
+    await open(user);
+    // what is drawn, wide enough to be cut off on its side at the size it has upright
+    const drawn = { x: 10, y: 60, width: 580, height: 380 };
+    const proto = SVGElement.prototype as unknown as { getBBox?: () => typeof drawn };
+    proto.getBBox = () => drawn;
+    try {
+      const whole = () => {
+        const [x, y, w, h] = box();
+        return x <= drawn.x && y <= drawn.y && x + w >= drawn.x + drawn.width && y + h >= drawn.y + drawn.height;
+      };
+      for (const panel of [false, true]) {
+        if (panel) clickPart();
+        await user.keyboard("{Control>}0{/Control}");
+        expect(whole()).toBe(true);
+        turn(TABLET);
+        expect(whole()).toBe(true);
+        turn(UPRIGHT);
+        expect(whole()).toBe(true);
+      }
+    } finally { delete proto.getBBox; }
+  });
+
+  it("keeps no room for the panel on a phone, where it opens below", async () => {
+    layOut(PHONE);
     const user = userEvent.setup();
     await open(user);
     const before = box();

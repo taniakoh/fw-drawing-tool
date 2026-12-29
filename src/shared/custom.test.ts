@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, EMPTY_GRAPH, dragPart, endAt, fitView, legsShrunk, nudgeLength, nudgePart, partUnder, stepLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, widenView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
+import { addLeg, addNode, CANVAS, defaultSpot, DOUBLE_EVERY, dragLength, EMPTY_GRAPH, dragPart, endAt, fitView, legsShrunk, nudgeLength, nudgePart, partUnder, stepLength, parseMetres, putFitting, putTerm, remove, setEnd, setLengths, ropeFor, ropeForAll, stretchEnd, WHOLE, ZOOM, zoomView, clampView, widenView, resizeView, inView, outView, atOut, atIn, zoomPercent, zoomTo } from "./custom.js";
 import { anchorPoint, end, endReach, layout, legReach, materials, SAMPLE_SPECS, SHORT_ROPE, toScale, withEyeSize, type Graph, type Leg } from "./sling.js";
 
 /** Draw by hand what Guided draws for Singmar: one 20mm 6x24 FC galv leg, thimble eye both ends, 4 m. */
@@ -175,13 +175,60 @@ describe("Custom drawing view", () => {
 describe("The room kept for the details panel", () => {
   it("shows more on the right at the same scale, from the same left edge", () => {
     const v = { x: -40, y: 2, w: 700, h: 440 };
-    const wide = widenView(v, 750, 300);
+    const wide = widenView(v, 750, { right: 300, bottom: 0 });
     expect(wide).toMatchObject({ x: -40, y: 2, h: 440 });
     expect(wide.w).toBeCloseTo(980);
     expect(zoomPercent(wide, 1050)).toBe(zoomPercent(v, 750));
     // no room to add, or no layout yet: the view as it is
-    expect(widenView(v, 750, 0)).toEqual(v);
-    expect(widenView(v, 0, 300)).toEqual(v);
+    expect(widenView(v, 750, { right: 0, bottom: 0 })).toEqual(v);
+    expect(widenView(v, 0, { right: 300, bottom: 0 })).toEqual(v);
+  });
+
+  it("shows more underneath at the same scale, from the same top edge", () => {
+    const v = { x: -40, y: 2, w: 700, h: 440 };
+    const tall = widenView(v, 350, { right: 0, bottom: 100 });
+    expect(tall).toEqual({ ...v, h: 640 });
+  });
+});
+
+describe("Resizing the drawing's frame (a window resized, a tablet turned)", () => {
+  const none = { right: 0, bottom: 0 };
+  const box = { x: 100, y: 60, w: 500, h: 380 };
+  const wide = { w: 740, h: 440, room: none }, narrow = { w: 400, h: 700, room: none };
+
+  it("fits a sling that showed whole again when it would be cut off", () => {
+    const v = fitView(box, wide.w / wide.h);
+    const next = resizeView(v, box, wide, narrow);
+    expect(next).toEqual(fitView(box, narrow.w / narrow.h));
+    expect(inView(box, next)).toBe(true);
+  });
+
+  it("keeps the drawing's size when the sling still shows whole", () => {
+    const v = fitView(box, wide.w / wide.h);
+    const next = resizeView(v, box, wide, { ...wide, w: 720 });
+    expect(zoomPercent(next, 720)).toBe(zoomPercent(v, wide.w));
+    expect(inView(box, next)).toBe(true);
+  });
+
+  it("keeps the zoom of someone who had zoomed in on a part", () => {
+    const v = zoomView(fitView(box, wide.w / wide.h), 2.5);
+    expect(inView(box, v)).toBe(false);
+    expect(zoomPercent(resizeView(v, box, wide, narrow), narrow.w)).toBe(zoomPercent(v, wide.w));
+  });
+
+  it("fits again rather than leave part of the sling where the details panel opens", () => {
+    // turned from upright to on its side in full screen: whole on screen either way, but only with the panel closed
+    const upright = { w: 536, h: 524, room: { right: 0, bottom: 300 } }, side = { w: 496, h: 618, room: { right: 296, bottom: 0 } };
+    const v = fitView(box, upright.w / upright.h);
+    const next = resizeView(v, box, upright, side);
+    expect(inView(box, next)).toBe(true);
+  });
+
+  it("counts the room kept for the details panel as showing", () => {
+    // the sling's right side is over the panel's room: whole on screen before, and after
+    const v = { x: 80, y: 0, w: 400, h: 440 };
+    const from = { w: 400, h: 440, room: { right: 296, bottom: 0 } };
+    expect(resizeView(v, box, from, { ...from, w: 390 }).w).toBeCloseTo(390);
   });
 });
 
