@@ -111,6 +111,7 @@ describe("Every FW has its own address", () => {
     const user = userEvent.setup();
     start("/");
     await user.click(await screen.findByRole("button", { name: "New FW" }));
+    await user.click(screen.getByRole("button", { name: /Add D\/O No/ }));
     expect(location.pathname).toBe("/fw/new");
     await user.type(screen.getByLabelText("D/O No."), "10/0001");
     await user.type(screen.getByLabelText("Customer"), "Singmar");
@@ -125,10 +126,12 @@ describe("Every FW has its own address", () => {
   it("says what's missing when Create FW is pressed without a D/O No.", async () => {
     const user = userEvent.setup();
     start("/fw/new");
-    await user.type(await screen.findByLabelText("Customer"), "Singmar");
+    await user.click(await screen.findByRole("button", { name: /Add D\/O No/ }));
+    await user.type(screen.getByLabelText("Customer"), "Singmar");
     await user.click(screen.getByRole("button", { name: "Create FW" }));
 
     expect(screen.getByText("Needed to save")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Singmar\s*Add D\/O No\.$/ })).toBeTruthy(); // names only what is still empty
     const doNo = screen.getByLabelText("D/O No.");
     expect(doNo.getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement).toBe(doNo);
@@ -203,6 +206,7 @@ describe("The way out of an FW", () => {
   it("a new FW with something typed says it's not created yet, and All FWs then Discard creates nothing", async () => {
     const user = userEvent.setup();
     await openNew(user);
+    await user.click(screen.getByRole("button", { name: /Add D\/O No/ }));
     await user.type(screen.getByLabelText("Customer"), "Singmar");
     expect(screen.getByRole("status").textContent).toBe("Not created yet");
 
@@ -286,8 +290,10 @@ describe("Esc closes the FW once nothing else uses it", () => {
     const user = userEvent.setup();
     start("/");
     await user.click(await screen.findByRole("button", { name: "New FW" }));
-    // a new FW opens with its details pinned
-    expect(screen.getByLabelText("D/O No.")).toBeTruthy();
+    // a new FW opens on the drawing question; its details wait behind the title
+    expect(screen.queryByLabelText("D/O No.")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Add D\/O No/ }));
+    expect(document.activeElement).toBe(screen.getByLabelText("D/O No."));
     blur();
     await user.keyboard("{Escape}");
     expect(screen.queryByLabelText("D/O No.")).toBeNull();
@@ -306,6 +312,21 @@ describe("Esc closes the FW once nothing else uses it", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("group", { name: "FW details" })).toBeNull();
     expect(location.pathname).toBe("/fw/1");
+  });
+
+  it("keeps details opened by hovering open once a field is used, even if the pointer leaves", async () => {
+    const user = userEvent.setup();
+    await openSaved(user);
+    const title = screen.getByRole("button", { name: /09\/0974/ });
+    await user.hover(title);
+    await screen.findByRole("group", { name: "FW details" });
+    act(() => screen.getByLabelText("Requestor").focus());
+    await user.unhover(title);
+    await act(() => new Promise((r) => setTimeout(r, 300)));
+    expect(screen.getByRole("group", { name: "FW details" })).toBeTruthy();
+    // the title closes it all the way
+    await user.click(title);
+    expect(screen.queryByRole("group", { name: "FW details" })).toBeNull();
   });
 
   it("starts the discard question on Keep editing, so a reflex Enter loses nothing", async () => {
@@ -377,6 +398,7 @@ describe("Esc closes the FW once nothing else uses it", () => {
     vi.spyOn(api, "create").mockImplementationOnce((d) => new Promise((r) => { release = () => r(create(d)); }));
     start("/");
     await user.click(await screen.findByRole("button", { name: "New FW" }));
+    await user.click(screen.getByRole("button", { name: /Add D\/O No/ }));
     await user.type(screen.getByLabelText("D/O No."), "10/0001");
     await user.type(screen.getByLabelText("Customer"), "Singmar");
     await user.click(screen.getByRole("button", { name: "Create FW" }));
@@ -395,6 +417,7 @@ describe("A new FW asks the same question from every way out", () => {
   const typed = async (user: ReturnType<typeof userEvent.setup>) => {
     start("/");
     await user.click(await screen.findByRole("button", { name: "New FW" }));
+    await user.click(screen.getByRole("button", { name: /Add D\/O No/ }));
     await user.type(screen.getByLabelText("Customer"), "Singmar");
     (document.activeElement as HTMLElement | null)?.blur();
   };
@@ -414,7 +437,7 @@ describe("A new FW asks the same question from every way out", () => {
     expect(screen.getByRole("heading", { name: /Singmar/ })).toBeTruthy();
   });
 
-  it("Esc, once the details a new FW opens with are closed", async () => {
+  it("Esc, once the open details are closed", async () => {
     const user = userEvent.setup();
     await typed(user);
     // the first Esc closes the pinned details, the second asks
@@ -620,7 +643,8 @@ describe("When a drawing can't be shown (#93)", () => {
   /** A new FW, not created yet, with a Custom drawing on it: Done shows the finished drawing, which crashes. */
   const doneInCustom = async (user: ReturnType<typeof userEvent.setup>) => {
     start("/fw/new");
-    await user.type(await screen.findByLabelText("D/O No."), "10/0001");
+    await user.click(await screen.findByRole("button", { name: /Add D\/O No/ }));
+    await user.type(screen.getByLabelText("D/O No."), "10/0001");
     await user.type(screen.getByLabelText("Customer"), "Singmar");
     await user.click(screen.getByRole("button", { name: /^Custom/ }));
     screen.getByRole("button", { name: "Chain" }).focus();
@@ -646,7 +670,8 @@ describe("When a drawing can't be shown (#93)", () => {
     const user = userEvent.setup();
     broken = false;
     start("/fw/new");
-    await user.type(await screen.findByLabelText("Customer"), "Singmar");
+    await user.click(await screen.findByRole("button", { name: /Add D\/O No/ }));
+    await user.type(screen.getByLabelText("Customer"), "Singmar");
     await user.click(screen.getByRole("button", { name: /^Custom/ }));
     screen.getByRole("button", { name: "Chain" }).focus();
     await user.keyboard("{Enter}");

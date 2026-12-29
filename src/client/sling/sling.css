@@ -62,8 +62,11 @@
   .guided__usual { margin: 12px 0 0; font-size: var(--t-label); color: var(--cc-ink-2); }
   .guided__nav-wait { margin-left: auto; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   /* fields share a row, wrapping only when the column is too narrow for two */
-  .guided__fields > label, .guided__fields > .ui-picker { flex: 1 1 9em; max-width: 16em; min-width: 0; }
-  .guided__fields input, .guided__fields select { width: 100%; min-width: 0; }
+  /* 145px fits three across beside the drawing at 1366 wide; px because labels and pickers differ in font size, so em
+     gave uneven boxes. A name stays on one line and the field is at least as wide as it, so the boxes in a row line up */
+  .guided__fields > label, .guided__fields > .ui-picker { flex: 1 1 145px; max-width: 240px; min-width: min-content; }
+  .guided__fields label { white-space: nowrap; }
+  .guided__fields input, .guided__fields select { width: 100%; min-width: 0; font-weight: 400; color: var(--cc-ink); }
   /* Same / Different per leg: a small two-way switch on a ground track */
   .guided__seg { display: flex; width: fit-content; gap: 2px; padding: 3px; margin-bottom: 14px; border-radius: var(--r-pill); background: var(--cc-ground); border: 1px solid var(--cc-line); }
   .guided__seg button {
