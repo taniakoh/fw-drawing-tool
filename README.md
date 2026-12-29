@@ -20,7 +20,12 @@ npm install
 npm run dev        # web on http://localhost:5173, API on :8787
 npm test
 npm run typecheck
+npm run test:e2e   # end to end, about 2 minutes
 ```
+
+`npm run test:e2e` builds the app and drives it in Microsoft Edge, one file per area in `e2e/`: FWs, versions, Guided, Custom, part lists, print and the Excel file. Every test starts its own server on a free port with a temporary database of made-up FWs, so it never touches staging or `data/fw.db`. One area alone: `npm run test:e2e -- e2e/print`.
+
+If `npm install` fails compiling `better-sqlite3`, run `npm install --ignore-scripts`: the package already includes its Windows build.
 
 `npm run build` then `npm start` runs the production build on port 8787. Settings: `PORT`, `DB_FILE` (default `data/fw.db`), `SEED_SAMPLES=false` to skip the made-up sample FWs.
 

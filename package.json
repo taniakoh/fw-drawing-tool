@@ -7,6 +7,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "dev": "concurrently -n api,web \"tsx watch src/server/main.ts\" \"vite\"",
     "build": "vite build && tsup src/server/main.ts --format esm --out-dir dist/server --external better-sqlite3",
     "build:demo": "vite build --mode demo && node -e \"require('fs').copyFileSync('dist/demo/index.html', 'dist/demo/404.html')\"",
@@ -36,6 +37,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
