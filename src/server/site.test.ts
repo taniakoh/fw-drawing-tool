@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { site } from "./site.js";
+import { Hono } from "hono";
+import { dropOldPages, site } from "./site.js";
 
 const dir = mkdtempSync(join(tmpdir(), "fw-site-"));
 mkdirSync(join(dir, "assets"));
@@ -24,5 +25,14 @@ describe("Serving the built client", () => {
   it("answers 404 for a file from an older release, not the page", async () => {
     const r = await site(dir).request("/assets/index-old.js");
     expect([r.status, r.headers.get("Cache-Control")]).toEqual([404, null]);
+  });
+
+  it("tells each browser once, with its first data, to drop pages kept from older releases", async () => {
+    const app = new Hono().use("/api/*", dropOldPages).get("/api/fws", (c) => c.json([]));
+    const first = await app.request("/api/fws");
+    expect(first.headers.get("Clear-Site-Data")).toBe('"cache"');
+    const cookie = first.headers.get("Set-Cookie")!.split(";")[0]!;
+    const next = await app.request("/api/fws", { headers: { cookie: `other=2; ${cookie}` } });
+    expect([next.status, next.headers.get("Clear-Site-Data"), next.headers.get("Set-Cookie")]).toEqual([200, null, null]);
   });
 });

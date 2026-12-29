@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { api } from "./app.js";
 import { openDb } from "./repo.js";
 import { seedIfEmpty } from "./seed.js";
-import { site } from "./site.js";
+import { dropOldPages, site } from "./site.js";
 
 const dbFile = resolve(process.env.DB_FILE ?? "data/fw.db");
 mkdirSync(dirname(dbFile), { recursive: true });
@@ -17,6 +17,7 @@ if (process.env.SEED_SAMPLES !== "false") seedIfEmpty(db);
 const app = new Hono();
 app.use(compress());
 app.get("/healthz", (c) => c.text("ok"));
+app.use("/api/*", dropOldPages);
 app.route("/api", api(db));
 // In production the built client sits next to the server bundle.
 app.route("/", site(join(dirname(fileURLToPath(import.meta.url)), "../client")));
