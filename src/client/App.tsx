@@ -407,7 +407,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
 
   return (
     <ErrorBoundary fallback={cantShow}>
-    <FwBar data={data} set={set} isNew={id === undefined} saved={!!fw} meta={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : null}
+    <FwBar data={data} set={set} saved={!!fw} meta={fw ? `FW-${fw.id} · version ${fw.currentVersion}` : null}
       onHome={onBack} unsaved={dirty} history={history} savedAs={savedAs} onDelete={fw ? () => void deleteFw() : undefined}
       onPrint={fw ? () => window.print() : undefined} printBlocked={dirty}
       busy={busy} onSave={() => void save()} />
