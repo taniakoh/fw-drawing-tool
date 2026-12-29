@@ -85,8 +85,24 @@ export function zoomView(v: View, factor: number, about: Point = { x: v.x + v.w 
   const k = w / v.w;
   return clampView({ x: about.x - (about.x - v.x) * k, y: about.y - (about.y - v.y) * k, w, h: v.h * k });
 }
-/** The view with room (screen pixels) added on its right, at the same scale and from the same left edge. `width`: the view's own width on screen. */
-export const widenView = (v: View, width: number, room: number): View => (width > 0 ? { ...v, w: v.w * (1 + room / width) } : v);
+/** Room (screen pixels) the drawing has beyond its view: on its right, and under it. */
+export type Room = { right: number; bottom: number };
+/** The view with room added, at the same scale and from the same top left corner. `width`: the view's own width on screen. */
+export const widenView = (v: View, width: number, room: Room): View =>
+  (width > 0 ? { ...v, w: v.w * (1 + room.right / width), h: v.h + (room.bottom * v.w) / width } : v);
+/** Is a box (what is drawn) whole inside a view? */
+export const inView = (box: View, v: View) =>
+  box.x >= v.x - 0.5 && box.y >= v.y - 0.5 && box.x + box.w <= v.x + v.w + 0.5 && box.y + box.h <= v.y + v.h + 0.5;
+/**
+ * The view after its frame on screen changes size (a window resized, a tablet turned). The drawing keeps its size on
+ * screen, unless that would cut off a sling that was showing whole: then the sling is fitted to the new frame.
+ * `room`: what each frame shows beyond the view. A sling clear of it stays clear, as the details panel opens over it.
+ */
+export function resizeView(v: View, box: View | null, from: { w: number; h: number; room: Room }, to: { w: number; h: number; room: Room }): View {
+  const kept = clampView({ ...v, w: (v.w * to.w) / from.w, h: (v.h * to.h) / from.h });
+  const cut = (a: View, b: View) => !!box && inView(box, a) && !inView(box, b);
+  return cut(v, kept) || cut(widenView(v, from.w, from.room), widenView(kept, to.w, to.room)) ? fitView(box, to.w / to.h) : kept;
+}
 /** How big the drawing is on screen, as a percentage: 100% is one drawing unit to a screen pixel. */
 export const zoomPercent = (v: View, screenWidth: number) => Math.round((screenWidth / v.w) * 100);
 /** The view zoomed to a percentage about its middle, within the zoom's limits. */

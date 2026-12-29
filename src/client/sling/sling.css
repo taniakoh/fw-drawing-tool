@@ -221,7 +221,7 @@
   .cust__bar > .ui-btn { flex-shrink: 0; white-space: nowrap; }
   .cust__hint { margin: 0 auto 0 0; font-size: var(--t-label); color: var(--cc-ink-2); min-height: 1.4em; }
   /* As tall as the screen allows: the view keeps its shape inside it, so a tall sling and a wide one both fit. */
-  .cust .pd-svg--edit { grid-column: 2; min-width: 0; background: var(--cc-ground); border: 1px solid var(--cc-line); border-radius: var(--r-card); height: max(360px, calc(100dvh - 276px)); touch-action: none; }
+  .cust .pd-svg--edit { grid-column: 2; min-width: 0; background: var(--cc-ground); border: 1px solid var(--cc-line); border-radius: var(--r-card); height: max(360px, calc(100dvh - 276px - var(--cust-panel, 0px))); touch-action: none; }
   /* with the strip pinned under it (ui.css): the parts list, the drawing and the strip fit the window together */
   @media (min-width: 900px) {
     .cust .pd-svg--edit { height: max(360px, calc(100dvh - 320px)); }
@@ -312,14 +312,35 @@
   .cust__fixed { margin: 0; font-size: var(--t-label); color: var(--cc-ink-2); }
   .cust__details .ui-picker { min-width: 0; }
 
+  /* tablets. Where the panel opens is also in CustomEditor.tsx (PANEL_BESIDE, PANEL_UNDER): keep the two the same. */
   @media (max-width: 1100px) {
-    .cust, .cust--details { grid-template-columns: 180px minmax(0, 1fr); }
-    .cust__details { grid-column: 1 / -1; }
+    .cust { grid-template-columns: 180px minmax(0, 1fr); }
+    .cust--details { grid-template-columns: 180px minmax(0, 1fr) 280px; }
+  }
+  /* upright: the panel goes under the drawing, beside the parts list, its fields two to a row */
+  @media (max-width: 899.98px) {
+    .cust, .cust--details { grid-template-columns: 180px minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+    .cust__parts { grid-row: 1 / span 3; }
+    .cust__details { grid-column: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .cust__details > :is(.cust__title, .cust__move, .cust__fixed, .cust__len, .cust__end, .ui-btn) { grid-column: 1 / -1; }
+    /* the delete button takes the cell beside a last lone field, when there is one */
+    .cust__details > .ui-btn--danger { grid-column: auto; align-self: end; }
+    .cust__end { grid-template-columns: subgrid; }
+    .cust__end > legend { grid-column: 1 / -1; }
+    /* the hint has a line of its own over the tools, with room for two lines, so a longer hint never pushes the drawing down */
+    .cust__bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: minmax(42px, auto) auto; gap: 6px 10px; }
+    .cust__hint { grid-column: 1 / -1; justify-self: start; }
+    .cust .pd-svg--edit { height: max(360px, calc(100dvh - 326px - var(--cust-panel, 0px))); }
+  }
+  /* the drawing gives up the height the panel opens into (PANEL_ROOM_UNDER) */
+  @media (min-width: 701px) and (max-width: 899.98px) and (min-height: 900px) {
+    .cust--details { --cust-panel: 300px; }
   }
   @media (max-width: 700px) {
     .cust, .cust--details { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
     .cust__parts { grid-row: auto; }
-    .cust__bar, .cust .pd-svg--edit { grid-column: 1; }
+    .cust__bar, .cust .pd-svg--edit, .cust__details { grid-column: 1; }
+    .cust__details { grid-template-columns: minmax(0, 1fr); }
     .cust__parts { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: none; }
   }
 }
@@ -335,7 +356,8 @@
   .ui-tag.is-full .ui-tag__body { flex: 1; min-height: 0; overflow-y: auto; }
   .ui-tag.is-full .ui-tag__body:has(.guided) { padding-bottom: 96px; }
   /* the drawing grows into the room the window gives it */
-  .ui-tag.is-full .cust .pd-svg--edit { height: max(360px, calc(100dvh - 150px)); }
+  .ui-tag.is-full .cust .pd-svg--edit { height: max(360px, calc(100dvh - 150px - var(--cust-panel, 0px))); }
+  @media (max-width: 899.98px) { .ui-tag.is-full .cust .pd-svg--edit { height: max(360px, calc(100dvh - 200px - var(--cust-panel, 0px))); } }
   .ui-tag.is-full .guided__preview .pd-svg, .ui-tag.is-full .sling-done__drawing .pd-svg { max-height: calc(100dvh - 200px); }
   .ui-tag.is-full .ui-tag__label { margin: 0; font-size: var(--t-control); }
   .ui-tag.is-full .ui-tag__full { margin-left: auto; }
