@@ -61,7 +61,7 @@ export function FwPrint({ data, fwLabel }: { data: FwData; fwLabel: string }) {
   );
 }
 
-/** What the requestor fills in prints in their blue, as on the paper form; the form itself and the drawings are black. */
+/** What the requestor filled in. It prints black, like the rest of the sheet. */
 const V = ({ children }: { children: React.ReactNode }) => <span className="fw-print__val">{children}</span>;
 
 /**
