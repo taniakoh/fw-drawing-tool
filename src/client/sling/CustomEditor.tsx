@@ -3,7 +3,7 @@
 // With the keyboard, pressing a part places it in a sensible spot (or on the selected leg end).
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  addLeg, addNode, CANVAS, canMove, defaultSpot, dragLength, dragPart, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, legsShrunk, MOVE_STEP, nudgePart, partUnder, stepLength,
+  addLeg, addNode, CANVAS, canMove, defaultSpot, inside, nodeAt, dragLength, dragPart, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, legsShrunk, MOVE_STEP, nudgePart, partUnder, stepLength,
   legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, resizeView, widenView, zoomPercent, zoomTo, zoomView,
   type LengthHandle, type Point, type Room, type Target, type View,
 } from "../../shared/custom";
@@ -15,6 +15,7 @@ import { Button, IconButton } from "../ui/controls";
 import { MenuButton } from "../ui/aria";
 import { PartPicker, usePartLists } from "../parts";
 import { ropeSizeList } from "../../shared/parts";
+import { DragMarks } from "./DragMarks";
 import { ClipFields, FittingSizePicker, TypePicker } from "./FittingPickers";
 import { ChainBody, CLUTCH_LEN, ClutchGlyph, FittingGlyph, lengthKey, NodeGlyph, SlingSvg, TermGlyph, type LengthEvents } from "./SlingSvg";
 
@@ -54,23 +55,28 @@ function clutchWhyNot(leg: Leg, no: number) {
 /** Why a rope end, fitting or clutch let go away from any leg didn't go in, and what would let it. */
 function missWhy(g: Graph, t: Tool) {
   if (t.t === "clutch") {
-    return g.legs.some((l) => l.rope.material === "chain") ? "Drop it on a chain leg." : "Draw a chain leg first: a shortening clutch goes on chain only.";
+    return g.legs.some((l) => l.rope.material === "chain") ? "Put it on a chain leg." : "Draw a chain leg first. A clutch goes on chain only.";
   }
-  if (g.legs.length === 0) return `Draw a leg first, then put the ${toolName(t)} on one of its ends.`;
+  if (g.legs.length === 0) return `Draw a leg first, then add the ${toolName(t)}.`;
   if (t.t === "term" && g.legs.every((l) => l.rope.material === "chain")) return "These legs are chain: chain takes no rope ends.";
-  return "Drop it on the end of a leg (the circles).";
+  return "Put it on the end of a leg (the circles).";
 }
 
-function hintFor(tool: Tool | null, legStart: boolean, drawn: boolean) {
-  if (legStart) return "Now click where the leg ends.";
-  if (!tool) return drawn ? "Drag a leg to move it. Click a length to change it." : "Drag a part onto the drawing, or pick one and click where it goes.";
+/** What a press on the drawing will do. A finger taps, and can't drag a part from the list: there a drag scrolls the list. */
+function hintFor(tool: Tool | null, legStart: boolean, drawn: boolean, touch: boolean) {
+  const Click = touch ? "Tap" : "Click";
+  if (legStart) return `Now ${Click.toLowerCase()} where the leg ends.`;
+  if (!tool) return drawn ? `${Click} a part to edit it. Drag it to move it. ${Click} a length to type it.` : touch ? EMPTY_TOUCH : "Drag a part onto the drawing, or pick one and click where it goes.";
   switch (tool.t) {
-    case "node": return `Click the drawing to place the ${toolName(tool)}. Esc cancels.`;
-    case "leg": return "Click where the leg starts (on a masterlink to hang it there), then where it ends. Esc cancels.";
-    case "clutch": return "Click a chain leg to put the shortening clutch on it. Esc cancels.";
-    default: return `Click a leg end to put the ${toolName(tool)} on it. Esc cancels.`;
+    case "node": return `${Click} the drawing to place the ${toolName(tool)}.`;
+    case "leg": return `${Click} a masterlink or where the leg starts, then where it ends.`;
+    case "clutch": return `${Click} a chain leg to put the shortening clutch on it.`;
+    default: return `${Click} a leg end to put the ${toolName(tool)} on it.`;
   }
 }
+const EMPTY_TOUCH = "Tap a part in the list, then tap where it goes.";
+/** Is a finger the main pointer here? */
+const byTouch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 /** A part being carried from the parts list to the drawing. */
 type Carry = { tool: Tool; label: string; glyph: React.ReactNode; going: boolean };
@@ -78,6 +84,8 @@ type Carry = { tool: Tool; label: string; glyph: React.ReactNode; going: boolean
 type Hot =
   | { t: "end"; id: string; which: "a" | "b"; at: Point }
   | { t: "leg"; id: string; a: Point; b: Point }
+  /** A new leg over a masterlink: it will hang there. */
+  | { t: "node"; at: Point }
   /** It can't go here: why, and the leg end or leg it was over, if any. */
   | { t: "no"; why: string; at?: Point }
   | null;
@@ -135,11 +143,11 @@ const TermWithRope = ({ kind }: { kind: TermKind }) => (
   <g><line x1={-TERM_LEN[kind] - ROPE_STUB} y1={0} x2={-TERM_LEN[kind]} y2={0} className="pd-rope" /><TermGlyph kind={kind} /></g>
 );
 
-/** A carried part as it will be drawn, at the drawing's scale, its top (or the leg end it goes on) at 0,0. */
-function CarryGlyph({ tool }: { tool: Tool }) {
+/** A carried part as it will be drawn, at the drawing's scale, its top (or the leg end it goes on) at 0,0. `hang`: where a leg's bottom is from its top. */
+function CarryGlyph({ tool, hang }: { tool: Tool; hang: Point }) {
   switch (tool.t) {
     case "node": return <NodeGlyph node={MASTERLINK(tool.kind)} />;
-    case "leg": return <line x1={0} y1={0} x2={0} y2={LEG_DROP} className={tool.material === "wire" ? "pd-rope" : undefined} />;
+    case "leg": return <line x1={0} y1={0} x2={hang.x} y2={hang.y} className={tool.material === "wire" ? "pd-rope" : undefined} />;
     // rope ends and fittings point down, as on a bottom end
     case "term": return <g transform="rotate(90)"><TermWithRope kind={tool.kind} /></g>;
     case "fit": return <g transform="rotate(90)"><FittingGlyph kind={tool.kind} /></g>;
@@ -203,9 +211,14 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   /** While a part is held, the details panel waits: opening it would narrow the drawing under the pointer. */
   const [holding, setHolding] = useState(false);
   /** A part held: what a drag moves, what a click selects, and the drawing when it was taken hold of. */
-  const drag = useRef<{ target: Target; click: Target; start: Graph; hold: Hold; group: string } | null>(null);
+  const drag = useRef<{ target: Target; click: Target; start: Graph; hold: Hold; grab?: Point; group: string } | null>(null);
   /** The leg end a drag is moving, its leg's length shown beside it as it goes. */
   const [pulling, setPulling] = useState<{ id: string; which: "a" | "b" } | null>(null);
+  /** What a press where the pointer is would move, lit up before it is taken hold of; while held, what is held. */
+  const [hovered, setHovered] = useState<Target | null>(null);
+  const light = (t: Target | null) => setHovered((h) => (JSON.stringify(h) === JSON.stringify(t) ? h : t));
+  /** What is held, for the pointer's shape: a part moved, a loose leg turned by an end, or a length arrow pulled (with its own arrow). */
+  const [grip, setGrip] = useState<{ how: "move" | "turn" } | { how: "size"; cursor: string } | null>(null);
   const drags = useRef(0);
   /** A length arrow held (#45): the drawing when it was taken hold of, where, and which way along the leg is longer. */
   const lenDrag = useRef<{ h: LengthHandle; start: Graph; hold: Hold; along: Point; key: string; group: string } | null>(null);
@@ -367,6 +380,8 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     setSel(select);
     setSay(message);
     setNotice(null);
+    // one pick places one part, however it was placed: a part still picked would change the next leg end clicked
+    setTool(null);
   };
   const putOnEnd = (t: Extract<Tool, { t: "term" | "fit" }>, at: { id: string; which: "a" | "b" }) => {
     const leg = g.legs.find((l) => l.id === at.id);
@@ -444,17 +459,27 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
 
   const holdAt = (e: RPointerEvent): Hold =>
     ({ x: e.clientX, y: e.clientY, slack: e.pointerType === "touch" ? DRAG_START_TOUCH : DRAG_START, scale: svgRef.current?.getScreenCTM?.()?.a || 1, moved: false });
-  const onItemDown = (e: RPointerEvent, hit: Target) => {
-    if (tool) return; // placing: the drawing's own handler takes the click
-    e.stopPropagation();
+  /** What a press at the pointer would select with a click (`click`), and move with a drag. */
+  const under = (e: RPointerEvent, hit: Target): { click: Target; move: Target } => {
     // parts overlap, above all where legs crowd at a masterlink: a click selects the nearest leg, not the one drawn on
     // top, while a drag moves the selected leg if it is within reach
     const onLeg = hit.type !== "node" && !!svgRef.current?.getScreenCTM?.();
     const click = (onLeg && partUnder(g, pt(e))) || hit;
     const own = onLeg && selected && selected.type !== "node" && click.id !== selected.id ? partUnder(g, pt(e), selected.id, OWN_REACH) : null;
-    if (!own) setSel(click);
+    return { click, move: own ?? click };
+  };
+  /** A loose leg held by an end turns about its other end. */
+  const turns = (t: Target) => t.type === "end" && canMove(g, t) === "any" && g.legs.some((l) => l.id === t.id && !("node" in l.a) && !("node" in l.b));
+  const letGo = () => { setHolding(false); setPulling(null); setGrip(null); };
+  const onItemDown = (e: RPointerEvent, hit: Target) => {
+    if (tool) return; // placing: the drawing's own handler takes the click
+    e.stopPropagation();
+    const { click, move } = under(e, hit);
+    if (move === click) setSel(click);
     setHolding(true);
-    drag.current = { target: own ?? click, click, start: g, hold: holdAt(e), group: `drag${++drags.current}` };
+    light(move);
+    if (canMove(g, move)) setGrip({ how: turns(move) ? "turn" : "move" });
+    drag.current = { target: move, click, start: g, hold: holdAt(e), grab: at(e), group: `drag${++drags.current}` };
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
   const onDown = (e: RPointerEvent) => {
@@ -469,12 +494,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       if (!legStart) { setLegStart(p); return; }
       place(tool, legStart, p);
       setLegStart(null);
-      setTool(null);
       return;
     }
     place(tool, p);
-    if (tool.t === "node") setTool(null);
   };
+  /** A part picked with Enter on the drawing: its details open, and the arrow keys and Delete work on it. */
+  const onItemPick = (t: Target) => { setTool(null); setLegStart(null); setSel(t); };
   const onLength: LengthEvents = {
     set: (legs, metres) => {
       const nos = legs.map((id) => g.legs.findIndex((l) => l.id === id) + 1);
@@ -486,6 +511,8 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       if (tool) return; // placing: the drawing's own handler takes the click
       e.stopPropagation();
       lenDrag.current = { h, start: g, hold: holdAt(e), along, key: lengthDragKey(g, h), group: `drag${++drags.current}` };
+      setGrip({ how: "size", cursor: (e.currentTarget as SVGElement).style.cursor });
+      light(null);
       // on the drawing, not the arrow: the arrow is redrawn as the length changes
       svgRef.current?.setPointerCapture?.(e.pointerId);
     },
@@ -514,6 +541,14 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     });
     (arrows.find((x) => x.has && x.w === which) ?? arrows.find((x) => x.has))?.el.focus();
   });
+  /** The part an event landed on, if any. */
+  const hitOf = (el: EventTarget): Target | null => {
+    const part = (el as Element).closest?.<SVGElement>("[data-part]"), [type, id] = part?.dataset.part?.split(" ") ?? [];
+    if (!id) return null;
+    if (type === "node") return { type, id };
+    const which = (el as Element).closest<SVGElement>("[data-end]")?.dataset.end;
+    return which === "a" || which === "b" ? { type: "end", id, which } : { type: "leg", id };
+  };
   const onMove = (e: RPointerEvent) => {
     const ld = lenDrag.current;
     if (ld) {
@@ -546,7 +581,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const line = legLine.current;
     if (line) { line.setAttribute("x2", String(p.x)); line.setAttribute("y2", String(p.y)); line.removeAttribute("visibility"); }
     const d = drag.current;
-    if (!d) return;
+    if (!d) {
+      if (e.pointerType === "touch") return;
+      const hit = tool ? null : hitOf(e.target);
+      light(hit && under(e, hit).move);
+      return;
+    }
     const t = d.target, held = d.hold.moved, by = pulledBy(d.hold, e);
     if (!by) return;
     if (!held && t.type !== "node") {
@@ -555,15 +595,14 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       // its length beside the end that moves, unchanged
       else if (l) setPulling({ id: l.id, which: "node" in l.b || (t.type === "end" && t.which === "a" && !("node" in l.a)) ? "a" : "b" });
     }
-    dragTo(() => dragPart(d.start, t, by, p));
+    dragTo(() => dragPart(d.start, t, by, p, d.grab));
   };
   /** A length arrow let go of, by the pointer or by the browser (the pointer taken away): the length stays where it got to, the sling redrawn to scale. */
   const endLength = () => {
     const ld = lenDrag.current;
     if (!ld) return false;
     lenDrag.current = null;
-    setHolding(false);
-    setPulling(null);
+    letGo();
     // a click, or a drag that changed nothing: no step to undo
     if (ld.key === lengthDragKey(ld.start, ld.h)) { applyPending(); draftRef.current = null; setDraft(null); return true; }
     // let go: the sling rescaled if the drag took a leg off the drawing, or left the longest too short (#70)
@@ -578,7 +617,9 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     if (p0.to) setView(p0.to);
     return p0;
   };
-  const onUp = () => {
+  const onUp = (e: RPointerEvent) => {
+    // a finger leaves nothing under it to light up
+    if (e.pointerType === "touch") light(null);
     if (endLength()) return;
     const p0 = endPan();
     if (p0) {
@@ -587,8 +628,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     }
     const d = drag.current;
     drag.current = null;
-    setHolding(false);
-    setPulling(null);
+    letGo();
     if (!d) return;
     // still a click: it selects, and moves nothing
     if (!d.hold.moved) setSel(d.click);
@@ -599,13 +639,15 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     if (endLength() || endPan()) return;
     const d = drag.current;
     drag.current = null;
-    setHolding(false);
-    setPulling(null);
+    letGo();
+    light(null);
     if (d?.hold.moved) endDrag(d);
   };
+  /** Where the bottom of a leg dropped at a point goes. */
+  const legBottom = (p: Point): Point => ({ x: p.x, y: Math.min(CANVAS.height - 40, p.y + LEG_DROP) });
   /** Dropping a part on the drawing. A dropped leg hangs straight down from where it was dropped. */
   const drop = (t: Tool, p: Point) => {
-    if (t.t === "leg") place(t, p, { x: p.x, y: Math.min(CANVAS.height - 40, p.y + LEG_DROP) });
+    if (t.t === "leg") place(t, p, legBottom(p));
     else place(t, p);
     setTool(null);
   };
@@ -623,7 +665,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const chipRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<SVGGElement>(null);
   /** The last pointer position, on screen and in the drawing, so a render puts the ghost where the moves left it. */
-  const carryAt = useRef<{ client: Point; p: Point }>({ client: { x: 0, y: 0 }, p: { x: 0, y: 0 } });
+  const carryAt = useRef<{ client: Point; p: Point; hang: Point }>({ client: { x: 0, y: 0 }, p: { x: 0, y: 0 }, hang: { x: 0, y: LEG_DROP } });
   /** A drag on a part ends in a click on it when let go over it: that click is not a pick. */
   const noClick = useRef(false);
   const hotKey = useRef("");
@@ -650,7 +692,23 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       if (why) return { t: "no", why };
       return { t: "leg", id: leg.id, a: anchorPoint(g, leg.a), b: anchorPoint(g, leg.b) };
     }
+    if (t.t === "leg") {
+      const n = nodeAt(g, inside(p, "end"));
+      if (n) return { t: "node", at: { x: n.x, y: n.y } };
+    }
     return null;
+  };
+  /** Where a carried part is drawn: exactly where it would land, so letting go moves nothing. */
+  const landing = (t: Tool, h: Hot, p: Point): { p: Point; hang: Point } => {
+    const straight = { x: 0, y: LEG_DROP };
+    if (h?.t === "end") return { p: h.at, hang: straight };
+    if (t.t === "node") return { p: inside(p, "node"), hang: straight };
+    if (t.t === "leg") {
+      const r = addLeg(g, t.material, p, legBottom(p));
+      const l = r.graph.legs.at(-1)!, a = anchorPoint(r.graph, l.a), b = anchorPoint(r.graph, l.b);
+      return { p: a, hang: { x: b.x - a.x, y: b.y - a.y } };
+    }
+    return { p, hang: straight };
   };
   /** Every leg end or leg a carried part can go on, lit faintly from the moment it is taken: where it can go, at a glance. */
   const targetsFor = (t: Tool): { ends: Point[]; legs: { a: Point; b: Point }[] } => {
@@ -663,19 +721,23 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     }
     return { ends: [], legs: [] };
   };
-  /** Move the ghost to the pointer: 1:1, no easing. */
+  /** Move the ghost with the pointer: no easing. */
   const follow = (t: Tool, x: number, y: number) => {
     const p = pt({ clientX: x, clientY: y });
-    carryAt.current = { client: { x, y }, p };
-    const inside = overDrawing(x, y);
+    const within = overDrawing(x, y);
     const chip = chipRef.current;
-    if (chip) { chip.style.transform = `translate(${x}px, ${y}px)`; chip.style.opacity = inside ? "0" : "1"; }
-    setOver(inside);
-    const h = inside ? hotFor(t, p) : null;
+    if (chip) { chip.style.transform = `translate(${x}px, ${y}px)`; chip.style.opacity = within ? "0" : "1"; }
+    setOver(within);
+    const h = within ? hotFor(t, p) : null;
     // on a leg end it can go on, the part snaps to it: it shows where it will land
-    const to = h?.t === "end" ? h.at : p;
-    carryAt.current.p = to;
-    ghostRef.current?.setAttribute("transform", `translate(${to.x} ${to.y})`);
+    const to = landing(t, h, p);
+    carryAt.current = { client: { x, y }, ...to };
+    ghostRef.current?.setAttribute("transform", `translate(${to.p.x} ${to.p.y})`);
+    if (t.t === "leg") {
+      const line = ghostRef.current?.querySelector(".pd-carry__part line");
+      line?.setAttribute("x2", String(to.hang.x));
+      line?.setAttribute("y2", String(to.hang.y));
+    }
     const key = JSON.stringify(h);
     if (key !== hotKey.current) { hotKey.current = key; setHot(h); }
   };
@@ -760,7 +822,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     onCarry: onCarry(t, label, glyph),
   });
 
-  /** The selected part moved without dragging, by a Move button or an arrow key. A run of them is one step to undo. */
+  /** The selected part moved without dragging, by an arrow key. A run of them is one step to undo. */
   const nudge = (way: "left" | "right" | "up" | "down") => {
     if (!selected) return;
     const n = MOVE_STEP;
@@ -818,22 +880,16 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const leg = selected && selected.type !== "node" ? g.legs.find((l) => l.id === selected.id) : undefined;
   const legNo = leg ? g.legs.indexOf(leg) + 1 : 0;
   const start = legStart && tool?.t === "leg" ? legStart : null;
+  const touch = byTouch();
+  /** The part on its way in, carried or picked: every place it can go is marked. */
+  const placing = carry?.going ? carry.tool : tool;
+  const title = node ? NODE_LABEL[node.kind] : details?.type === "end" ? `Leg ${legNo}, ${details.which === "a" ? "top" : "bottom"} end` : `Leg ${legNo}`;
   /** An edit in the details panel: typing on in one field is one step to undo. */
   const panelEdit = (field: string) => (next: Graph) => edit(next, `panel:${JSON.stringify(details)}:${field}`);
   /** A length changed in the details panel: only this leg is redrawn. */
   const setLength = (l: Leg, metres: number) => editLength(toScale(g, setLengths(g, [l.id], metres)), `panel:${JSON.stringify(details)}:length`);
-  /** Moving the selected part without dragging it, near the top of its details. */
-  const moveRow = moves ? (
-    <div className="cust__move" role="group" aria-label="Move">
-      <span aria-hidden="true">Move</span>
-      <IconButton icon="left" label="Move left" title="Move left (←)" onClick={() => nudge("left")} />
-      <IconButton icon="right" label="Move right" title="Move right (→)" onClick={() => nudge("right")} />
-      {moves === "any" && (<>
-        <IconButton icon="up" label="Move up" title="Move up (↑)" onClick={() => nudge("up")} />
-        <IconButton icon="down" label="Move down" title="Move down (↓)" onClick={() => nudge("down")} />
-      </>)}
-    </div>
-  ) : <p className="cust__fixed">This leg hangs between two masterlinks. Move a masterlink to move it.</p>;
+  /** Why a leg between two masterlinks won't move, near the top of its details. */
+  const fixedNote = moves ? null : <p className="cust__fixed">This leg hangs between two masterlinks. Move a masterlink to move it.</p>;
   const { lists } = usePartLists();
   const setNode = (field: "kind" | "size" | "code", patch: Partial<{ kind: NodeKind; size: string; code: string; notStock: boolean }>) =>
     node && panelEdit(field)({ ...g, nodes: g.nodes.map((n) => {
@@ -857,16 +913,16 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
             return <PartButton key={m} {...partProps(t, m === "wire" ? "Wire rope" : "Chain", m === "wire" ? <line x1={-24} y1={0} x2={24} y2={0} className="pd-rope" /> : <g>{[-18, -6, 6, 18].map((x, i) => <ellipse key={x} cx={x} cy={0} rx={7} ry={i % 2 ? 1.6 : 4.5} />)}</g>)} />;
           })}
         </PartGroup>
-        <PartGroup title="Rope ends">
-          {PLACE_TERMS.map((k) => {
-            const t: Tool = { t: "term", kind: k };
-            return <PartButton key={k} {...partProps(t, TERM_LABEL[k], <g transform={`translate(${((TERM_LEN[k] + ROPE_STUB) / 2) * 0.75} 0) scale(0.75)`}><TermWithRope kind={k} /></g>)} />;
-          })}
-        </PartGroup>
         <PartGroup title="Fittings">
           {FITTINGS.map((k) => {
             const t: Tool = { t: "fit", kind: k };
             return <PartButton key={k} {...partProps(t, FITTING_LABEL[k], <g transform="translate(-18 0) scale(0.75)"><FittingGlyph kind={k} /></g>)} />;
+          })}
+        </PartGroup>
+        <PartGroup title="Rope ends">
+          {PLACE_TERMS.map((k) => {
+            const t: Tool = { t: "term", kind: k };
+            return <PartButton key={k} {...partProps(t, TERM_LABEL[k], <g transform={`translate(${((TERM_LEN[k] + ROPE_STUB) / 2) * 0.75} 0) scale(0.75)`}><TermWithRope kind={k} /></g>)} />;
           })}
         </PartGroup>
         <PartGroup title="Add-ons">
@@ -879,9 +935,12 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
 
       <div className="cust__main">
         <div className="cust__bar">
-          {notice
-            ? <p className={`cust__hint${notice.calm ? "" : " is-warn"}`} key={notice.n}>{notice.text}</p>
-            : <p className="cust__hint">{hintFor(tool, !!start, g.legs.length > 0)}</p>}
+          <div className="cust__say">
+            {notice
+              ? <p className={`cust__hint${notice.calm ? "" : " is-warn"}`} key={notice.n}>{notice.text}</p>
+              : <p className="cust__hint">{hintFor(tool, !!start, g.legs.length > 0, touch)}</p>}
+            {tool && <Button title="Cancel (Esc)" onClick={() => { setTool(null); setLegStart(null); setNotice(null); }}>Cancel</Button>}
+          </div>
           <div className="cust__tools" role="group" aria-label="Drawing tools">
             <IconButton icon="undo" label="Undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z" disabled={!canUndo} onClick={() => step(true)} />
             <IconButton icon="redo" label="Redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y" disabled={!canRedo} onClick={() => step(false)} />
@@ -895,21 +954,23 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           <Button variant="quiet" onClick={onStartAgain}>Start again</Button>
           <Button variant="primary" onClick={onDone}>{doneLabel}</Button>
         </div>
-        <SlingSvg graph={g} selected={selected} onItemDown={onItemDown} onLength={onLength} svgRef={svgRef} viewBox={viewBoxOf(view)}
+        <SlingSvg graph={g} selected={selected} hovered={tool ? null : hovered} movingLeg={drag.current ? pulling?.id : undefined} steady={!!grip} onItemDown={onItemDown} onItemPick={onItemPick} onLength={onLength} svgRef={svgRef} viewBox={viewBoxOf(view)}
           backdrop={<rect x={0} y={0} width={CANVAS.width} height={CANVAS.height} className="cust__area" />}
           svgProps={{
-            className: `pd-svg pd-svg--edit${tool ? " is-placing" : ""}${panning ? " is-panning" : ""}`,
+            className: `pd-svg pd-svg--edit${tool ? " is-placing" : ""}${panning ? " is-panning" : ""}${grip ? ` is-held is-held--${grip.how}` : ""}`,
+            style: grip?.how === "size" ? { "--held": grip.cursor } as React.CSSProperties : undefined,
             onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp,
-            onPointerLeave: () => { hover.current = null; legLine.current?.setAttribute("visibility", "hidden"); },
+            onPointerLeave: () => { hover.current = null; if (!drag.current) light(null); legLine.current?.setAttribute("visibility", "hidden"); },
             // a length arrow holds the pointer on the drawing; losing it ends that drag. A part's drag goes on: the
             // part it was taken from may be redrawn under the pointer.
             onPointerCancel: onCancel, onLostPointerCapture: () => { endLength(); },
           }}
-          empty={<text x={CANVAS.width / 2} y={CANVAS.height / 2} textAnchor="middle" className="cust__empty">Drag a part here, or pick one and click.</text>}>
-          {pulling && <PullLength g={g} {...pulling} />}
+          empty={<text x={CANVAS.width / 2} y={CANVAS.height / 2} textAnchor="middle" className="cust__empty">{touch ? EMPTY_TOUCH : "Drag a part here, or pick one and click."}</text>}>
+          {drag.current && pulling && <DragMarks g={g} start={drag.current.start} held={drag.current.target} which={pulling.which} />}
+          {pulling && <PullLength g={g} {...pulling} onLeg={!!drag.current} />}
           {start && <line ref={legLine} x1={start.x} y1={start.y} x2={hover.current?.x ?? start.x} y2={hover.current?.y ?? start.y} className="pd-ghost" />}
-          {carry?.going && (() => {
-            const all = targetsFor(carry.tool);
+          {placing && (() => {
+            const all = targetsFor(placing);
             return (<>
               {all.legs.map((l, i) => <line key={`l${i}`} x1={l.a.x} y1={l.a.y} x2={l.b.x} y2={l.b.y} className="pd-can-drop pd-can-drop--leg" />)}
               {all.ends.map((e, i) => <circle key={`e${i}`} cx={e.x} cy={e.y} r={14} className="pd-can-drop" />)}
@@ -917,10 +978,11 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           })()}
           {carry && over && (<>
             {hot?.t === "end" && <circle cx={hot.at.x} cy={hot.at.y} r={24} className="pd-drop-target" />}
+            {hot?.t === "node" && <circle cx={hot.at.x} cy={hot.at.y} r={46} className="pd-drop-target pd-drop-target--node" />}
             {hot?.t === "leg" && <line x1={hot.a.x} y1={hot.a.y} x2={hot.b.x} y2={hot.b.y} className="pd-drop-target pd-drop-target--leg" />}
             {hot?.t === "no" && hot.at && <circle cx={hot.at.x} cy={hot.at.y} r={24} className="pd-drop-target is-no" />}
             <g ref={ghostRef} transform={`translate(${carryAt.current.p.x} ${carryAt.current.p.y})`} className={`pd-carry${hot?.t === "no" ? " is-no" : ""}`}>
-              <g className="pd-carry__part"><CarryGlyph tool={carry.tool} /></g>
+              <g className="pd-carry__part"><CarryGlyph tool={carry.tool} hang={carryAt.current.hang} /></g>
               {/* why it can't go here, beside the pointer */}
               {hot?.t === "no" && <text x={30} y={-26} className="pd-carry__why">{hot.why}</text>}
             </g>
@@ -938,11 +1000,13 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       </div>
 
       {details && (
-        <aside className="cust__details" aria-label="Details">
-          <IconButton icon="close" label="Close" title="Close (Esc)" className="ui-iconbtn cust__close" onClick={() => setSel(null)} />
+        // keyed by the part, so another part's details start at the top
+        <aside key={JSON.stringify(details)} className="cust__details" aria-label="Details">
+          <div className="cust__head">
+            <h3 className="cust__title">{title}</h3>
+            <IconButton icon="close" label="Close" title="Close (Esc)" className="ui-iconbtn cust__close" onClick={() => setSel(null)} />
+          </div>
           {node && (<>
-            <h3 className="cust__title">{NODE_LABEL[node.kind]}</h3>
-            {moveRow}
             <label>Kind
               <select value={node.kind} onChange={(e) => {
                 const kind = e.target.value as NodeKind;
@@ -958,7 +1022,6 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
             <label>Type code<input value={node.code} placeholder="e.g. Gunnebo PO" onChange={(e) => setNode("code", { code: e.target.value })} /></label>
           </>)}
           {leg && details.type === "leg" && (<>
-            <h3 className="cust__title">Leg {legNo}</h3>
             <div className="cust__len">
               <label>Finished length (m)
                 <input type="number" min={0} step={LENGTH_NUDGE} value={leg.length || ""} onChange={(e) => setLength(leg, Number(e.target.value))} />
@@ -966,7 +1029,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
               <IconButton icon="minus" label="0.1 m shorter" disabled={!(leg.length > LENGTH_STEP)} onClick={() => setLength(leg, stepLength(leg.length, -LENGTH_NUDGE))} />
               <IconButton icon="plus" label="0.1 m longer" onClick={() => setLength(leg, stepLength(leg.length, LENGTH_NUDGE))} />
             </div>
-            {moveRow}
+            {fixedNote}
             {/* chain takes no rope ends; a clipped eye's clips follow the rope */}
             <RopeFields rope={leg.rope} onChange={(r) => panelEdit("rope")(updateLeg(g, leg.id, (l) => ropeOnLeg(l, r, lists)))} />
             {g.legs.length > 1 && <Button onClick={() => done(toScale(g, ropeForAll(g, leg.id, lists)), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
@@ -980,8 +1043,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
             <EndFields title="Bottom end" e={leg.endB} rope={leg.rope} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined} onChange={(x) => panelEdit("endB")(setEnd(g, leg.id, "b", () => x))} />
           </>)}
           {leg && details.type === "end" && (<>
-            <h3 className="cust__title">Leg {legNo}, {details.which === "a" ? "top" : "bottom"} end</h3>
-            {moveRow}
+            {fixedNote}
             <EndFields e={details.which === "a" ? leg.endA : leg.endB} rope={leg.rope} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined}
               onChange={(x) => panelEdit("end")(setEnd(g, leg.id, details.which, () => x))} />
           </>)}
@@ -994,11 +1056,15 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   );
 }
 
-/** The length of the leg being dragged, beside its moving end, so the number can be watched: changing under its arrow, staying as it is while the leg moves. */
-function PullLength({ g, id, which }: { g: Graph; id: string; which: "a" | "b" }) {
+/** The length of the leg being dragged, so the number can be watched: beside its moving end as its arrow is pulled, or on the leg (in place of its dimension) while the leg moves and it stays as it is. */
+function PullLength({ g, id, which, onLeg }: { g: Graph; id: string; which: "a" | "b"; onLeg: boolean }) {
   const l = g.legs.find((x) => x.id === id);
   if (!l || !(l.length > 0)) return null;
   const p = anchorPoint(g, which === "a" ? l.a : l.b);
+  if (onLeg) {
+    const q = anchorPoint(g, which === "a" ? l.b : l.a);
+    return <text x={(p.x + q.x) / 2} y={(p.y + q.y) / 2 + 5} textAnchor="middle" className="pd-pull-len" aria-hidden="true">{l.length} mtr</text>;
+  }
   return <text x={p.x + 22} y={p.y - 18} className="pd-pull-len" aria-hidden="true">{l.length} mtr</text>;
 }
 

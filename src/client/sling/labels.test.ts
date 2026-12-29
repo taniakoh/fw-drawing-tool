@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { addLeg, addNode, dragPart, EMPTY_GRAPH, setLengths } from "../../shared/custom";
 import { anchorPoint, end, FIT_LEN, layout, SAMPLE_SPECS, TERM_LEN, toScale, withClutch, withEyeSize, withTerm, type End, type Graph, type Leg, type Spec } from "../../shared/sling";
 import { eyeDimensions, legGeometry, lengthDimensions, lengthLine } from "./geometry";
-import { partLabels, placeLabels, type Box, type PlacedLabel } from "./labels";
+import { followLabels, partLabels, placeLabels, type Box, type PlacedLabel } from "./labels";
 import { steadyViewBox } from "./SlingSvg";
 
 /** The sling on the client's marked-up print (#96): 2 legs of 10mm chain on a 20B7 masterlink. */
@@ -441,6 +441,30 @@ describe("Where the labels go (#96)", () => {
       }
     expect(jumps).toBeLessThanOrEqual(18); // nine drags: about two each, when a label's place is taken
   }, 90_000); // over a thousand placements: well inside the usual limit, but not on a busy machine
+
+  it("moves no label but the dragged leg's own while a leg is held in Custom, and its arrows still reach their parts", () => {
+    for (const spec of [SAMPLE_SPECS.altechA, SAMPLE_SPECS.altechB, SAMPLE_SPECS.holeeA] as Spec[]) {
+      const g = layout(spec), rest = placeLabels(g, { size: 13.5, apart: true, within: { l: 4, r: 596, t: 2, b: 508 } }), held = g.legs[0]!.id;
+      expect(followLabels(rest, g, 13.5).map((l) => l.box)).toEqual(rest.map((l) => l.box));
+      for (const x of [-40, -10, 25, 60]) {
+        const now = dragPart(g, { type: "leg", id: held }, { x, y: 0 }), labels = followLabels(rest, now, 13.5);
+        expect(labels.map((l) => l.id)).toEqual(rest.map((l) => l.id));
+        for (const [i, l] of labels.entries()) {
+          if (!l.legs.includes(held)) expect(l.box).toEqual(rest[i]!.box);
+          const parts = l.arrows > 1 ? l.parts : [l.parts[Math.max(0, l.by)]!];
+          for (const [k, m] of l.leaders.entries()) expect(Math.hypot(m.tip.x - parts[k]!.c.x, m.tip.y - parts[k]!.c.y)).toBeLessThan(40);
+        }
+      }
+    }
+  });
+
+  it("takes every label along with a masterlink, and shows a length's new number, while held", () => {
+    const g = layout(SAMPLE_SPECS.altechA), rest = placeLabels(g, { size: 13.5, apart: true });
+    const moved = followLabels(rest, dragPart(g, { type: "node", id: g.nodes[0]!.id }, { x: 20, y: 10 }), 13.5);
+    for (const [i, l] of moved.entries()) { expect(l.at.x - rest[i]!.at.x).toBeCloseTo(20); expect(l.at.y - rest[i]!.at.y).toBeCloseTo(10); }
+    const longer = followLabels(rest, setLengths(g, [g.legs[1]!.id], 3.5), 13.5).find((l) => l.dim && l.legs[0] === g.legs[1]!.id)!;
+    expect(longer.lines.join(" ")).toContain("3.5 mtr");
+  });
 
   it("never leaves a length without an arrow between its leg and the next one in, where two would look alike", () => {
     let arrows = 0;

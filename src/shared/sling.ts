@@ -314,6 +314,11 @@ const PARTS_GAP = 10;
 export const HANGS = 0.2;
 /** Where a leg of the sling's longest length ends, hung from this masterlink: as far down as the drawing area lets it. */
 export const hangLevel = (node: GNode) => Math.min(node.y + HANG, CANVAS.height - END_MARGIN);
+/**
+ * As far down as a hanging leg made longer than the rest is drawn before the sling has to be redrawn smaller: into the
+ * empty paper under the sling, short of the edge so its fitting's label still fits under it.
+ */
+const LOWEST = CANVAS.height - 80;
 /** The shortest a leg can be, its parts all but touching. One drawn to scale keeps SHORT_ROPE instead (`legReach`). */
 export const leastLength = (l: Leg) => endReach(l.endA) + endReach(l.endB) + (l.clutch ? CLUTCH_LEN : 0) + PARTS_GAP;
 
@@ -321,10 +326,12 @@ export const leastLength = (l: Leg) => endReach(l.endA) + endReach(l.endB) + (l.
  * How a leg is drawn to scale: its fixed end, the way along its line to the end that moves (`which`), how long it is
  * drawn now, how long at the sling's longest length (`full`) and the least it is drawn (`least`, with SHORT_ROPE showing
  * if there is room). A hanging leg has room for that straight down, so short legs are level, and stay so when swung.
+ * `room` is how many times the sling's longest length it can grow to on the drawing while the other legs stay as they
+ * are, and `most` how long it is drawn then.
  * `hang` is how far below its fixed end a leg on a masterlink ends at the sling's longest length; null for any other leg.
  * Null for a leg hung between two masterlinks, or one with no length drawn. A free leg moves the end `held`.
  */
-export type LegReach = { hang: number | null; which: "a" | "b"; fixed: { x: number; y: number }; ux: number; uy: number; drawn: number; full: number; least: number };
+export type LegReach = { hang: number | null; which: "a" | "b"; fixed: { x: number; y: number }; ux: number; uy: number; drawn: number; full: number; least: number; room: number; most: number };
 export function legReach(g: Graph, l: Leg, held: "a" | "b" = "b"): LegReach | null {
   const nodeA = "node" in l.a ? l.a.node : null, nodeB = "node" in l.b ? l.b.node : null;
   if (nodeA && nodeB) return null;
@@ -338,7 +345,9 @@ export function legReach(g: Graph, l: Leg, held: "a" | "b" = "b"): LegReach | nu
   const depth = node && uy > HANGS ? hangLevel(node) - fixed.y : 0;
   const parts = leastLength(l), short = parts - PARTS_GAP + SHORT_ROPE;
   const hang = depth > parts / 2 ? depth : null, full = Math.max(parts, Math.min(span, reachToEdge(fixed, ux, uy)));
-  return { hang, which, fixed, ux, uy, drawn, full, least: hang ? Math.max(parts, Math.min(hang, short) / uy) : Math.min(full, short) };
+  const room = hang ? Math.max(1, (LOWEST - fixed.y) / hang) : 1;
+  const most = Math.max(full, Math.min(span * room, reachToEdge(fixed, ux, uy)));
+  return { hang, which, fixed, ux, uy, drawn, full, room, most, least: hang ? Math.max(parts, Math.min(hang, short) / uy) : Math.min(full, short) };
 }
 
 /** The scale a drawing is at, read off its longest leg with a length: the share of a leg's full reach per metre. */
@@ -356,7 +365,9 @@ export function scaleOf(g: Graph): number | null {
 const extent = (r: LegReach) => (r.hang ? r.drawn * r.uy : r.drawn);
 /** The least a leg is drawn, and how long at scale `s`, as `extent` has it. */
 const leastExtent = (r: LegReach) => (r.hang ? r.least * r.uy : r.least);
-const scaledExtent = (r: LegReach, length: number, s: number) => (r.hang ? r.hang * Math.min(1, length * s) : Math.min(r.full, r.full * length * s));
+const scaledExtent = (r: LegReach, length: number, s: number) => (r.hang ? r.hang * Math.min(r.room, length * s) : Math.min(r.full, r.full * length * s));
+/** The most a leg is drawn. */
+const mostExtent = (r: LegReach) => (r.hang ? r.hang * r.room : r.full);
 /** Whether a leg is drawn at its least, with only SHORT_ROPE showing. One saved before that, drawn shorter still, isn't. */
 export function drawnShort(g: Graph, l: Leg): boolean {
   const r = l.length > 0 ? legReach(g, l) : null;
@@ -394,12 +405,12 @@ export function drawToScale(g: Graph, s: number, held: "a" | "b" = "b", changed?
     const beside = legs.filter((o) => o.on === x.on);
     const least = Math.max(leastExtent(x.r), ...beside.filter((o) => o.l.length <= x.l.length).map((o) => leastExtent(o.r)));
     const most = Math.min(Infinity, ...beside.filter((o) => !o.moves && o.l.length > x.l.length).map((o) => o.to));
-    x.to = Math.min(x.r.hang ?? x.r.full, Math.max(least, Math.min(most, scaledExtent(x.r, x.l.length, s))));
+    x.to = Math.min(mostExtent(x.r), Math.max(least, Math.min(most, scaledExtent(x.r, x.l.length, s))));
   }
   for (const o of legs) if (!o.moves) {
     const to = Math.max(o.to, ...legs.filter((x) => x.moves && x.on === o.on && x.l.length < o.l.length).map((x) => x.to));
     // a unit is rounding
-    if (to > o.to + 1) { o.moves = true; o.to = Math.min(o.r.hang ?? o.r.full, to); }
+    if (to > o.to + 1) { o.moves = true; o.to = Math.min(mostExtent(o.r), to); }
   }
   const drawn = new Map(legs.filter((x) => x.moves).map((x) => [x.l, legTo(x.l, x.r, x.to)]));
   return { ...g, legs: g.legs.map((l) => drawn.get(l) ?? l) };
@@ -411,7 +422,7 @@ const hungOn = (l: Leg) => [l.a, l.b].map((a) => ("node" in a ? a.node : "")).jo
 /**
  * The sling redrawn to scale after lengths changed, or a leg was hung on a masterlink (`before` is how it was). Only
  * those legs are redrawn, at the scale the sling was at: no other leg moves (#100). There are three exceptions. A leg
- * that would run off the drawing rescales the whole sling to fit; when every leg changed, so there is no other leg to
+ * that would run off the drawing, having used the room under the sling, rescales the whole sling to fit; when every leg changed, so there is no other leg to
  * keep still, a sling whose longest would fill less than half its space fills it again; and a longer leg is lengthened
  * where a short one's parts need more than it has (`drawToScale`). A free leg moves its end `held`.
  */
@@ -425,8 +436,10 @@ export function toScale(before: Graph, after: Graph, held: "a" | "b" = "b"): Gra
   if (!changed.length) return after;
   const longest = Math.max(...legs.map((l) => l.length));
   const s = scaleOf(before);
-  const fits = s && changed.every((l) => s * l.length <= 1.001) && (changed.length < legs.length || s * longest >= 0.5);
-  if (!fits) return drawToScale(after, 1 / longest, held);
+  // with other legs to keep still, a leg grows into the room under the sling first
+  const some = changed.length < legs.length, room = (l: Leg) => (some ? legReach(after, l, held)!.room : 1);
+  const fits = s && changed.every((l) => s * l.length <= room(l) + 0.001) && (some || s * longest >= 0.5);
+  if (!fits) return drawToScale(after, (s ? room(legs.find((l) => l.length === longest)!) : 1) / longest, held);
   return drawToScale(after, s, held, changed);
 }
 

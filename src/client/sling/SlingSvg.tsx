@@ -1,12 +1,13 @@
 // Draws a sling graph as a line drawing, like the paper FW. Read-only drawings crop to what is drawn.
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode, type Ref } from "react";
-import { CANVAS, CLUTCH_LEN, endReach, FIT_LEN, fittingShape, isHook, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
+import { CANVAS, CLUTCH_LEN, endReach, FIT_LEN, fittingShape, isHook, NODE_LABEL, type End, type FittingKind, type Graph, type GNode, type Leg, type TermKind } from "../../shared/sling";
 import type { Shape } from "../../shared/parts";
 
 import { parseMetres, stretchEnd, type LengthHandle, type Target } from "../../shared/custom";
 export type { Target };
 import { CLIPS, DIM, dimTail, EYE_OFF, eyeBox, eyeDimensions, FERRULE_LEN, legGeometry, lengthDimensions, lengthLine, outerLeft, outward, RING, type EyeDimension, type LengthDimension, type Pt } from "./geometry";
-import { LINE, placeLabels, type Box, type PlacedLabel } from "./labels";
+import { LINE, followLabels, placeLabels, type Box, type PlacedLabel } from "./labels";
+import { enter } from "../ui/motion";
 
 // The part drawings. One look throughout: shapes like the real hardware (the catalogue pictures in
 // docs/source/spreadsheet-images), kept as plain as the workshop's own shorthand (a triangle for a thimble eye,
@@ -158,10 +159,10 @@ export function NodeGlyph({ node }: { node: GNode }) {
 /** The labels' lettering on screen, in drawing units. */
 const LABEL_SIZE = 13.5;
 
-function LabelText({ label: { lines, at, anchor }, size, selected }: { label: PlacedLabel; size: number; selected?: boolean }) {
+function LabelText({ label: { id, lines, at, anchor }, size, selected, live }: { label: PlacedLabel; size: number; selected?: boolean; /** In Custom, where it may glide. */ live?: boolean }) {
   const top = at.y - ((lines.length - 1) / 2) * size * LINE + size * 0.35;
   return (
-    <text textAnchor={anchor} className={`pd-label${selected ? " is-sel" : ""}`} style={{ fontSize: size }}>
+    <text data-label={live ? id : undefined} textAnchor={anchor} className={`pd-label${selected ? " is-sel" : ""}`} style={{ fontSize: size }}>
       {lines.map((t, i) => <tspan key={i} x={at.x} y={top + i * size * LINE}>{t}</tspan>)}
     </text>
   );
@@ -230,7 +231,7 @@ function LengthText({ label, size, selected, d, events, name }: { label: PlacedL
   const [wrong, setWrong] = useState(false);
   // set once the box is done with, so the blur as it goes away doesn't act a second time
   const over = useRef(false);
-  const text = <LabelText label={label} size={size} selected={selected} />;
+  const text = <LabelText label={label} size={size} selected={selected} live={!!events} />;
   if (!events) return text;
   const open = () => { over.current = false; setWrong(false); setTyping(d.text === "? m" ? "" : d.text.replace(/\s*m$/, "")); };
   const close = () => { over.current = true; setTyping(null); setWrong(false); };
@@ -386,8 +387,8 @@ function Dimension({ d, label, size, selected, line, handles = [], value, events
   );
 }
 
-/** The pointer over a leg in Custom says how it moves: sideways on a masterlink, anywhere when loose, not at all between two. */
-const moveCursor = (l: Leg) => ("node" in l.a && "node" in l.b ? "pointer" : "node" in l.a || "node" in l.b ? "ew-resize" : "move");
+/** What the pointer over a leg in Custom becomes (sling.css): a hand to take hold of it, or on a loose leg's ends a turning arrow. One between two masterlinks can only be picked. */
+const holdClass = (l: Leg) => ("node" in l.a && "node" in l.b ? " is-fixed" : "node" in l.a || "node" in l.b ? "" : " is-loose");
 
 function EndAt({ at, dirDeg, e, onDown }: { at: { x: number; y: number }; dirDeg: number; e: End; onDown?: (ev: RPointerEvent) => void }) {
   const f = FIT_LEN[e.fitting];
@@ -431,6 +432,8 @@ type Props = {
   height?: number;
   selected?: Target | null;
   onItemDown?: (e: RPointerEvent, t: Target) => void;
+  /** In Custom: a part picked from the keyboard. Masterlinks and legs are tab stops, and the ends of the leg that is selected. */
+  onItemPick?: (t: Target) => void;
   svgRef?: Ref<SVGSVGElement>;
   svgProps?: React.SVGProps<SVGSVGElement>;
   children?: ReactNode;
@@ -442,9 +445,15 @@ type Props = {
   labelSize?: number;
   /** In Custom, the length arrows can be taken hold of to change a length. */
   onLength?: LengthEvents;
+  /** In Custom, what a press where the pointer is would take hold of, or what is held: lit up. */
+  hovered?: Target | null;
+  /** In Custom, the leg being moved: its dimension is left out until it is let go, as its length is shown on the leg. */
+  movingLeg?: string;
+  /** In Custom, while something is held: the labels keep their places. */
+  steady?: boolean;
 };
 
-export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, svgProps, children, empty, viewBox, backdrop, labelSize = LABEL_SIZE, onLength }: Props) {
+export function SlingSvg({ graph, height = 480, selected, onItemDown, onItemPick, svgRef, svgProps, children, empty, viewBox, backdrop, labelSize = LABEL_SIZE, onLength, hovered, movingLeg, steady = false }: Props) {
   // Read-only drawings crop to what is drawn so the sling fills its space; the editable canvas keeps fixed coordinates.
   const fit = !onItemDown && !viewBox;
   const content = useRef<SVGGElement>(null);
@@ -488,19 +497,49 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
   const eyes = eyeDimensions(graph);
   // labels stay inside Guided's fixed frame, and on Custom's drawing area; the rest crop to what is drawn
   const frame = onItemDown ? `0 0 ${CANVAS.width} ${CANVAS.height}` : viewBox;
-  // in Custom labels stay near where they last were, so they don't jump about while a leg is dragged
+  // in Custom labels stay near where they last were, so an edit doesn't move them about; while a part is held they aren't
+  // placed anew at all, only taken along (followLabels). `rest`: as last placed, and the drawing they were placed on.
   const last = useRef<PlacedLabel[]>(undefined);
-  const labels = useMemo(() => placeLabels(graph, { size: labelSize, apart: !!onLength, within: frame ? frameBox(frame) : undefined, was: last.current }), [graph, labelSize, !!onLength, frame]);
-  useLayoutEffect(() => { last.current = onItemDown ? labels : undefined; });
+  const wasSteady = useRef(false);
+  const rest = useRef<{ graph: Graph; size: number; labels: PlacedLabel[] }>(undefined);
+  const labels = useMemo(() => {
+    const r = rest.current;
+    if (r && r.size === labelSize) {
+      // a press that moved nothing leaves them exactly as they were
+      if (r.graph === graph) return r.labels;
+      if (steady) return followLabels(r.labels, graph, labelSize);
+    }
+    return placeLabels(graph, { size: labelSize, apart: !!onLength, within: frame ? frameBox(frame) : undefined, was: last.current });
+  }, [graph, labelSize, !!onLength, frame, steady]);
+  useLayoutEffect(() => {
+    if (!onItemDown) return;
+    // let go: a label whose place the moved part has taken glides to its new one, so the eye can follow it
+    const from = last.current, still = labels === rest.current?.labels;
+    if (from && wasSteady.current && !steady && !still) for (const label of labels) {
+      const old = from.find((l) => l.id === label.id), x = old && old.at.x - label.at.x, y = old && old.at.y - label.at.y;
+      if (!x && !y) continue;
+      const text = [...content.current?.querySelectorAll<SVGTextElement>("[data-label]") ?? []].find((t) => t.dataset.label === label.id);
+      enter(text, [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], 200);
+    }
+    wasSteady.current = steady;
+    last.current = labels;
+    if (!steady) rest.current = { graph, size: labelSize, labels };
+  });
+  /** What makes a part a button for the keyboard. */
+  const picks = (t: Target, name: string) => (onItemPick ? {
+    role: "button", tabIndex: 0, "aria-label": name, "aria-pressed": isSel(t),
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onItemPick(t); } },
+  } : {});
   const labelSel = (l: PlacedLabel) => (l.part === "node" ? !!l.node && isSel({ type: "node", id: l.node })
     : l.legs.some((id) => isSel(l.part === "top" ? { type: "end", id, which: "a" } : l.part === "bottom" ? { type: "end", id, which: "b" } : { type: "leg", id })));
   return (
-    <svg ref={svgRef} className="pd-svg" viewBox={viewBox ? (onItemDown ? viewBox : holding(viewBox, labels)) : ((fit && box) || `0 0 600 ${height + 30}`)} role="img" aria-label="Sling drawing" {...svgProps}>
+    <svg ref={svgRef} className="pd-svg" viewBox={viewBox ? (onItemDown ? viewBox : holding(viewBox, labels)) : ((fit && box) || `0 0 600 ${height + 30}`)} role={onItemPick ? "group" : "img"} aria-label="Sling drawing" {...svgProps}>
       {backdrop}
       <g ref={content} className="pd-content">
       {graph.nodes.length === 0 && graph.legs.length === 0 && empty}
       {graph.nodes.map((n) => (
-        <g key={n.id} transform={`translate(${n.x} ${n.y})`} className={`pd-part${isSel({ type: "node", id: n.id }) ? " is-sel" : ""}`}
+        <g key={n.id} transform={`translate(${n.x} ${n.y})`} data-part={onItemDown && `node ${n.id}`} className={`pd-part${isSel({ type: "node", id: n.id }) ? " is-sel" : ""}${hovered?.type === "node" && hovered.id === n.id ? " is-hover" : ""}`}
+          {...picks({ type: "node", id: n.id }, `${NODE_LABEL[n.kind]}${n.size ? ` ${n.size}` : ""} on the drawing`)}
           onPointerDown={onItemDown ? (e) => onItemDown(e, { type: "node", id: n.id }) : undefined}>
           <NodeGlyph node={n} />
           <rect x={-30} y={-40} width={60} height={n.kind === "assembly" ? 116 : 80} className="pd-hit" />
@@ -512,8 +551,8 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
         const chain = l.rope.material === "chain";
         const sel = isSel({ type: "leg", id: l.id });
         return (
-          <g key={l.id} className={`pd-leg${sel ? " is-sel" : ""}`} style={onItemDown ? { cursor: moveCursor(l) } : undefined}>
-            <g onPointerDown={onItemDown ? (e) => onItemDown(e, { type: "leg", id: l.id }) : undefined}>
+          <g key={l.id} data-part={onItemDown && `leg ${l.id}`} className={`pd-leg${sel ? " is-sel" : ""}${onItemDown ? holdClass(l) : ""}${hovered?.type === "leg" && hovered.id === l.id ? " is-hover" : ""}${hovered?.type === "end" && hovered.id === l.id ? ` is-hover-${hovered.which}` : ""}`}>
+            <g className={onItemPick && "pd-leg__body"} {...picks({ type: "leg", id: l.id }, `Leg ${li + 1}`)} onPointerDown={onItemDown ? (e) => onItemDown(e, { type: "leg", id: l.id }) : undefined}>
               {chain ? (l.clutch ? (<>
                 {/* a shortening clutch just below the top fitting, the chain carrying on below it (#56) */}
                 <g transform={`translate(${bodyA.x} ${bodyA.y}) rotate(${deg})`} role="img" aria-label={`Shortening clutch, leg ${li + 1}`}><ClutchGlyph /></g>
@@ -522,7 +561,7 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
               <line x1={bodyA.x} y1={bodyA.y} x2={bodyB.x} y2={bodyB.y} className="pd-hit pd-hit--line" />
             </g>
             {(["a", "b"] as const).map((w) => (
-              <g key={w} className={isSel({ type: "end", id: l.id, which: w }) ? "is-sel" : ""}>
+              <g key={w} {...(selected && selected.type !== "node" && selected.id === l.id ? picks({ type: "end", id: l.id, which: w }, `Leg ${li + 1}, ${w === "a" ? "top" : "bottom"} end`) : {})} data-end={onItemDown && w} className={[onItemDown && "pd-end", isSel({ type: "end", id: l.id, which: w }) && "is-sel"].filter(Boolean).join(" ")}>
                 <EndAt at={w === "a" ? A : B} dirDeg={w === "a" ? deg + 180 : deg} e={w === "a" ? l.endA : l.endB}
                   onDown={onItemDown && ((e) => onItemDown(e, { type: "end", id: l.id, which: w }))} />
               </g>
@@ -537,7 +576,8 @@ export function SlingSvg({ graph, height = 480, selected, onItemDown, svgRef, sv
       })}
       {labels.map((label) => {
         const d = label.dim;
-        if (!d) return <g key={label.id} className="pd-dim pd-callout"><Leaders label={label} /><LabelText label={label} size={labelSize} selected={labelSel(label)} /></g>;
+        if (d && movingLeg && d.legs.includes(movingLeg)) return null;
+        if (!d) return <g key={label.id} className="pd-dim pd-callout"><Leaders label={label} /><LabelText label={label} size={labelSize} selected={labelSel(label)} live={!!onItemDown} /></g>;
         return (
           <Dimension key={d.legs.join()} d={d} label={label} size={labelSize} selected={labelSel(label)} line={lengthLine(d, eyes, graph.nodes[0]?.x ?? 300)} events={onLength}
             handles={onLength ? arrowHandles(graph, d) : undefined}
