@@ -163,9 +163,9 @@ const CLEAR = 5;
 
 /**
  * Something a label must keep off: a line with room to each side. `line`: a dimension's, which an arrow may cross at a
- * pinch. `end`: a leg's top or bottom, with its eye and fitting, which an arrow to another part keeps clear of.
+ * pinch. `end`: a leg's top or bottom, with its eye and fitting, which an arrow to another part keeps clear of. `fitting`: the fitting itself, as wide as it is drawn.
  */
-type Solid = { a: Pt; b: Pt; room: number; line?: boolean; leg?: string; end?: "a" | "b" };
+type Solid = { a: Pt; b: Pt; room: number; line?: boolean; leg?: string; end?: "a" | "b"; fitting?: boolean };
 type Best = { cost: number; p: PlacedLabel };
 const between = (a: Pt, b: Pt, k: number): Pt => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
 /** Whether the line from a to b comes into the box, or within `room` of its sides. */
@@ -234,7 +234,7 @@ export function placeLabels(g: Graph, { size, apart = false, within, was }: { si
     const { A, B, bodyA, bodyB } = legGeometry(g, l);
     // the rope or chain is thin; its ends, with their eyes and fittings, are not
     solids.push({ a: A, b: B, room: legRoom(l), leg: l.id }, { a: A, b: bodyA, room: 14, leg: l.id, end: "a" }, { a: bodyB, b: B, room: 14, leg: l.id, end: "b" });
-    for (const w of ["a", "b"] as const) if ((w === "a" ? l.endA : l.endB).fitting !== "none") solids.push({ ...areaSolid(fittingArea(g, l, w)), leg: l.id, end: w });
+    for (const w of ["a", "b"] as const) if ((w === "a" ? l.endA : l.endB).fitting !== "none") solids.push({ ...areaSolid(fittingArea(g, l, w)), leg: l.id, end: w, fitting: true });
   }
   const rings: Box[] = g.nodes.map(nodeBox);
   const taken: Box[] = [];
@@ -411,6 +411,8 @@ function crossing(label: PartLabel, i: number, m: { from: Pt; tip: Pt }, s: Soli
   if (s.end && (label.part === "bottom" ? s.end === "b" && s.leg === label.legs[i] : s.end === "a" && (label.part === "top" || label.part === "clutch"))) return 0;
   // a length's arrow may come over its own leg to the measuring line, at a pinch
   if (label.part === "rope" && !s.end && s.leg === label.legs[0]) return cross(m.from, m.tip, s.a, s.b) ? 300 : 0;
+  // over a leg's hook or eye, even its own, it is nearly as bad as crossing a leg: any clear way round wins
+  if (s.end === "b" && label.part === "rope") return gap(m.from, m.tip, s.a, s.b) < (s.fitting ? s.room : 9) ? 4000 : 0;
   if (s.end && label.part !== "node") return gap(m.from, m.tip, s.a, s.b) < 9 ? (label.part === "rope" ? 1000 : 150) : 0;
   if (cross(m.from, m.tip, s.a, s.b)) return label.part === "rope" ? 5000 : 120;
   return label.part === "rope" && short.has(label.legs[0]!) ? Math.max(0, 1 - gap(m.from, m.tip, s.a, s.b) / s.room) * 5000 : 0;
