@@ -103,21 +103,17 @@
   .page:has(.guided) { padding-bottom: calc(var(--h-control) + 24px + 16px + env(safe-area-inset-bottom)); } /* the fixed Back / Next bar (control + 2×12px padding) and a 16px gap, so the strip under the drawing scrolls clear of it */
   .guided__preview, .sling-done__drawing { position: sticky; top: 16px; }
   .guided__preview .pd-svg, .sling-done__drawing .pd-svg { max-height: 68vh; }
-  /* A 1-leg sling draws as a short wide strip: in Guided it sits across the top and the questions get the full width;
-     finished, it sits beside the materials like any other sling, without the sticky pane it doesn't need */
-  .guided--one .guided__body { grid-template-columns: minmax(0, 1fr); }
-  .guided--one .guided__preview { order: -1; position: static; width: 100%; max-width: 1120px; justify-self: start; }
-  .guided--one .guided__question { max-width: 900px; }
   /* beside the drawing, the question and its answers are centered across their column, under the middle of the step row's
      left part. Fields keep their labels left-aligned over the box; notes read left to right as usual. */
-  .guided:not(.guided--one) .guided__question { text-align: center; }
-  .guided:not(.guided--one) .guided__fields { justify-content: center; }
+  .guided:not(.guided--solo) .guided__question { text-align: center; }
+  .guided:not(.guided--solo) .guided__fields { justify-content: center; }
   /* fields keep their own width (no stretching to fill the row), so the row can sit in the middle */
-  .guided:not(.guided--one) .guided__fields > label, .guided:not(.guided--one) .guided__fields > .ui-picker { flex-grow: 0; }
-  .guided:not(.guided--one) .guided__seg { margin-inline: auto; }
-  .guided:not(.guided--one) .perleg { justify-content: center; }
-  .guided:not(.guided--one) .guided__fields label, .guided:not(.guided--one) .perleg, .guided:not(.guided--one) .rule-notes { text-align: left; }
+  .guided:not(.guided--solo) .guided__fields > label, .guided:not(.guided--solo) .guided__fields > .ui-picker { flex-grow: 0; }
+  .guided:not(.guided--solo) .guided__seg { margin-inline: auto; }
+  .guided:not(.guided--solo) .perleg { justify-content: center; }
+  .guided:not(.guided--solo) .guided__fields label, .guided:not(.guided--solo) .perleg, .guided:not(.guided--solo) .rule-notes { text-align: left; }
   /* nothing drawn yet (How many legs?): the question stands alone in the middle, its answers in one row */
+  .guided--solo .guided__body { grid-template-columns: minmax(0, 1fr); }
   .guided--solo .guided__question { width: 100%; max-width: 1040px; justify-self: center; margin-top: 3vh; }
   .guided--solo .guided__q { text-align: center; margin-bottom: 20px; }
   .guided--solo .guided__choices[data-count="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } /* beats the inline --cols */
@@ -331,6 +327,7 @@
 /* Full screen: the sling's tag takes the whole window, tag strip across the top and the drawing filling the rest. Screen only. */
 @media screen {
   .has-full, .has-full body { overflow: hidden; }
+  .has-full { scrollbar-gutter: auto; } /* nothing scrolls behind it, so the tag covers the whole window */
   .ui-tag.is-full {
     position: fixed; inset: 0; z-index: 40; height: auto; border: 0; border-radius: 0;
     display: flex; flex-direction: column;

@@ -579,7 +579,8 @@ describe("Printing", () => {
     expect(printed).toEqual([[1, 1]]);
     await user.click(screen.getByRole("button", { name: "Version history" }));
     expect(await screen.findByText(/^Printed 25 Nov/)).toBeTruthy();
-    // nothing changed yet: no note
+    // nothing changed yet: the note says the paper is right
+    expect(screen.getByText("Version 1 is printed, and the paper is up to date.")).toBeTruthy();
     expect(screen.queryByText(/was printed/)).toBeNull();
   });
 
@@ -587,8 +588,11 @@ describe("Printing", () => {
     const user = userEvent.setup();
     fws.set(1, { ...fws.get(1)!, versions: [{ version: 1, savedAt: "2026-11-30T10:00:00Z", note: "Created", printedAt: "2026-11-30T10:05:00Z" }] });
     start("/fw/1");
+    // the same line is there before the first edit, so nothing under it moves when it turns into the reminder
+    const line = (await screen.findByText("Version 1 is printed, and the paper is up to date.")).closest("p");
     await user.click(await screen.findByRole("button", { name: /09\/0974/, expanded: false }));
     await user.type(screen.getByDisplayValue("Altech"), " Pte");
+    expect(screen.getByText(/^Version 1 was printed/).closest("p")).toBe(line);
     expect(screen.getByText("Version 1 was printed. After saving, print again and replace the paper in the workshop.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(false);
 
@@ -821,6 +825,7 @@ describe("Slings that aren't finished, at Print", () => {
     await user.click(await screen.findByRole("button", { name: /09\/0974/, expanded: false }));
     await user.type(screen.getByDisplayValue("Altech"), " Pte");
     expect(note()).toBeUndefined();
+    expect(document.querySelectorAll(".printed-note")).toHaveLength(1); // its room is kept, so the sling doesn't move up
     printEvent("beforeprint");
     expect(note()).toBe("Sling B isn't finished, so its drawing won't print.");
     printEvent("afterprint");

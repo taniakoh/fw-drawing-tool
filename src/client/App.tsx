@@ -414,7 +414,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     <main className="page editor">
       {actionError && <p className="ui-note ui-note--warn action-error no-print" role="alert"><Icon name="warn" /><span>{actionError}</span></p>}
       {fw && <PrintedNote fw={fw} dirty={dirty} />}
-      {((fw && !dirty) || printTried) && <UnfinishedNote slings={data.slings} />}
+      <UnfinishedNote slings={data.slings} quiet={(!fw || dirty) && !printTried} keepRoom={!!fw && dirty && unfinishedSlings(fw.data.slings).length > 0} />
       <div className="layout no-print">
         <section className="sheet">
           <div className="body">
@@ -461,7 +461,8 @@ const SlingSlot = memo(function SlingSlot({ i, sling, active, onDraft, onField, 
 });
 
 /** The paper in the workshop is out of date: the printed version is being changed, or a newer version was saved
- *  since. A reminder only: it never blocks saving or printing. */
+ *  since. A reminder only: it never blocks saving or printing. While the paper is right it says that instead, in the
+ *  same place, so the first edit changes the line and doesn't push the sling down. */
 export function PrintedNote({ fw, dirty }: { fw: FwDetail; dirty: boolean }) {
   const last = fw.versions.find((v) => v.printedAt);
   if (!last) return null;
@@ -470,15 +471,15 @@ export function PrintedNote({ fw, dirty }: { fw: FwDetail; dirty: boolean }) {
     : last.version < fw.currentVersion
       ? `Version ${last.version} was printed. Print version ${fw.currentVersion} and replace the paper in the workshop.`
       : null;
-  if (!text) return null;
-  return <p className="ui-note ui-note--warn printed-note no-print" role="status"><Icon name="print" /><span>{text}</span></p>;
+  return <p className={`ui-note ${text ? "ui-note--warn" : "ui-note--suggest"} printed-note no-print`} role="status"><Icon name="print" /><span>{text ?? `Version ${last.version} is printed, and the paper is up to date.`}</span></p>;
 }
 
 /** Under Print: the slings whose drawing the printed page leaves out. It shows once the FW is saved, when Print can be
- *  used, or after a Ctrl+P. A reminder only: it never blocks printing, and never prints. */
-function UnfinishedNote({ slings }: { slings: FwData["slings"] }) {
+ *  used, or after a Ctrl+P. A reminder only: it never blocks printing, and never prints. `quiet`: say nothing for now;
+ *  `keepRoom`: it was showing before the first edit, so leave its line empty rather than move the sling up. */
+function UnfinishedNote({ slings, quiet, keepRoom }: { slings: FwData["slings"]; quiet: boolean; keepRoom: boolean }) {
   const names = unfinishedSlings(slings).map(slingLetter);
-  if (!names.length) return null;
+  if (quiet || !names.length) return keepRoom ? <p className="ui-note printed-note no-print" style={{ visibility: "hidden" }} aria-hidden="true"><Icon name="warn" /></p> : null;
   const text = names.length === 1
     ? `Sling ${names[0]} isn't finished, so its drawing won't print.`
     : `Slings ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} aren't finished, so their drawings won't print.`;
