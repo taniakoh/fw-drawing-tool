@@ -305,10 +305,8 @@
   .cust__check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
   .cust__check input { width: 20px; height: 20px; margin: 0; }
   .cust__details > .ui-btn { justify-self: start; }
-  /* the length with − and + beside its field, and the Move buttons: what a drag does, without dragging (#100) */
+  /* the length with − and + beside its field: what a drag does, without dragging (#100) */
   .cust__len { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: end; }
-  .cust__move { display: flex; align-items: center; gap: 6px; }
-  .cust__move > span { margin-right: auto; font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .cust__fixed { margin: 0; font-size: var(--t-label); color: var(--cc-ink-2); }
   .cust__details .ui-picker { min-width: 0; }
 
@@ -322,7 +320,7 @@
     .cust, .cust--details { grid-template-columns: 180px minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
     .cust__parts { grid-row: 1 / span 3; }
     .cust__details { grid-column: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-    .cust__details > :is(.cust__title, .cust__move, .cust__fixed, .cust__len, .cust__end, .ui-btn) { grid-column: 1 / -1; }
+    .cust__details > :is(.cust__title, .cust__fixed, .cust__len, .cust__end, .ui-btn) { grid-column: 1 / -1; }
     /* the delete button takes the cell beside a last lone field, when there is one */
     .cust__details > .ui-btn--danger { grid-column: auto; align-self: end; }
     .cust__end { grid-template-columns: subgrid; }

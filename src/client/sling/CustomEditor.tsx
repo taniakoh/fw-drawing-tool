@@ -3,7 +3,7 @@
 // With the keyboard, pressing a part places it in a sensible spot (or on the selected leg end).
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  addLeg, addNode, CANVAS, canMove, defaultSpot, dragLength, dragPart, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, legsShrunk, MOVE_STEP, nudgePart, partUnder, stepLength,
+  addLeg, addNode, CANVAS, canMove, defaultSpot, inside, nodeAt, dragLength, dragPart, endAt, exists, fitView, LENGTH_BIG_STEP, LENGTH_STEP, legsShrunk, MOVE_STEP, nudgePart, partUnder, stepLength,
   legAt, nudgeLength, putClutch, putFitting, putTerm, remove, ropeForAll, ropeOnLeg, setEnd, setLengths, updateLeg, WHOLE, atIn, atOut, clampView, resizeView, widenView, zoomPercent, zoomTo, zoomView,
   type LengthHandle, type Point, type Room, type Target, type View,
 } from "../../shared/custom";
@@ -78,6 +78,8 @@ type Carry = { tool: Tool; label: string; glyph: React.ReactNode; going: boolean
 type Hot =
   | { t: "end"; id: string; which: "a" | "b"; at: Point }
   | { t: "leg"; id: string; a: Point; b: Point }
+  /** A new leg over a masterlink: it will hang there. */
+  | { t: "node"; at: Point }
   /** It can't go here: why, and the leg end or leg it was over, if any. */
   | { t: "no"; why: string; at?: Point }
   | null;
@@ -135,11 +137,11 @@ const TermWithRope = ({ kind }: { kind: TermKind }) => (
   <g><line x1={-TERM_LEN[kind] - ROPE_STUB} y1={0} x2={-TERM_LEN[kind]} y2={0} className="pd-rope" /><TermGlyph kind={kind} /></g>
 );
 
-/** A carried part as it will be drawn, at the drawing's scale, its top (or the leg end it goes on) at 0,0. */
-function CarryGlyph({ tool }: { tool: Tool }) {
+/** A carried part as it will be drawn, at the drawing's scale, its top (or the leg end it goes on) at 0,0. `hang`: where a leg's bottom is from its top. */
+function CarryGlyph({ tool, hang }: { tool: Tool; hang: Point }) {
   switch (tool.t) {
     case "node": return <NodeGlyph node={MASTERLINK(tool.kind)} />;
-    case "leg": return <line x1={0} y1={0} x2={0} y2={LEG_DROP} className={tool.material === "wire" ? "pd-rope" : undefined} />;
+    case "leg": return <line x1={0} y1={0} x2={hang.x} y2={hang.y} className={tool.material === "wire" ? "pd-rope" : undefined} />;
     // rope ends and fittings point down, as on a bottom end
     case "term": return <g transform="rotate(90)"><TermWithRope kind={tool.kind} /></g>;
     case "fit": return <g transform="rotate(90)"><FittingGlyph kind={tool.kind} /></g>;
@@ -203,7 +205,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   /** While a part is held, the details panel waits: opening it would narrow the drawing under the pointer. */
   const [holding, setHolding] = useState(false);
   /** A part held: what a drag moves, what a click selects, and the drawing when it was taken hold of. */
-  const drag = useRef<{ target: Target; click: Target; start: Graph; hold: Hold; group: string } | null>(null);
+  const drag = useRef<{ target: Target; click: Target; start: Graph; hold: Hold; grab?: Point; group: string } | null>(null);
   /** The leg end a drag is moving, its leg's length shown beside it as it goes. */
   const [pulling, setPulling] = useState<{ id: string; which: "a" | "b" } | null>(null);
   const drags = useRef(0);
@@ -454,7 +456,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     const own = onLeg && selected && selected.type !== "node" && click.id !== selected.id ? partUnder(g, pt(e), selected.id, OWN_REACH) : null;
     if (!own) setSel(click);
     setHolding(true);
-    drag.current = { target: own ?? click, click, start: g, hold: holdAt(e), group: `drag${++drags.current}` };
+    drag.current = { target: own ?? click, click, start: g, hold: holdAt(e), grab: at(e), group: `drag${++drags.current}` };
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
   const onDown = (e: RPointerEvent) => {
@@ -555,7 +557,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       // its length beside the end that moves, unchanged
       else if (l) setPulling({ id: l.id, which: "node" in l.b || (t.type === "end" && t.which === "a" && !("node" in l.a)) ? "a" : "b" });
     }
-    dragTo(() => dragPart(d.start, t, by, p));
+    dragTo(() => dragPart(d.start, t, by, p, d.grab));
   };
   /** A length arrow let go of, by the pointer or by the browser (the pointer taken away): the length stays where it got to, the sling redrawn to scale. */
   const endLength = () => {
@@ -603,9 +605,11 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     setPulling(null);
     if (d?.hold.moved) endDrag(d);
   };
+  /** Where the bottom of a leg dropped at a point goes. */
+  const legBottom = (p: Point): Point => ({ x: p.x, y: Math.min(CANVAS.height - 40, p.y + LEG_DROP) });
   /** Dropping a part on the drawing. A dropped leg hangs straight down from where it was dropped. */
   const drop = (t: Tool, p: Point) => {
-    if (t.t === "leg") place(t, p, { x: p.x, y: Math.min(CANVAS.height - 40, p.y + LEG_DROP) });
+    if (t.t === "leg") place(t, p, legBottom(p));
     else place(t, p);
     setTool(null);
   };
@@ -623,7 +627,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const chipRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<SVGGElement>(null);
   /** The last pointer position, on screen and in the drawing, so a render puts the ghost where the moves left it. */
-  const carryAt = useRef<{ client: Point; p: Point }>({ client: { x: 0, y: 0 }, p: { x: 0, y: 0 } });
+  const carryAt = useRef<{ client: Point; p: Point; hang: Point }>({ client: { x: 0, y: 0 }, p: { x: 0, y: 0 }, hang: { x: 0, y: LEG_DROP } });
   /** A drag on a part ends in a click on it when let go over it: that click is not a pick. */
   const noClick = useRef(false);
   const hotKey = useRef("");
@@ -650,7 +654,23 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
       if (why) return { t: "no", why };
       return { t: "leg", id: leg.id, a: anchorPoint(g, leg.a), b: anchorPoint(g, leg.b) };
     }
+    if (t.t === "leg") {
+      const n = nodeAt(g, inside(p, "end"));
+      if (n) return { t: "node", at: { x: n.x, y: n.y } };
+    }
     return null;
+  };
+  /** Where a carried part is drawn: exactly where it would land, so letting go moves nothing. */
+  const landing = (t: Tool, h: Hot, p: Point): { p: Point; hang: Point } => {
+    const straight = { x: 0, y: LEG_DROP };
+    if (h?.t === "end") return { p: h.at, hang: straight };
+    if (t.t === "node") return { p: inside(p, "node"), hang: straight };
+    if (t.t === "leg") {
+      const r = addLeg(g, t.material, p, legBottom(p));
+      const l = r.graph.legs.at(-1)!, a = anchorPoint(r.graph, l.a), b = anchorPoint(r.graph, l.b);
+      return { p: a, hang: { x: b.x - a.x, y: b.y - a.y } };
+    }
+    return { p, hang: straight };
   };
   /** Every leg end or leg a carried part can go on, lit faintly from the moment it is taken: where it can go, at a glance. */
   const targetsFor = (t: Tool): { ends: Point[]; legs: { a: Point; b: Point }[] } => {
@@ -663,19 +683,23 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     }
     return { ends: [], legs: [] };
   };
-  /** Move the ghost to the pointer: 1:1, no easing. */
+  /** Move the ghost with the pointer: no easing. */
   const follow = (t: Tool, x: number, y: number) => {
     const p = pt({ clientX: x, clientY: y });
-    carryAt.current = { client: { x, y }, p };
-    const inside = overDrawing(x, y);
+    const within = overDrawing(x, y);
     const chip = chipRef.current;
-    if (chip) { chip.style.transform = `translate(${x}px, ${y}px)`; chip.style.opacity = inside ? "0" : "1"; }
-    setOver(inside);
-    const h = inside ? hotFor(t, p) : null;
+    if (chip) { chip.style.transform = `translate(${x}px, ${y}px)`; chip.style.opacity = within ? "0" : "1"; }
+    setOver(within);
+    const h = within ? hotFor(t, p) : null;
     // on a leg end it can go on, the part snaps to it: it shows where it will land
-    const to = h?.t === "end" ? h.at : p;
-    carryAt.current.p = to;
-    ghostRef.current?.setAttribute("transform", `translate(${to.x} ${to.y})`);
+    const to = landing(t, h, p);
+    carryAt.current = { client: { x, y }, ...to };
+    ghostRef.current?.setAttribute("transform", `translate(${to.p.x} ${to.p.y})`);
+    if (t.t === "leg") {
+      const line = ghostRef.current?.querySelector(".pd-carry__part line");
+      line?.setAttribute("x2", String(to.hang.x));
+      line?.setAttribute("y2", String(to.hang.y));
+    }
     const key = JSON.stringify(h);
     if (key !== hotKey.current) { hotKey.current = key; setHot(h); }
   };
@@ -760,7 +784,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
     onCarry: onCarry(t, label, glyph),
   });
 
-  /** The selected part moved without dragging, by a Move button or an arrow key. A run of them is one step to undo. */
+  /** The selected part moved without dragging, by an arrow key. A run of them is one step to undo. */
   const nudge = (way: "left" | "right" | "up" | "down") => {
     if (!selected) return;
     const n = MOVE_STEP;
@@ -822,18 +846,8 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
   const panelEdit = (field: string) => (next: Graph) => edit(next, `panel:${JSON.stringify(details)}:${field}`);
   /** A length changed in the details panel: only this leg is redrawn. */
   const setLength = (l: Leg, metres: number) => editLength(toScale(g, setLengths(g, [l.id], metres)), `panel:${JSON.stringify(details)}:length`);
-  /** Moving the selected part without dragging it, near the top of its details. */
-  const moveRow = moves ? (
-    <div className="cust__move" role="group" aria-label="Move">
-      <span aria-hidden="true">Move</span>
-      <IconButton icon="left" label="Move left" title="Move left (←)" onClick={() => nudge("left")} />
-      <IconButton icon="right" label="Move right" title="Move right (→)" onClick={() => nudge("right")} />
-      {moves === "any" && (<>
-        <IconButton icon="up" label="Move up" title="Move up (↑)" onClick={() => nudge("up")} />
-        <IconButton icon="down" label="Move down" title="Move down (↓)" onClick={() => nudge("down")} />
-      </>)}
-    </div>
-  ) : <p className="cust__fixed">This leg hangs between two masterlinks. Move a masterlink to move it.</p>;
+  /** Why a leg between two masterlinks won't move, near the top of its details. */
+  const fixedNote = moves ? null : <p className="cust__fixed">This leg hangs between two masterlinks. Move a masterlink to move it.</p>;
   const { lists } = usePartLists();
   const setNode = (field: "kind" | "size" | "code", patch: Partial<{ kind: NodeKind; size: string; code: string; notStock: boolean }>) =>
     node && panelEdit(field)({ ...g, nodes: g.nodes.map((n) => {
@@ -917,10 +931,11 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           })()}
           {carry && over && (<>
             {hot?.t === "end" && <circle cx={hot.at.x} cy={hot.at.y} r={24} className="pd-drop-target" />}
+            {hot?.t === "node" && <circle cx={hot.at.x} cy={hot.at.y} r={46} className="pd-drop-target" />}
             {hot?.t === "leg" && <line x1={hot.a.x} y1={hot.a.y} x2={hot.b.x} y2={hot.b.y} className="pd-drop-target pd-drop-target--leg" />}
             {hot?.t === "no" && hot.at && <circle cx={hot.at.x} cy={hot.at.y} r={24} className="pd-drop-target is-no" />}
             <g ref={ghostRef} transform={`translate(${carryAt.current.p.x} ${carryAt.current.p.y})`} className={`pd-carry${hot?.t === "no" ? " is-no" : ""}`}>
-              <g className="pd-carry__part"><CarryGlyph tool={carry.tool} /></g>
+              <g className="pd-carry__part"><CarryGlyph tool={carry.tool} hang={carryAt.current.hang} /></g>
               {/* why it can't go here, beside the pointer */}
               {hot?.t === "no" && <text x={30} y={-26} className="pd-carry__why">{hot.why}</text>}
             </g>
@@ -942,7 +957,6 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           <IconButton icon="close" label="Close" title="Close (Esc)" className="ui-iconbtn cust__close" onClick={() => setSel(null)} />
           {node && (<>
             <h3 className="cust__title">{NODE_LABEL[node.kind]}</h3>
-            {moveRow}
             <label>Kind
               <select value={node.kind} onChange={(e) => {
                 const kind = e.target.value as NodeKind;
@@ -966,7 +980,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
               <IconButton icon="minus" label="0.1 m shorter" disabled={!(leg.length > LENGTH_STEP)} onClick={() => setLength(leg, stepLength(leg.length, -LENGTH_NUDGE))} />
               <IconButton icon="plus" label="0.1 m longer" onClick={() => setLength(leg, stepLength(leg.length, LENGTH_NUDGE))} />
             </div>
-            {moveRow}
+            {fixedNote}
             {/* chain takes no rope ends; a clipped eye's clips follow the rope */}
             <RopeFields rope={leg.rope} onChange={(r) => panelEdit("rope")(updateLeg(g, leg.id, (l) => ropeOnLeg(l, r, lists)))} />
             {g.legs.length > 1 && <Button onClick={() => done(toScale(g, ropeForAll(g, leg.id, lists)), details, `Every ${leg.rope.material === "chain" ? "chain" : "wire rope"} leg now uses this ${leg.rope.material === "chain" ? "chain" : "rope"}.`)}>Use this {leg.rope.material === "chain" ? "chain" : "rope"} for all legs</Button>}
@@ -981,7 +995,7 @@ export function CustomEditor({ graph, onGraph, label, active, full = false, onSt
           </>)}
           {leg && details.type === "end" && (<>
             <h3 className="cust__title">Leg {legNo}, {details.which === "a" ? "top" : "bottom"} end</h3>
-            {moveRow}
+            {fixedNote}
             <EndFields e={details.which === "a" ? leg.endA : leg.endB} rope={leg.rope} chainSize={leg.rope.material === "chain" ? leg.rope.size : undefined}
               onChange={(x) => panelEdit("end")(setEnd(g, leg.id, details.which, () => x))} />
           </>)}

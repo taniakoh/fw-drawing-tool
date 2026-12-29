@@ -837,16 +837,13 @@ describe("dragging in Custom only moves (#100)", () => {
     expect(graph().legs.filter((_, i) => i !== 1)).toEqual(others);
   });
 
-  it("moves a leg with the Move buttons and the arrow keys, a run being one step to undo", async () => {
+  it("moves a leg with the arrow keys, a run being one step to undo", async () => {
     const user = await open();
     const before = graph(), x = bottom(2).x, y = bottom(2).y;
     drag(chain(2), []);
-    const move = within(details()!).getByRole("group", { name: "Move" });
-    // a leg on a masterlink only swings
-    expect(within(move).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Move left", "Move right"]);
-    await user.click(within(move).getByRole("button", { name: "Move right" }));
-    await user.click(within(move).getByRole("button", { name: "Move right" }));
+    await user.keyboard("{ArrowRight}{ArrowRight}");
     expect(bottom(2)).toEqual({ x: x + 20, y });
+    // a leg on a masterlink only swings: up and down do nothing
     await user.keyboard("{ArrowLeft}{ArrowUp}{ArrowDown}");
     expect(bottom(2)).toEqual({ x: x + 10, y });
     expect(lengths()).toEqual(LENGTHS);
@@ -916,7 +913,7 @@ describe("dragging in Custom only moves (#100)", () => {
       press(365, 355); // leg 3's hook
       expect(within(details()!).getByRole("heading", { name: "Leg 3, bottom end" })).toBeTruthy();
       press(326, 146, [370, 146]); // nearer leg 4, but leg 3 is selected
-      expect(bottom(2).x).toBe(x3 + 40);
+      expect(bottom(2).x).toBe(x3 + 100); // held near its top, the bottom swings further than the hand
       expect(bottom(3).x).toBe(x4);
       press(328, 146);
       expect(within(details()!).getByRole("heading", { name: "Leg 4, top end" })).toBeTruthy();

@@ -364,6 +364,17 @@ describe("Dragging moves, and never changes a length (#100)", () => {
     expect(dragPart(g, leg("l3"), { x: 0, y: 30 })).toBe(g);
   });
 
+  it("keeps the spot a hanging leg was taken hold of under the pointer", () => {
+    const g = client(), a = tip(g, "l3", "a"), b = tip(g, "l3");
+    const spot = (r: Graph, k: number) => { const p = tip(r, "l3", "a"), q = tip(r, "l3"); return p.x + (q.x - p.x) * k; };
+    for (const k of [0.5, 0.75, 1]) {
+      const grab = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+      expect(Math.abs(spot(dragPart(g, leg("l3"), { x: 30, y: 0 }, undefined, grab), k) - grab.x - 30)).toBeLessThanOrEqual(0.25);
+    }
+    // held right at the top, the bottom isn't flung out: at most two and a half times the hand's move
+    expect(tip(dragPart(g, leg("l3"), { x: 20, y: 0 }, undefined, a), "l3").x).toBe(b.x + 50);
+  });
+
   it("stops a leg at the edge of the drawing area", () => {
     const g = client(), was = tip(g, "l3");
     expect(tip(dragPart(g, leg("l3"), { x: 900, y: 0 }), "l3")).toEqual({ x: CANVAS.width - 48, y: was.y });
@@ -382,10 +393,13 @@ describe("Dragging moves, and never changes a length (#100)", () => {
     const g = layout(SAMPLE_SPECS.altechA); // bottoms at 105, 235, 365, 495
     const swung = (by: number, id = "l2") => tip(dragPart(g, leg(id), { x: by, y: 0 }), id).x;
     expect(swung(24)).toBe(259);
-    expect(swung(-3)).toBe(235); // mirrors leg 3 about the masterlink
-    expect(swung(4)).toBe(235);
+    // where it already hangs it doesn't catch: it sets off with the hand, with no sticking and no jump
+    expect(swung(-3)).toBe(232);
+    expect(swung(4)).toBe(239);
     // between legs 2 and 3
     expect(swung(-192, "l4")).toBe(300);
+    // drawn in and let go smoothly: no small move of the hand makes the leg jump
+    for (let by = -230; by < -150; by += 0.5) expect(Math.abs(swung(by + 0.5, "l4") - swung(by, "l4"))).toBeLessThanOrEqual(1);
     // the arrow keys and buttons go where they are told
     expect(tip(nudgePart(g, leg("l2"), { x: 4, y: 0 }), "l2").x).toBe(239);
     // a leg on its own catches straight down
