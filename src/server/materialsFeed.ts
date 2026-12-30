@@ -20,7 +20,7 @@ export const MATERIAL_COLUMNS: Column[] = [
   { name: "FW date", width: 12, kind: "date" },
   { name: "FW", width: 9 },
   { name: "Version", width: 8, kind: "number" },
-  { name: "Updated at", width: 17, kind: "moment" },
+  { name: "Last refreshed", width: 17, kind: "moment" },
 ];
 
 const TYPED_ONLY = "Typed line only: no materials listed";
@@ -36,6 +36,16 @@ function flagOf(m: MaterialItem, { drawing, quantity }: SlingDraft): string {
   return flags.charAt(0).toUpperCase() + flags.slice(1);
 }
 
+/** The sling's flag, with any date on its FW that is filled in but can't be right: its cell is blank, so the flag says why. */
+function withDates(flag: string, { date, requiredBy }: FwData): string {
+  const wrong = [
+    requiredBy && excelDay(requiredBy) === null && "check Required by date",
+    date && excelDay(date) === null && "check FW date",
+  ].filter(Boolean);
+  const all = [flag, ...wrong].filter(Boolean).join(", ");
+  return all.charAt(0).toUpperCase() + all.slice(1);
+}
+
 /** What to list for a sling: nothing until Guided is finished. A Custom drawing counts as it stands, even before it has a leg. */
 const itemsOf = ({ drawing: d, quantity }: SlingDraft): MaterialItem[] =>
   d && (d.source !== "guided" || d.finished) ? materialItems(d.graph, quantity) : [];
@@ -46,7 +56,7 @@ const itemsOf = ({ drawing: d, quantity }: SlingDraft): MaterialItem[] =>
  * if the server can't be reached the old rows stay in Excel, and only that shows their age.
  */
 export function materialRows(db: Db, now = new Date()): Cell[][] {
-  const updatedAt = excelMoment(now);
+  const refreshedAt = excelMoment(now);
   const saved = db
     .select({ id: fws.id, version: fws.currentVersion, doNo: fws.doNo, customer: fws.customer, data: fwVersions.data })
     .from(fws)
@@ -58,7 +68,7 @@ export function materialRows(db: Db, now = new Date()): Cell[][] {
     const row = (data: Partial<FwData>, sling: string, flag: string, m?: MaterialItem): Cell[] => [
       excelDay(data.requiredBy), excelTime(data.requiredTime), f.doNo, f.customer, sling,
       m?.name ?? "", m?.size ?? "", m?.amount ?? null, m?.unit ?? "", flag,
-      excelDay(data.date), `FW-${f.id}`, f.version, updatedAt,
+      excelDay(data.date), `FW-${f.id}`, f.version, refreshedAt,
     ];
     try {
       const data = JSON.parse(f.data) as FwData;
@@ -67,9 +77,9 @@ export function materialRows(db: Db, now = new Date()): Cell[][] {
         if (!items.length) {
           // a sling that is only typed words, such as a tag-only job, is complete without a drawing
           const typed = !s.drawing && s.description.trim() !== "";
-          return [row(data, slingLetter(i), typed ? TYPED_ONLY : "No finished drawing")];
+          return [row(data, slingLetter(i), withDates(typed ? TYPED_ONLY : "No finished drawing", data))];
         }
-        return items.map((m) => row(data, slingLetter(i), flagOf(m, s), m));
+        return items.map((m) => row(data, slingLetter(i), withDates(flagOf(m, s), data), m));
       });
     } catch {
       return [row({}, "", "This FW can't be read: its materials are missing here")];
@@ -107,13 +117,14 @@ export const materialsWorkbook = (rows: Cell[][], url: string) => linkedWorkbook
     { title: "Materials of every saved FW" },
     `The Materials sheet is linked to the FW tool at ${url}. It shows each FW's latest saved version.`,
     `It updates when you open this file, every ${REFRESH_MINUTES} minutes while it is open, and when you click Data > Refresh All.`,
-    "The Updated at column says when the rows were last pulled. If that is long ago, the updates have stopped and the rows may be old.",
+    "The Last refreshed column says when this file last got its rows from the FW tool, not when an FW was changed. If that is long ago, the updates have stopped and the rows may be old.",
     "A shaded row has something to check first: the Flag column says what. A darker line shows where the next FW starts.",
     "",
     { title: "How to find something" },
     "1. Open the Materials sheet: click its name at the bottom of the window.",
-    "2. Hold Ctrl and press F. Type a D/O No., customer, item or size, then click Find All.",
-    "3. Click a line in the results to go to that row.",
+    "2. If you are showing only some rows, bring every row back first (step 3 of the next list). Find doesn't look in hidden rows.",
+    "3. Hold Ctrl and press F. Type a D/O No., customer, item or size, then click Find All.",
+    "4. Click a line in the results to go to that row.",
     "",
     { title: "How to show only one customer" },
     "1. On the Materials sheet, click any cell in the table. Hold Ctrl and Shift and press L. A small arrow appears on each heading.",

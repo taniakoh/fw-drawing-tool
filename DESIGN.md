@@ -206,7 +206,7 @@ C&C's website blues on a cool near-white, with amber reserved for checks and gre
 - **Focus Halo** (focus-halo): input focus ring and text selection.
 
 ### Tertiary (status)
-- **Check Amber** (cc-warn-bg / cc-warn-ink): Check notes only, always with the triangle icon and the word "Check".
+- **Check Amber** (cc-warn-bg / cc-warn-ink): Check notes only, always with the triangle icon and the word "Check". The Linked Excel is the one exception: its sheet shades rows to check in this amber, with the reason in words under Flag, and its headings are C&C Blue.
 - **Done Green** (cc-ok / ok-wash): the tick + "Drawn" on a finished sling and its strip card and "· current" in version history. Recommended-choice hints ("usual for 4 legs") also use it.
 - **Staging Yellow** (staging / staging-ink): the "Staging · made-up data" pill in the bar, nowhere else.
 

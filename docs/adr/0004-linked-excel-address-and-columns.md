@@ -2,9 +2,9 @@
 
 Staff download "Materials in Excel" once and keep it (#97). Each copy holds the address it pulls from, `/api/materials` on the server it was downloaded from, and staff build formulas on its columns. We can't reach those copies to change them. So we decided:
 
-- **The address stays.** `/api/materials` keeps answering with one plain HTML table, whatever else changes in the API.
-- **Columns are only added, at the end.** None is renamed, moved or removed. The order was settled on 30 Dec 2026, before C&C had any copies: when it is needed and for whom first, the FW number and version last.
-- **The look comes from the page.** Heading colour, shading and lines are sent with the rows, so they can change without a new download. Column widths and the About sheet are in the file and can't.
+- **The address stays.** `/api/materials` keeps answering with one HTML table, nothing else on the page, whatever else changes in the API.
+- **Columns are only added, at the end.** None is renamed, moved or removed. The order was settled on 30 Dec 2026, on the understanding that C&C had no copies yet: when it is needed and for whom first; the FW number, version and "Last refreshed" at the end.
+- **The look comes from the page.** Heading colour, shading and lines are sent with the rows, so they can change without a new download. Their meaning can't: the About sheet in every copy says that shading means something to check and a darker line means the next FW. Column widths are in the file too.
 - **The link names a computer, never `localhost`.** A file downloaded on the server itself gets the server's computer name, so it also works for whoever it is passed to.
 
 ## Considered options

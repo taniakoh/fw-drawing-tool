@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import type { Page } from "@playwright/test";
-import { expect, SAMPLE, save, setCustomer, test } from "./support/app";
+import { bar, expect, SAMPLE, save, setCustomer, test } from "./support/app";
 
 /** The files in the workbook. It is a zip that stores its files uncompressed, each after a header with its name and size. */
 function unzip(zip: Buffer) {
@@ -27,7 +27,7 @@ test("Materials in Excel downloads every FW's materials, linked to a page that f
   const files = unzip(await readFile(await file.path()));
 
   const rows = await rowsIn(page, files.get("xl/worksheets/sheet1.xml")!, "application/xml");
-  expect(rows[0]).toEqual(["Required by", "Required time", "D/O No.", "Customer", "Sling", "Item", "Size", "Quantity", "Unit", "Flag", "FW date", "FW", "Version", "Updated at"]);
+  expect(rows[0]).toEqual(["Required by", "Required time", "D/O No.", "Customer", "Sling", "Item", "Size", "Quantity", "Unit", "Flag", "FW date", "FW", "Version", "Last refreshed"]);
   const singmar = rows.filter((r) => r[11] === "FW-1");
   expect(singmar.map((r) => [r[2], r[3], r[4], r[7]])).toEqual([
     ["09/0974", "Singmar", "A", "8"], ["09/0974", "Singmar", "A", "4"], ["09/0974", "Singmar", "A", "4"],
@@ -43,7 +43,7 @@ test("Materials in Excel downloads every FW's materials, linked to a page that f
     expect(res.status()).toBe(200);
     return rowsIn(page, await res.text(), "text/html");
   };
-  // "Updated at", the last column, moves on with the clock
+  // "Last refreshed", the last column, moves on with the clock
   const settled = (all: string[][]) => all.map((r) => r.slice(0, -1));
   const pulled = await refresh();
   expect(settled(pulled)).toEqual(settled(rows));
@@ -52,10 +52,23 @@ test("Materials in Excel downloads every FW's materials, linked to a page that f
 
   await page.goto(`/fw/${SAMPLE.singmar}`);
   await setCustomer(page, "Singmar Test Yard");
+  const keyDue = async (day: string, time: string) => {
+    await bar(page).getByRole("button", { name: /Singmar Test Yard/ }).click();
+    await page.getByLabel("Required by date").fill(day);
+    await page.getByLabel("Required by time").fill(time);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+  };
+  await keyDue("2026-09-21", "15:45");
   await page.getByRole("region", { name: "Materials" }).getByLabel("Quantity").getByRole("spinbutton").fill("5");
   await save(page, 2);
   const after = (await refresh()).filter((r) => r[11] === "FW-1");
   expect(after).toHaveLength(3);
   for (const r of after) expect([r[12], r[2], r[3]]).toEqual(["2", "09/0974", "Singmar Test Yard"]);
   expect(after.map((r) => r[7])).toEqual(["20", "10", "10"]); // 5 lengths now, not 2
+  for (const r of after) expect([r[0], r[1], r[9]]).toEqual(["46286", "0.65625", ""]);
+
+  // a year typed as "26": no date Excel can show, so the row says to check it
+  await keyDue("0026-09-21", "15:45");
+  await save(page, 3);
+  for (const r of (await refresh()).filter((x) => x[11] === "FW-1")) expect([r[0], r[9]]).toEqual(["", "Check Required by date"]);
 });

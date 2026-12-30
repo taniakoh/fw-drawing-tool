@@ -91,13 +91,13 @@ A remark the tool makes on a sling as it is drawn: a **Check** (something looks 
 The words above a sling's drawing on the printed FW: the kind of sling, read off all the legs of its drawing (e.g. "2-legged chain sling", "2-legged wire rope and chain sling").
 
 **Printed line**:
-The line of words kept with a sling. Guided writes one when it finishes, and that wording stays on screen ("Line, not printed") and goes when its drawing is cleared. It prints under the Heading only once the requestor has put it in their own words, or when there is no drawing to print: none yet, or Guided still unfinished. A Custom drawing prints as it stands, once it has a leg; if its legs are all deleted, Guided's wording stays off the paper too.
+The line of words kept with a sling. Guided writes one when it finishes, and that wording stays on screen ("Line, not printed") and goes when its drawing is cleared. It prints under the Heading only once the requestor has put it in their own words, or when there is no drawing to print: none yet, or Guided still unfinished. A Custom drawing prints as it stands, once it has a leg; if its legs are all deleted, Guided's wording stays off the paper too. A sling with no drawing, only these words, is flagged "Typed line only" in the Linked Excel.
 
 **Materials list**:
 What the workshop must draw from stock to build an FW: wire rope or chain by size and length, and fittings by type, size and quantity. Shown on screen and in the Linked Excel, not on the printed FW.
 
 **Linked Excel**:
-An Excel file staff download once ("Materials in Excel" on the FW list) that pulls the Materials list of every saved FW's latest version from the tool, a row per item of each Sling. It updates itself; anything typed over its rows is lost, so notes and formulas go on staff's own sheets, and formulas look rows up by FW number because rows move. A Guided drawing counts once finished; a Custom drawing counts as it stands, flagged "Drawing not finished" until Done and until it has a leg. A sling that is only typed words has no materials and says "Typed line only". "Updated at" on every row is when the rows were last pulled. Nothing in it changes an FW.
+An Excel file staff download once ("Materials in Excel" on the FW list) that pulls the Materials list of every saved FW's latest version from the tool, a row per item of each Sling. It updates itself; anything typed over its rows is lost, so notes and formulas go on staff's own sheets, and formulas look rows up by FW number because rows move. A Guided drawing counts once finished; a Custom drawing counts as it stands, flagged "Drawing not finished" until Done and until it has a leg. A sling that is only typed words has no materials and says "Typed line only". "Last refreshed" on every row is when the rows were last pulled. Nothing in it changes an FW.
 _Avoid_: export (it isn't a one-off copy)
 
 **Unspecified part**:

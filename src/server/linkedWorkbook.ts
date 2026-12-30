@@ -17,10 +17,14 @@ export const FORMAT: Record<Kind, string> = { text: "@", number: "General", date
 const DAY_MS = 86_400_000;
 /** 1 January 1970 as Excel counts days. */
 const EPOCH = 25_569;
-/** "2026-09-17" as Excel counts days, or null if it isn't a day. */
+/**
+ * "2026-09-17" as Excel counts days, or null if it isn't a day in the 2000s: a date box takes a year typed as "26" for
+ * the year 26, which Excel can't show, and `Date` turns 30 February into 2 March.
+ */
 export function excelDay(day: unknown): number | null {
-  const ms = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(day) : NaN;
-  return Number.isNaN(ms) ? null : ms / DAY_MS + EPOCH;
+  if (typeof day !== "string" || !/^20\d{2}-\d{2}-\d{2}$/.test(day)) return null;
+  const d = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(day) ? d.getTime() / DAY_MS + EPOCH : null;
 }
 /** "14:30" as Excel counts times, a part of a day, or null if it isn't a time. */
 export function excelTime(time: unknown): number | null {
