@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { emptyFw, type FwData, type SlingDraft } from "../shared/fw.js";
 import { layout, materials, SAMPLE_SPECS, type Spec } from "../shared/sling.js";
 import { api } from "./app.js";
-import { MATERIAL_COLUMNS, materialRows } from "./materialsFeed.js";
+import { MATERIAL_COLUMNS, materialRows, rowLooks } from "./materialsFeed.js";
 import { excelDay, excelMoment, excelTime } from "./linkedWorkbook.js";
 import { createFw, deleteFw, openDb, revertFw, saveFw } from "./repo.js";
 import { fwVersions } from "./schema.js";
@@ -32,8 +32,8 @@ describe("the materials of every saved FW (#97)", () => {
     const db = openDb(":memory:");
     createFw(db, fw("09/0974", "Singmar", [drawn(singmar, "2 lengths")]));
     // a new column goes at the end; nothing here moves
-    expect(MATERIAL_COLUMNS.map((c) => c.name).slice(0, 14)).toEqual(["FW", "Version", "D/O No.", "Customer", "Sling", "Item", "Size", "Quantity", "Unit", "Flag", "FW date", "Required by", "Required time", "Updated at"]);
-    expect(materialRows(db)[0]!.slice(0, 10)).toEqual(["FW-1", 1, "09/0974", "Singmar", "A", "Wire rope (6x24 FC galv)", "20mm", 8, "m", ""]);
+    expect(MATERIAL_COLUMNS.map((c) => c.name).slice(0, 14)).toEqual(["Required by", "Required time", "D/O No.", "Customer", "Sling", "Item", "Size", "Quantity", "Unit", "Flag", "FW date", "FW", "Version", "Updated at"]);
+    expect(materialRows(db, NOW)[0]!.slice(0, 14)).toEqual([null, null, "09/0974", "Singmar", "A", "Wire rope (6x24 FC galv)", "20mm", 8, "m", "", 46381, "FW-1", 1, 46386.5]);
   });
 
   it("keeps slings apart, with the lines and quantities of the materials list on screen", () => {
@@ -165,6 +165,19 @@ describe("the dates in the linked Excel", () => {
   });
 });
 
+describe("how the rows look", () => {
+  it("shades what needs checking, not a typed-only sling, and marks where each FW starts", () => {
+    const db = openDb(":memory:");
+    createFw(db, fw("1", "X", [{ description: "Tag only", quantity: "1" }, { description: "", quantity: "1" }]));
+    createFw(db, fw("2", "Y", [drawn(singmar, "")]));
+    const plain = { warn: false, first: false };
+    expect(rowLooks(materialRows(db, NOW))).toEqual([
+      { warn: true, first: true }, { warn: true, first: false }, { warn: true, first: false }, // no sling quantity
+      { ...plain, first: true }, { ...plain, warn: true },
+    ]);
+  });
+});
+
 describe("the page and workbook Excel reads", () => {
   const app = () => {
     const db = openDb(":memory:");
@@ -177,10 +190,11 @@ describe("the page and workbook Excel reads", () => {
     expect(res.headers.get("content-type")).toContain("text/html");
     expect(res.headers.get("cache-control")).toBe("no-store");
     const html = await res.text();
-    expect(html).toContain(`<td style='mso-number-format:"\\@"'>11/2208</td>`);
-    expect(html).toContain(`<td style='mso-number-format:"\\@"'>=1+1 &lt;b&gt;A&amp;B&lt;/b&gt;</td>`);
-    expect(html).toContain("<td>8</td>");
-    expect(html).toContain(`<td style='mso-number-format:"dd\\/mm\\/yyyy"'>46381</td>`);
+    const first = "background:#ffffff;border-top:1.0pt solid #59626e";
+    expect(html).toContain(`<td style='mso-number-format:"\\@";${first}'>11/2208</td>`);
+    expect(html).toContain(`<td style='mso-number-format:"\\@";${first}'>=1+1 &lt;b&gt;A&amp;B&lt;/b&gt;</td>`);
+    expect(html).toContain(`<td style='${first}'>8</td>`);
+    expect(html).toContain(`<td style='mso-number-format:"dd\\/mm\\/yyyy";${first}'>46381</td>`);
   });
 
   it("downloads a workbook linked to the address it was opened from, with today's rows in it", async () => {

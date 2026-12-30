@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { crc32 } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { linkedWorkbook, type Cell, type Column } from "./linkedWorkbook.js";
+import { linkedWorkbook, type Cell, type Column, type Look } from "./linkedWorkbook.js";
 
 /** Unpacks a zip the way Excel does: from the index at its end to each file, checking what the two say about it. */
 function unzip(zip: Buffer): Map<string, string> {
@@ -44,8 +44,9 @@ const cellsOf = (doc: Document) => all(doc, "row").map((r) => [...r.children].ma
 
 const columns: Column[] = [{ name: "D/O No.", width: 14 }, { name: "Customer", width: 26 }, { name: "Quantity", width: 10, kind: "number" }];
 const rows: Cell[][] = [["11/2208", `=1+1 <b>A&B</b> "x"`, 8.5], ["00974", "  two  spaces ", 0], ["", "bell\u0007", null]];
+const looks: Look[] = [{ warn: false, first: true }, { warn: true, first: false }, { warn: false, first: false }];
 const url = "http://fw-server:8787/api/materials?a=1&b=2";
-const open = () => unzip(linkedWorkbook({ url, columns, rows, about: ["Title", "A < B & C"] }));
+const open = () => unzip(linkedWorkbook({ url, columns, rows, looks, about: [{ title: "Title" }, "A < B & C"] }));
 
 describe("the linked workbook, unpacked and read as Excel would", () => {
   it("is a sound zip whose parts are all well-formed and all point at each other", () => {
@@ -71,6 +72,22 @@ describe("the linked workbook, unpacked and read as Excel would", () => {
     const isText = (style: number) => formats.children[style]!.getAttribute("numFmtId") === "49";
     for (const r of read.slice(1)) expect(r.map((c) => isText(c.style))).toEqual([true, true, false]);
     expect(cellsOf(parse(files.get("xl/worksheets/sheet2.xml")!)).map((r) => r[0]!.value)).toEqual(["Title", "A < B & C"]);
+  });
+
+  it("shades rows to check, draws a stronger line above a new group, and colours the headings", () => {
+    const files = open();
+    const styles = parse(files.get("xl/styles.xml")!);
+    for (const list of ["numFmts", "fonts", "fills", "borders", "cellXfs"]) {
+      const el = all(styles, list)[0]!;
+      expect(Number(el.getAttribute("count"))).toBe(el.children.length);
+    }
+    const xfs = all(styles, "cellXfs")[0]!, fills = all(styles, "fills")[0]!, borders = all(styles, "borders")[0]!;
+    const seen = cellsOf(parse(files.get("xl/worksheets/sheet1.xml")!)).map((r) => [...new Set(r.map((c) => {
+      const xf = xfs.children[c.style]!;
+      const fill = fills.children[Number(xf.getAttribute("fillId"))]!.getElementsByTagName("fgColor")[0]!.getAttribute("rgb");
+      return `${fill} ${borders.children[Number(xf.getAttribute("borderId") ?? 0)]!.getElementsByTagName("top")[0]?.getAttribute("style") ?? "none"}`;
+    }))]);
+    expect(seen).toEqual([["FF003DA5 none"], ["FFFFFFFF medium"], ["FFFFF4D6 thin"], ["FFFFFFFF thin"]]);
   });
 
   it("links the whole table to the address, keeps dates as text, and updates on opening and every 5 minutes", () => {
