@@ -370,8 +370,11 @@ Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) str
 
 ## FW list rows (screen)
 
-- Columns: D/O No., Customer, Required by (17/09/2026, as printed), Version, Last saved, then the row menu. Version and Last saved are hidden under 600px.
-- The 50 most recently saved FWs show first; under the table, "Showing the 50 most recently saved" and Show more (secondary) add 50 at a time. A search starts at 50 again.
+- Columns: D/O No., Customer, Slings, Required by (17/09/2026, as printed), Version, Last saved, then the row menu. Version is hidden up to 900px (a tablet held upright), and Slings and Last saved up to 700px. The headings stay at the top of the window down a long list.
+- Slings says what is on the FW ("2 slings: 4-leg wire, 4-leg chain"; one sling goes without the count), in 14px Ink 2, three lines at most. A sling with only typed text shows that text; "(in progress)" marks a drawing that isn't finished.
+- Customer, Required by and Last saved sort: the heading is a button at least 44px tall with a 14px arrow (up-and-down while unused; blue with one arrow while in use). A press sorts, the next turns it round, one more goes back to last saved first. The order is written over the table on the right and kept when coming back from an FW.
+- Required by starts with what is required next, from today on; past dates follow, latest first, as the tool doesn't know which FWs are done. Dates aren't flagged as overdue. Blank dates and customers go last either way.
+- 50 FWs show first, the most recently saved unless sorted; under the table, "Showing the 50 most recently saved" (or the order in use) and Show more (secondary) add 50 at a time. A search or a new order starts at 50 again.
 - Beside New FW, "Materials in Excel" (a secondary button with the download icon; a link, `DownloadLink`) downloads the linked Excel file. A muted line under the buttons says to download it once, always visible so tablets show it too. The demo leaves both out.
 - Each row opens its FW; its last column holds a borderless 40px ⋮ button (labelled "Actions for D/O 09/0974") that opens a menu and never the FW. The menu (React Aria Menu: arrow keys, Enter, Esc) has 40px rows with a 16px icon: Duplicate (opens the copy, dated today, with the D/O No. and required-by left blank to key in), then, after a 1px line, Delete in the danger colour.
 - Delete asks first: "Delete D/O 09/0974?" / "D/O 09/0974 (Altech) and all its saved versions are deleted for good. This can't be undone." with "Delete for good" (danger) and "Keep it" (ADR 0003). A Duplicate or Delete that fails says so above the list (role alert).

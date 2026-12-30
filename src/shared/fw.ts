@@ -83,6 +83,26 @@ export interface FwSummary {
 export interface FwListRow extends FwSummary {
   /** The required-by date in the current version ("2026-09-17"), or "" if none was keyed in. */
   requiredBy: string;
+  /** What is on it, in words: see `slingsInWords`. */
+  slings: string;
+}
+
+/**
+ * The orders the FW list can be in. "due": what is required next comes first, from today on; dates already past follow,
+ * latest first, as an FW isn't marked when it's done. Blank dates and customers always go last.
+ */
+export const FW_SORTS = ["saved", "savedOldest", "due", "dueLatest", "customer", "customerZa"] as const;
+export type FwSort = (typeof FW_SORTS)[number];
+
+/** What is on an FW, for its row on the list: "2 slings: 4-leg wire, 4-leg chain"; one sling goes without the count. */
+export function slingsInWords(slings: SlingDraft[]): string {
+  const unfinished = unfinishedSlings(slings);
+  const words = slings.map((s, i) => {
+    const legs = s.drawing?.graph.legs ?? [];
+    if (!legs.length) return s.description.trim() || "not drawn yet";
+    return `${legs.length}-leg ${legs[0]!.rope.material}${unfinished.includes(i) ? " (in progress)" : ""}`;
+  }).join(", ");
+  return slings.length > 1 ? `${slings.length} slings: ${words}` : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export interface FwVersionInfo {

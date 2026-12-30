@@ -3,7 +3,7 @@ import { Hono, type Context } from "hono";
 import { materialRows, materialsPage, materialsWorkbook } from "./materialsFeed.js";
 import type { Db } from "./repo.js";
 import { changeParts, createFw, deleteFw, duplicateFw, getFw, listFws, listParts, OutOfDate, recordPrint, revertFw, saveFw } from "./repo.js";
-import type { FwData } from "../shared/fw.js";
+import { FW_SORTS, type FwData } from "../shared/fw.js";
 import { isPartChange } from "../shared/parts.js";
 
 export function api(db: Db) {
@@ -19,7 +19,8 @@ export function api(db: Db) {
 
   app.get("/fws", (c) => {
     const limit = idOf(c.req.query("limit") ?? "");
-    return c.json(listFws(db, c.req.query("q") ?? "", limit > 0 ? limit : undefined));
+    const sort = FW_SORTS.find((s) => s === c.req.query("sort"));
+    return c.json(listFws(db, c.req.query("q") ?? "", limit > 0 ? limit : undefined, sort));
   });
   app.post("/fws", async (c) => c.json(createFw(db, await c.req.json<FwData>()), 201));
   app.get("/fws/:id", (c) => {

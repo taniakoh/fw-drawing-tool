@@ -1,4 +1,4 @@
-import type { FwData, FwDetail, FwListRow } from "../shared/fw";
+import type { FwData, FwDetail, FwListRow, FwSort } from "../shared/fw";
 import type { PartChange, PartListsData } from "../shared/parts";
 import { localApi } from "./localApi";
 
@@ -12,8 +12,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const serverApi = {
-  /** The first `limit` FWs that match, last saved first. */
-  list: (q: string, limit: number) => call<FwListRow[]>(`/fws?q=${encodeURIComponent(q)}&limit=${limit}`),
+  /** The first `limit` FWs that match, in the order `sort` names. */
+  list: (q: string, limit: number, sort: FwSort) => call<FwListRow[]>(`/fws?q=${encodeURIComponent(q)}&limit=${limit}&sort=${sort}`),
   get: (id: number) => call<FwDetail>(`/fws/${id}`),
   create: (data: FwData) => call<FwDetail>("/fws", { method: "POST", body: JSON.stringify(data) }),
   /** `base`: the version the change was made from. If a newer one was saved since, it fails with a 409 and saves nothing. */

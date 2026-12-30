@@ -17,7 +17,7 @@ import { envLabel, materialsFile } from "./env";
 import { PartListsProvider } from "./parts";
 import { PartListsPage } from "./PartListsPage";
 import { drawingStamps, missingDetails } from "../shared/sling";
-import { emptyFw, localDay, MAX_SLINGS, slingLetter, unfinishedSlings, type FwData, type FwDetail, type FwListRow, type FwSummary } from "../shared/fw";
+import { emptyFw, localDay, MAX_SLINGS, slingLetter, unfinishedSlings, type FwData, type FwDetail, type FwListRow, type FwSort, type FwSummary } from "../shared/fw";
 
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -52,6 +52,8 @@ function Screens() {
     window.addEventListener("beforeunload", onUnload);
     return () => window.removeEventListener("beforeunload", onUnload);
   }, []);
+  // kept here, so the list is still in the order chosen when someone comes back from an FW
+  const [listSort, setListSort] = useState<FwSort>("saved");
   const toList = () => go({ kind: "list" });
   // A new FW gets its id on create: swap the /fw/new address for its own, so Back skips the blank form.
   const onSaved = (id: number) => go({ kind: "fw", id }, { replace: view.kind === "new" });
@@ -61,7 +63,7 @@ function Screens() {
     <div className="app">
       {/* An FW has its own bar (FwBar) in place of this one, so the sling workspace gets the height. */}
       {(view.kind === "list" || view.kind === "parts") && <AppTopbar onHome={toList} onParts={toParts} here={view.kind} />}
-      {view.kind === "list" && <FwList onOpen={(id) => go({ kind: "fw", id })} onNew={() => go({ kind: "new" })} />}
+      {view.kind === "list" && <FwList sort={listSort} onSort={setListSort} onOpen={(id) => go({ kind: "fw", id })} onNew={() => go({ kind: "new" })} />}
       {view.kind === "parts" && <PartListsPage />}
       {view.kind === "new" && <FwEditor key="new" onSaved={onSaved} onBack={toList} onUnsavedChange={onUnsavedChange} />}
       {view.kind === "fw" && (
@@ -94,7 +96,30 @@ function AppTopbar({ onHome, onParts, here }: { onHome: () => void; onParts?: ()
 /** A left click with no modifier keys: handle it in the app. Ctrl/Cmd/middle-click open a new tab as usual. */
 const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
-function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => void }) {
+/** The FW list's orders in words: over the table, and in "Showing the 50 …" under it. */
+const SORT_WORDS: Record<FwSort, { order: string; showing: string }> = {
+  saved: { order: "Last saved first", showing: "most recently saved" },
+  savedOldest: { order: "Oldest saved first", showing: "saved longest ago" },
+  due: { order: "Required next first, then past dates", showing: "required next, then past dates" },
+  dueLatest: { order: "Latest required by first", showing: "with the latest required by" },
+  customer: { order: "Customer A to Z", showing: "first by customer, A to Z" },
+  customerZa: { order: "Customer Z to A", showing: "first by customer, Z to A" },
+};
+
+/** A heading that sorts the list: a press puts it in that order, the next turns it round, and one more goes back to last saved first. */
+function SortHeading({ label, up, down, first, sort, onSort, className }: { label: string; up: FwSort; down: FwSort; first: "up" | "down"; sort: FwSort; onSort: (s: FwSort) => void; className?: string }) {
+  const [one, two] = first === "up" ? [up, down] : [down, up];
+  const next = sort === one ? two : sort === two ? "saved" : one;
+  return (
+    <th className={className} aria-sort={sort === up ? "ascending" : sort === down ? "descending" : undefined}>
+      <button type="button" className="list__sort" title={`Sort: ${SORT_WORDS[next].order}`} onClick={() => onSort(next)}>
+        {label}<Icon name={sort === up ? "sortUp" : sort === down ? "sortDown" : "sort"} size={14} />
+      </button>
+    </th>
+  );
+}
+
+function FwList({ onOpen, onNew, sort, onSort }: { onOpen: (id: number) => void; onNew: () => void; sort: FwSort; onSort: (s: FwSort) => void }) {
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(LIST_PAGE);
   const [found, setFound] = useState<{ rows: FwListRow[]; more: boolean } | null>(null);
@@ -104,6 +129,8 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
   /** What the last Duplicate or Delete from a row's menu failed to do, in words. */
   const [rowError, setRowError] = useState<string | null>(null);
   const confirm = useConfirm();
+  /** A new order starts at its top, 50 at a time, as a new search does. */
+  const resort = (s: FwSort) => { onSort(s); setLimit(LIST_PAGE); };
   /** Duplicate opens the copy, as the copy is what someone goes on to change (its D/O No., customer). */
   const duplicate = async (r: FwSummary) => {
     try { const d = await api.duplicate(r.id); setRowError(null); onOpen(d.id); }
@@ -125,10 +152,10 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
     let live = true;
     const t = setTimeout(() => {
       // one more than is shown, to know whether there are more
-      api.list(q, limit + 1).then((r) => { if (live) { setFound({ rows: r.slice(0, limit), more: r.length > limit }); setFailed(false); } }, () => { if (live) setFailed(true); });
+      api.list(q, limit + 1, sort).then((r) => { if (live) { setFound({ rows: r.slice(0, limit), more: r.length > limit }); setFailed(false); } }, () => { if (live) setFailed(true); });
     }, 150);
     return () => { live = false; clearTimeout(t); };
-  }, [q, limit, attempt]);
+  }, [q, limit, attempt, sort]);
   useEffect(() => { document.title = "Fabrication Worksheets"; }, []);
   return (
     <main className="page">
@@ -142,10 +169,13 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
         </div>
       </div>
       {materialsFile && <p id="materials-hint" className="list-hint muted">Download the Excel file once. It keeps itself up to date.</p>}
+      <div className="list-tools">
       <label className="list-find">
         <span className="ui-label">Find an FW</span>
         <input type="search" className="search" placeholder="D/O No. or customer" value={q} onChange={(e) => { setQ(e.target.value); setLimit(LIST_PAGE); }} />
       </label>
+      <p className="list-order muted" role="status">{SORT_WORDS[sort].order}</p>
+      </div>
       {rowError && <p className="list-row-error" role="alert"><Icon name="warn" size={16} />{rowError}</p>}
       {failed ? (
         <div className="list-failed" role="alert">
@@ -159,7 +189,15 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
       ) : (<>
         <table className="list">
           <thead>
-            <tr><th>D/O No.</th><th>Customer</th><th>Required by</th><th>Version</th><th>Last saved</th><th className="list__actions"><span className="sr-only">Actions</span></th></tr>
+            <tr>
+              <th>D/O No.</th>
+              <SortHeading label="Customer" up="customer" down="customerZa" first="up" sort={sort} onSort={resort} />
+              <th className="list__slings">Slings</th>
+              <SortHeading label="Required by" up="due" down="dueLatest" first="up" sort={sort} onSort={resort} />
+              <th className="list__version">Version</th>
+              <SortHeading className="list__wide" label="Last saved" up="savedOldest" down="saved" first="down" sort={sort} onSort={resort} />
+              <th className="list__actions"><span className="sr-only">Actions</span></th>
+            </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -170,9 +208,10 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
                   </a>
                 </td>
                 <td>{r.customer}</td>
+                <td className="list__slings"><span title={r.slings}>{r.slings}</span></td>
                 <td>{fmtDay(r.requiredBy)}</td>
-                <td>v{r.currentVersion}</td>
-                <td>{fmtStamp(r.updatedAt)}</td>
+                <td className="list__version">v{r.currentVersion}</td>
+                <td className="list__wide">{fmtStamp(r.updatedAt)}</td>
                 {/* the row opens the FW; its ⋮ menu doesn't */}
                 <td className="list__actions" onClick={(e) => e.stopPropagation()}>
                   <RowMenu label={`Actions for ${r.doNo ? `D/O ${r.doNo}` : `FW-${r.id}`}`} actions={[
@@ -186,7 +225,7 @@ function FwList({ onOpen, onNew }: { onOpen: (id: number) => void; onNew: () => 
         </table>
         {found?.more && (
           <div className="list-more">
-            <span className="muted">Showing the {rows.length} most recently saved</span>
+            <span className="muted">Showing the {rows.length} {SORT_WORDS[sort].showing}</span>
             <Button onClick={() => setLimit((n) => n + LIST_PAGE)}>Show more</Button>
           </div>
         )}

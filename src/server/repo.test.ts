@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "./app.js";
 import { changeParts, createFw, deleteFw, duplicateFw, getFw, listFws, listParts, openDb, OutOfDate, recordPrint, revertFw, saveFw } from "./repo.js";
 import { visibleLists, type PartListsData } from "../shared/parts.js";
-import { emptyFw, localDay } from "../shared/fw.js";
+import { emptyFw, localDay, type FwSort } from "../shared/fw.js";
 import { layout, SAMPLE_SPECS } from "../shared/sling.js";
 
 const fw = (doNo: string, customer: string) => ({ ...emptyFw("2026-09-16"), doNo, customer });
@@ -117,6 +117,26 @@ describe("FW versions", () => {
     expect(listFws(db, "", 2).map((s) => s.id)).toEqual(all.slice(0, 2));
     const rows = async (path: string) => ((await (await api(db).request(path)).json()) as unknown[]).length;
     expect([await rows("/fws?q=&limit=2"), await rows("/fws"), await rows("/fws?limit=x")]).toEqual([2, 3, 3]);
+  });
+
+  it("sorts by required by, customer or last saved, blanks last, before it cuts the list short", async () => {
+    const db = openDb(":memory:");
+    const add = (doNo: string, customer: string, requiredBy: string) => createFw(db, { ...fw(doNo, customer), requiredBy });
+    add("past", "beta", "2026-12-01");
+    add("blank", "", "");
+    add("later", "Alpha", "2027-02-01");
+    add("today", "Gamma", "2026-12-30");
+    add("older", "alpha", "2026-11-01");
+    const order = (sort: FwSort, limit?: number) => listFws(db, "", limit, sort, "2026-12-30").map((s) => s.doNo);
+    expect(order("due")).toEqual(["today", "later", "past", "older", "blank"]);
+    expect(order("due", 2)).toEqual(["today", "later"]);
+    expect(order("dueLatest")).toEqual(["later", "today", "past", "older", "blank"]);
+    expect(order("customer")).toEqual(["older", "later", "past", "today", "blank"]);
+    expect(order("customerZa")).toEqual(["today", "past", "older", "later", "blank"]);
+    expect(order("savedOldest")).toEqual(order("saved").reverse());
+    const rows = async (sort: string) => ((await (await api(db).request(`/fws?sort=${sort}`)).json()) as { doNo: string }[]).map((r) => r.doNo);
+    expect(await rows("customer")).toEqual(order("customer"));
+    expect(await rows("nonsense")).toEqual(order("saved"));
   });
 
   it("finds FWs by D/O No. or customer", () => {

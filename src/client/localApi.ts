@@ -4,7 +4,7 @@
  * copies an old version forward, nothing is overwritten or deleted.
  * Data lives in this browser's localStorage, or in memory if that's blocked.
  */
-import { copyOfFw, emptyFw, localDay, type FwData, type FwDetail, type FwListRow, type FwSummary, type FwVersionInfo } from "../shared/fw";
+import { copyOfFw, emptyFw, localDay, slingsInWords, type FwData, type FwDetail, type FwListRow, type FwSort, type FwSummary, type FwVersionInfo } from "../shared/fw";
 import { SAMPLES } from "../shared/samples";
 import { applyChange, seedEntries, SPREADSHEET_TOP_UP_KEY, TOP_UPS, type PartChange, type PartListsData } from "../shared/parts";
 
@@ -121,6 +121,28 @@ function storeParts({ entries, log }: PartListsData) {
   }
 }
 
+const lastSaved = (a: FwListRow, b: FwListRow) => b.updatedAt.localeCompare(a.updatedAt) || b.id - a.id;
+/** The orders in `FwSort`, as the server's `orderOf` in src/server/repo.ts has them. */
+function orderOf(sort: FwSort, today: string): (a: FwListRow, b: FwListRow) => number {
+  const by = (key: (r: FwListRow) => string, dir: 1 | -1) => (a: FwListRow, b: FwListRow) => {
+    const [x, y] = [key(a), key(b)];
+    return Number(!x) - Number(!y) || (x < y ? -dir : x > y ? dir : lastSaved(a, b));
+  };
+  const customer = (r: FwListRow) => r.customer.trim().toLowerCase();
+  const latest = by((r) => r.requiredBy, -1);
+  switch (sort) {
+    case "saved": return lastSaved;
+    case "savedOldest": return (a, b) => -lastSaved(a, b);
+    case "due": return (a, b) => {
+      const [x, y] = [a.requiredBy >= today, b.requiredBy >= today];
+      return x && y ? by((r) => r.requiredBy, 1)(a, b) : Number(y) - Number(x) || latest(a, b);
+    };
+    case "dueLatest": return latest;
+    case "customer": return by(customer, 1);
+    case "customerZa": return by(customer, -1);
+  }
+}
+
 export const localApi = {
   parts: async (): Promise<PartListsData> => clone(loadParts()),
   changeParts: async (c: PartChange): Promise<PartListsData | { error: string }> => {
@@ -130,12 +152,12 @@ export const localApi = {
     storeParts(parts);
     return clone(r);
   },
-  list: async (q: string, limit: number): Promise<FwListRow[]> => {
+  list: async (q: string, limit: number, sort: FwSort): Promise<FwListRow[]> => {
     const term = q.trim().toLowerCase();
     return load()
-      .fws.map((f) => ({ ...summary(f), requiredBy: current(f).data.requiredBy }))
+      .fws.map((f) => ({ ...summary(f), requiredBy: current(f).data.requiredBy, slings: slingsInWords(current(f).data.slings) }))
       .filter((s) => !term || s.doNo.toLowerCase().includes(term) || s.customer.toLowerCase().includes(term))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id - a.id)
+      .sort(orderOf(sort, localDay()))
       .slice(0, limit);
   },
   get: async (id: number): Promise<FwDetail> => detail(find(id)),
