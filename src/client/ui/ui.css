@@ -22,8 +22,11 @@
     background: var(--cc-card); color: var(--cc-blue); font: inherit; font-size: var(--t-control); font-weight: 500; cursor: pointer;
     transition: background var(--dur) ease-out, border-color var(--dur) ease-out, color var(--dur) ease-out, transform var(--dur) ease-out;
   }
-  /* icon first: the icon side gets 2px less padding so the pair looks centred */
-  .ui-btn:not(.ui-btn--icon):has(> .ui-icon:first-child) { padding-left: 16px; }
+  /* the icon's side gets 2px less padding so the pair looks centred. Not on text links, which have no padding. */
+  .ui-btn:not(.ui-btn--icon, .ui-btn--quiet):has(> .ui-icon:first-child) { padding-left: 14px; }
+  .ui-btn:not(.ui-btn--icon, .ui-btn--quiet):has(> .ui-icon:last-child) { padding-right: 14px; }
+  /* off is said by the disabled ink and fill below; the paper form's fade (styles.css) on top made the words unreadable */
+  button:disabled { opacity: 1; }
   .ui-btn[data-hovered] { border-color: var(--cc-blue); background: var(--cc-pale); }
   .ui-btn[data-pressed], .ui-btn[aria-expanded="true"] { background: var(--cc-pale); border-color: var(--cc-blue); }
   .ui-btn:disabled { color: var(--cc-ink-disabled); border-color: var(--cc-line); background: var(--cc-disabled-fill); cursor: not-allowed; }
@@ -57,6 +60,12 @@
   }
   textarea { padding: 10px 12px; line-height: 1.45; }
   input:not([type="checkbox"]):focus, textarea:focus, select:focus { outline: none; border-color: var(--cc-blue); box-shadow: 0 0 0 3px var(--cc-focus-halo); }
+  /* the same chevron as the pickers beside it, not each browser's own arrow */
+  select {
+    appearance: none; -webkit-appearance: none; padding-right: 32px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2359626e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; background-size: 16px;
+  }
   input::placeholder, textarea::placeholder { color: #6b7686; }
   input[type="checkbox"] { accent-color: var(--cc-blue); }
 
@@ -165,7 +174,8 @@
   .ui-picker__field { display: flex; position: relative; }
   .ui-picker__field .ui-input { flex: 1; min-width: 0; padding-right: 40px; }
   /* fills the field's right end (2px inset, so radius 8 - 2 = 6) */
-  .ui-picker__open { position: absolute; right: 2px; top: 2px; bottom: 2px; width: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--cc-ink-2); border-radius: var(--r-inner); cursor: pointer; }
+  .ui-picker__open { position: absolute; right: 2px; top: 2px; bottom: 2px; width: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--cc-ink-2); border-radius: var(--r-inner); cursor: pointer; transition: background var(--dur) ease-out, color var(--dur) ease-out; }
+  .ui-picker__open[data-hovered], .ui-picker__open[data-pressed] { background: var(--cc-pale); color: var(--cc-blue); }
   .ui-picker__open .ui-icon { rotate: 90deg; }
   .ui-picker__flag { margin-top: 6px; justify-self: start; font-size: var(--t-caps); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cc-warn-ink); background: var(--cc-warn-bg); padding: 2px 8px; border-radius: var(--r-mark); }
   .ui-popover { background: var(--cc-card); border-radius: var(--r-card); box-shadow: var(--shadow-pop); outline: none; transform-origin: var(--trigger-anchor-point); }
@@ -275,6 +285,7 @@
     transition: background-color var(--dur) var(--ease-out), transform var(--dur) var(--ease-out);
   }
   .fw-bar__title.is-open { background: var(--cc-pale); }
+  .fw-bar__title:focus-visible { outline-offset: -3px; } /* drawn inside: the heading around it clips whatever sticks out */
   .fw-bar__do { flex-shrink: 0; font-size: var(--t-question); font-weight: 600; font-variant-numeric: tabular-nums; }
   .fw-bar__cust { min-width: 3em; overflow: hidden; text-overflow: ellipsis; font-size: var(--t-body); font-weight: 500; color: var(--cc-ink-2); }
   .fw-bar__sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--t-label); color: var(--cc-ink-2); }
@@ -310,8 +321,9 @@
   .fw-details__field > span { font-size: var(--t-label); font-weight: 600; color: var(--cc-ink-2); }
   .fw-details__field--wide { grid-column: 1 / -1; }
   .fw-details__field input:not([type="checkbox"]) { width: 100%; }
-  .fw-details__pair { display: flex; gap: 8px; }
-  .fw-details__pair input[type="time"] { max-width: 8em; }
+  .fw-details__pair { display: flex; gap: 8px; min-width: 0; }
+  .fw-details__pair input[type="time"] { flex: 0 0 9em; } /* "11:00 am" and the clock in full */
+  .fw-details__pair input[type="date"] { min-width: 0; }
   .fw-details__tests { display: flex; flex-wrap: wrap; gap: 8px; }
   .fw-details__tests .ui-chip { justify-content: flex-start; padding: 0 14px 0 12px; }
   /* Save pressed with a required field empty: red line + words (never colour alone) */
@@ -325,12 +337,13 @@
 
   /* More menu (IconPopoverButton): Print, Duplicate, then version history */
   .ui-btn.ui-btn--icon { width: var(--h-control); min-width: 0; padding: 0; } /* a square: beats the icon-first padding rule */
+  .fw-bar__delete { color: var(--cc-danger); }
   .ui-panel--menu { padding: 8px; }
   /* a row's ⋮ menu: a short list of actions, each a 40px row; Delete in the danger colour, last */
   .ui-popover--menu { min-width: 180px; }
   .ui-menu { display: grid; gap: 2px; padding: 6px; outline: none; }
   .ui-menu__item {
-    display: flex; align-items: center; gap: 10px; min-height: var(--h-control); padding: 0 12px; border-radius: var(--r-mark);
+    display: flex; align-items: center; gap: 10px; min-height: var(--h-control); padding: 0 12px; border-radius: var(--r-inner);
     font-size: var(--t-control); font-weight: 500; color: var(--cc-ink); cursor: pointer; outline: none;
     transition: background var(--dur) var(--ease-out);
   }
@@ -543,9 +556,11 @@
   .ui-steps .is-done button:hover, .ui-steps .is-next button:enabled:hover { background: var(--cc-pale); color: var(--cc-blue); }
   .menu-actions > .ui-btn:hover:not(:disabled) { background: var(--cc-pale); border-color: transparent; }
   .sling-card:hover { border-color: var(--cc-line-strong); }
+  .sling-card.is-on:hover { border-color: var(--cc-blue); }
   .sling-card--add:hover { background: var(--cc-pale); border-color: var(--cc-blue); }
   .sling-card__bin:hover { background: color-mix(in srgb, var(--cc-danger) 8%, transparent); }
-  .fw-bar__delete { color: var(--cc-danger); }
+  .fw-bar__delete:hover:not(:disabled) { background: color-mix(in srgb, var(--cc-danger) 8%, transparent); border-color: var(--cc-danger); }
+  .ui-tag__done button:hover { background: var(--cc-warn-bg); }
   table.list tbody tr:hover { background: var(--cc-pale); }
   .ticks .ui-chip:hover { border-color: var(--cc-blue); }
   .ui-dt:hover:not([data-focus-within]) { border-color: var(--cc-line-strong); }
@@ -566,13 +581,16 @@
   .ui-btn:active:not(:disabled), .ui-iconbtn:active:not(:disabled), .ui-choice:active:not(:disabled),
   .ui-chip:active { border-color: var(--cc-blue); background: var(--cc-pale); }
   .ui-btn--primary:active:not(:disabled) { background: var(--cc-blue-deep); border-color: var(--cc-blue-deep); }
+  /* danger stays red while pressed: the pale fill would hide the solid one's white words */
+  .ui-btn--danger:active:not(:disabled), .fw-bar__delete:active:not(:disabled) { background: color-mix(in srgb, var(--cc-danger) 14%, transparent); border-color: var(--cc-danger); }
+  .ui-btn--danger-solid:active:not(:disabled) { background: var(--cc-danger-deep); border-color: var(--cc-danger-deep); }
   .ui-btn--quiet:active:not(:disabled) { background: none; text-decoration: underline; }
   /* a small press; colour above stays the static cue. Not on text links or the big start cards. */
   .ui-btn:not(.ui-btn--quiet):active:not(:disabled), .ui-btn:not(.ui-btn--quiet)[data-pressed],
   .ui-iconbtn:active:not(:disabled), .ui-chip:active,
   .fw-bar__back:active:not(:disabled), .fw-bar__title:active, .sling-card__bin:active, .guided__seg button:active { transform: scale(0.96); }
-  /* the strip cards are wide: a smaller press keeps the movement about the same */
-  .sling-card:active { transform: scale(0.98); }
+  /* the strip cards and Guided's answers are bigger: a smaller press keeps the movement about the same */
+  .sling-card:active, .guided__choices .ui-choice:active:not(:disabled) { transform: scale(0.98); }
   table.list tbody tr:active { background: var(--cc-pale); }
 
   /* notch / home indicator: paint edge to edge, pad content away from the insets */

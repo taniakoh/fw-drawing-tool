@@ -352,7 +352,9 @@ Slings are drawn as line art in C&C Blue (1.6 stroke, rope 2.4, round joins) str
 ## Motion and feedback (screen)
 
 - One easing everywhere: `--ease-out`, 150ms (`--dur`) for state changes. Colour, border and fill changes fade; nothing snaps.
-- Press: buttons, the back button, the FW title, the bin and the Same / Different switch scale to 0.96 while pressed; the wide strip cards to 0.98. The big start cards and list rows don't move.
+- Press: buttons, the back button, the FW title, the bin and the Same / Different switch scale to 0.96 while pressed; the wide strip cards and Guided's answer cards to 0.98. The big start cards and list rows don't move. Danger buttons stay red while hovered and pressed.
+- Disabled is told by the disabled ink and fill at full strength, never by fading, so the words stay readable.
+- Dropdowns (`select`) carry the same chevron as the type-to-filter pickers, not the browser's own arrow.
 - The History panel, the row ⋮ menus and dropdown lists grow from their trigger (opacity 0 and scale 0.97 to 1, 150ms); they leave faster (100ms fade). The job details panel settles 4px down from the title as it fades in, and opens only after a 120ms pause, so passing over the title on the way to Save doesn't flash it. "Unsaved changes" / "Saved as version n" fade in.
 - Tag stamps play once, when a spec is first answered (Web Animations, `motion.ts`), never again on switching slings. Reduced motion: stamps don't animate, menus only fade, the details panel doesn't move.
 - Hover rules live in the mouse-only block (`hover: hover` and `pointer: fine`), so taps on a tablet don't leave hover stuck.

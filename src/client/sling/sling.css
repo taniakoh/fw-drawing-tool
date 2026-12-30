@@ -124,7 +124,8 @@
   .materials__title { margin: 0 0 6px; font-size: var(--t-body); font-weight: 600; }
   .materials__title .muted { font-size: var(--t-small); font-weight: 400; }
   .materials__table { width: 100%; border-collapse: collapse; }
-  .materials__table td { padding: 9px 4px; border-bottom: 1px solid var(--cc-line); font-size: var(--t-small); vertical-align: top; }
+  .materials__table td { padding: 9px 0; border-bottom: 1px solid var(--cc-line); font-size: var(--t-small); vertical-align: top; }
+  .materials__table .materials__qty { padding-left: 12px; }
   .materials__qty { text-align: right; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
   .materials__note { font-size: var(--t-small); }
   /* Typed in because it isn't on the part lists: the workshop may have to order it. Word, not colour alone. */
@@ -236,7 +237,7 @@
   /* the drawing area: a white sheet on the grey surround, so its edge shows at any zoom */
   .pd-svg .cust__area { fill: var(--cc-card); stroke: var(--cc-line-strong); stroke-width: 1; pointer-events: none; vector-effect: non-scaling-stroke; }
   .cust__zoom { min-width: 44px; justify-content: center; }
-  .cust__tools { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .cust__tools { display: flex; align-items: center; gap: 6px; /* the 38px buttons catch clicks 3px outside their edge: any closer and two would overlap */ flex-shrink: 0; }
   .cust__sep { width: 1px; height: 22px; background: var(--cc-line); margin: 0 6px; }
   .cust__tools > .ui-btn--quiet { margin: 0 8px 0 6px; }
   .pd-svg .is-sel path, .pd-svg .is-sel ellipse, .pd-svg .is-sel circle:not(.pd-hit), .pd-svg .is-sel rect:not(.pd-hit), .pd-svg .is-sel line:not(.pd-hit) { stroke: var(--cc-sky); }
@@ -341,8 +342,6 @@
   /* the length with − and + beside its field: what a drag does, without dragging (#100) */
   .cust__len { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: end; }
   .cust__len input { font-variant-numeric: tabular-nums; }
-  /* the disabled colours are enough: the page's faded buttons (styles.css) would make them all but vanish */
-  .cust .ui-iconbtn:disabled { opacity: 1; }
   .cust__fixed { margin: 0; font-size: var(--t-label); color: var(--cc-ink-2); }
   .cust__details .ui-picker { min-width: 0; }
 
