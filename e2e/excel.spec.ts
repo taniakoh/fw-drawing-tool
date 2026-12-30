@@ -27,7 +27,7 @@ test("Materials in Excel downloads every FW's materials, linked to a page that f
   const files = unzip(await readFile(await file.path()));
 
   const rows = await rowsIn(page, files.get("xl/worksheets/sheet1.xml")!, "application/xml");
-  expect(rows[0]).toEqual(["FW", "Version", "D/O No.", "Customer", "Sling", "Item", "Size", "Quantity", "Unit", "Flag"]);
+  expect(rows[0]).toEqual(["FW", "Version", "D/O No.", "Customer", "Sling", "Item", "Size", "Quantity", "Unit", "Flag", "FW date", "Required by", "Required time", "Updated at"]);
   const singmar = rows.filter((r) => r[0] === "FW-1");
   expect(singmar.map((r) => [r[2], r[3], r[4], r[7]])).toEqual([
     ["09/0974", "Singmar", "A", "8"], ["09/0974", "Singmar", "A", "4"], ["09/0974", "Singmar", "A", "4"],
@@ -43,7 +43,12 @@ test("Materials in Excel downloads every FW's materials, linked to a page that f
     expect(res.status()).toBe(200);
     return rowsIn(page, await res.text(), "text/html");
   };
-  expect(await refresh()).toEqual(rows);
+  // "Updated at", the last column, moves on with the clock
+  const settled = (all: string[][]) => all.map((r) => r.slice(0, -1));
+  const pulled = await refresh();
+  expect(settled(pulled)).toEqual(settled(rows));
+  expect(pulled.slice(1).every((r) => Number(r.at(-1)) >= Number(rows[1]!.at(-1)))).toBe(true);
+  expect(singmar[0]!.slice(10, 13)).toEqual(["46281", "46282", "0.5"]); // 16 Sep 2026, needed 17 Sep at 12:00
 
   await page.goto(`/fw/${SAMPLE.singmar}`);
   await setCustomer(page, "Singmar Test Yard");

@@ -42,7 +42,7 @@ const cellsOf = (doc: Document) => all(doc, "row").map((r) => [...r.children].ma
   style: Number(c.getAttribute("s")),
 })));
 
-const columns: Column[] = [{ name: "D/O No.", width: 14 }, { name: "Customer", width: 26 }, { name: "Quantity", width: 10, numeric: true }];
+const columns: Column[] = [{ name: "D/O No.", width: 14 }, { name: "Customer", width: 26 }, { name: "Quantity", width: 10, kind: "number" }];
 const rows: Cell[][] = [["11/2208", `=1+1 <b>A&B</b> "x"`, 8.5], ["00974", "  two  spaces ", 0], ["", "bell\u0007", null]];
 const url = "http://fw-server:8787/api/materials?a=1&b=2";
 const open = () => unzip(linkedWorkbook({ url, columns, rows, about: ["Title", "A < B & C"] }));

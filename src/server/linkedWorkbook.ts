@@ -7,7 +7,29 @@ import { crc32 } from "node:zlib";
  */
 
 export type Cell = string | number | null;
-export interface Column { name: string; width: number; numeric?: boolean }
+/** What a column holds: text unless it says otherwise. Dates and times are Excel's own numbers (`excelDay`, `excelTime`), shown as dates. */
+export type Kind = "text" | "number" | "date" | "time" | "moment";
+export interface Column { name: string; width: number; kind?: Kind }
+
+/** How Excel shows each kind. Text keeps "11/2208" from being read as a date. */
+export const FORMAT: Record<Kind, string> = { text: "@", number: "General", date: "dd/mm/yyyy", time: "hh:mm", moment: "dd/mm/yyyy hh:mm" };
+
+const DAY_MS = 86_400_000;
+/** 1 January 1970 as Excel counts days. */
+const EPOCH = 25_569;
+/** "2026-09-17" as Excel counts days, or null if it isn't a day. */
+export function excelDay(day: unknown): number | null {
+  const ms = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(day) : NaN;
+  return Number.isNaN(ms) ? null : ms / DAY_MS + EPOCH;
+}
+/** "14:30" as Excel counts times, a part of a day, or null if it isn't a time. */
+export function excelTime(time: unknown): number | null {
+  const m = typeof time === "string" ? /^([01]\d|2[0-3]):([0-5]\d)/.exec(time) : null;
+  return m && (Number(m[1]) * 60 + Number(m[2])) / 1440;
+}
+/** A moment to the minute, by this computer's own clock. */
+export const excelMoment = (d: Date) =>
+  Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()) / DAY_MS + EPOCH;
 
 /** How often an open workbook asks for the latest rows. */
 export const REFRESH_MINUTES = 5;
@@ -30,8 +52,8 @@ const rels = (list: [id: string, type: string, target: string][]) =>
   xml(`<Relationships xmlns="${PKG}/relationships">${list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${REL}/${type}" Target="${target}"/>`).join("")}</Relationships>`);
 const override = ([part, type]: [string, string]) => `<Override PartName="/xl/${part}.xml" ContentType="${TYPE}.${type}+xml"/>`;
 
-/** Cell styles, by their place in styles.xml. Text keeps "11/2208" from being read as a date. */
-const STYLE = { plain: 0, head: 1, text: 2 };
+/** Cell styles, by their place in styles.xml. */
+const STYLE = { number: 0, head: 1, text: 2, date: 3, time: 4, moment: 5 };
 const cell = (v: Cell, style: number) => {
   if (v === null || v === "") return `<c s="${style}"/>`;
   if (typeof v === "number") return `<c s="${style}"><v>${v}</v></c>`;
@@ -42,7 +64,7 @@ const row = (cells: string[]) => `<row>${cells.join("")}</row>`;
 const letter = (n: number) => String.fromCharCode(64 + n);
 
 export function linkedWorkbook({ url, columns, rows, about }: { url: string; columns: Column[]; rows: Cell[][]; about: string[] }): Buffer {
-  const styleOf = (c: Column) => (c.numeric ? STYLE.plain : STYLE.text);
+  const styleOf = (c: Column) => STYLE[c.kind ?? "text"];
   const sheet = [columns.map((c) => cell(c.name, STYLE.head)), ...rows.map((r) => r.map((v, i) => cell(v, styleOf(columns[i]!))))];
   const cols = columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width}" style="${styleOf(c)}" customWidth="1"/>`).join("");
   const range = `${LINKED_SHEET}!$A$1:$${letter(columns.length)}$${sheet.length}`;
@@ -62,7 +84,7 @@ export function linkedWorkbook({ url, columns, rows, about }: { url: string; col
     ["xl/queryTables/queryTable1.xml", xml(`<queryTable xmlns="${NS}" name="${QUERY}" growShrinkType="overwriteClear" refreshOnLoad="1" adjustColumnWidth="0" connectionId="1"/>`)],
     // textDates: a D/O No. like "11/2208" stays as written
     ["xl/connections.xml", xml(`<connections xmlns="${NS}"><connection id="1" name="FW materials" description="Materials of every saved FW, from the FW tool" type="4" refreshedVersion="8" background="1" refreshOnLoad="1" interval="${REFRESH_MINUTES}" saveData="1"><webPr parsePre="1" consecutive="1" xl2000="1" textDates="1" url="${escapeXml(url)}" htmlTables="1" htmlFormat="all"/></connection></connections>`)],
-    ["xl/styles.xml", xml(`<styleSheet xmlns="${NS}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="49" applyNumberFormat="1"/></cellXfs></styleSheet>`)],
+    ["xl/styles.xml", xml(`<styleSheet xmlns="${NS}"><numFmts count="3"><numFmt numFmtId="164" formatCode="${FORMAT.date}"/><numFmt numFmtId="165" formatCode="${FORMAT.time}"/><numFmt numFmtId="166" formatCode="${FORMAT.moment}"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="6"><xf/><xf fontId="1" applyFont="1"/>${[49, 164, 165, 166].map((id) => `<xf numFmtId="${id}" applyNumberFormat="1"/>`).join("")}</cellXfs></styleSheet>`)],
   ]);
 }
 
