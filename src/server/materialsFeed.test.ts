@@ -4,24 +4,27 @@ import { describe, expect, it } from "vitest";
 import { emptyFw, type FwData, type SlingDraft } from "../shared/fw.js";
 import { layout, materials, SAMPLE_SPECS, type Spec } from "../shared/sling.js";
 import { api } from "./app.js";
-import { MATERIAL_COLUMNS, materialRows } from "./materialsFeed.js";
+import { MATERIAL_COLUMNS, materialRows, rowLooks } from "./materialsFeed.js";
+import { excelDay, excelMoment, excelTime } from "./linkedWorkbook.js";
 import { createFw, deleteFw, openDb, revertFw, saveFw } from "./repo.js";
 import { fwVersions } from "./schema.js";
 
 const drawn = (spec: Spec, quantity: string): SlingDraft => ({ description: "", quantity, drawing: { source: "guided", spec, graph: layout(spec), finished: true } });
 const fw = (doNo: string, customer: string, slings: SlingDraft[]): FwData => ({ ...emptyFw("2026-12-25"), doNo, customer, slings });
 const { singmar, altechB } = SAMPLE_SPECS;
+const NOW = new Date(2026, 11, 30, 12, 0);
 /** The rows as objects, by column name. */
-const rowsOf = (db: ReturnType<typeof openDb>) => materialRows(db).map((r) => Object.fromEntries(MATERIAL_COLUMNS.map((c, i) => [c.name, r[i]])));
+const rowsOf = (db: ReturnType<typeof openDb>) => materialRows(db, NOW).map((r) => Object.fromEntries(MATERIAL_COLUMNS.map((c, i) => [c.name, r[i]])));
 
 describe("the materials of every saved FW (#97)", () => {
   it("has a row per item, saying which FW, version and sling it is for", () => {
     const db = openDb(":memory:");
     createFw(db, fw("09/0974", "Singmar", [drawn(singmar, "2 lengths")]));
+    const dates = { "FW date": 46381, "Required by": null, "Required time": null, "Last refreshed": 46386.5 };
     expect(rowsOf(db)).toEqual([
-      { FW: "FW-1", Version: 1, "D/O No.": "09/0974", Customer: "Singmar", Sling: "A", Item: "Wire rope (6x24 FC galv)", Size: "20mm", Quantity: 8, Unit: "m", Flag: "" },
-      { FW: "FW-1", Version: 1, "D/O No.": "09/0974", Customer: "Singmar", Sling: "A", Item: "Thimble (JIS)", Size: "20mm", Quantity: 4, Unit: "pcs", Flag: "" },
-      { FW: "FW-1", Version: 1, "D/O No.": "09/0974", Customer: "Singmar", Sling: "A", Item: "Ferrule aluminium", Size: "20mm", Quantity: 4, Unit: "pcs", Flag: "" },
+      { FW: "FW-1", Version: 1, "D/O No.": "09/0974", Customer: "Singmar", Sling: "A", Item: "Wire rope (6x24 FC galv)", Size: "20mm", Quantity: 8, Unit: "m", Flag: "", ...dates },
+      { FW: "FW-1", Version: 1, "D/O No.": "09/0974", Customer: "Singmar", Sling: "A", Item: "Thimble (JIS)", Size: "20mm", Quantity: 4, Unit: "pcs", Flag: "", ...dates },
+      { FW: "FW-1", Version: 1, "D/O No.": "09/0974", Customer: "Singmar", Sling: "A", Item: "Ferrule aluminium", Size: "20mm", Quantity: 4, Unit: "pcs", Flag: "", ...dates },
     ]);
   });
 
@@ -29,8 +32,8 @@ describe("the materials of every saved FW (#97)", () => {
     const db = openDb(":memory:");
     createFw(db, fw("09/0974", "Singmar", [drawn(singmar, "2 lengths")]));
     // a new column goes at the end; nothing here moves
-    expect(MATERIAL_COLUMNS.map((c) => c.name).slice(0, 10)).toEqual(["FW", "Version", "D/O No.", "Customer", "Sling", "Item", "Size", "Quantity", "Unit", "Flag"]);
-    expect(materialRows(db)[0]!.slice(0, 10)).toEqual(["FW-1", 1, "09/0974", "Singmar", "A", "Wire rope (6x24 FC galv)", "20mm", 8, "m", ""]);
+    expect(MATERIAL_COLUMNS.map((c) => c.name).slice(0, 14)).toEqual(["Required by", "Required time", "D/O No.", "Customer", "Sling", "Item", "Size", "Quantity", "Unit", "Flag", "FW date", "FW", "Version", "Last refreshed"]);
+    expect(materialRows(db, NOW)[0]!.slice(0, 14)).toEqual([null, null, "09/0974", "Singmar", "A", "Wire rope (6x24 FC galv)", "20mm", 8, "m", "", 46381, "FW-1", 1, 46386.5]);
   });
 
   it("keeps slings apart, with the lines and quantities of the materials list on screen", () => {
@@ -128,17 +131,79 @@ describe("the materials of every saved FW (#97)", () => {
   it("says so when a sling has no finished drawing, instead of leaving it out", () => {
     const db = openDb(":memory:");
     createFw(db, fw("1", "X", [
-      { description: "tag only", quantity: "1" },
+      { description: "", quantity: "1" },
       { ...drawn(singmar, "1 length"), drawing: { source: "guided", spec: singmar, graph: layout(singmar), finished: false } },
     ]));
     expect(rowsOf(db).map((r) => [r.Sling, r.Item, r.Quantity, r.Flag])).toEqual([["A", "", null, "No finished drawing"], ["B", "", null, "No finished drawing"]]);
   });
 });
 
+describe("the dates in the linked Excel", () => {
+  it("gives the FW's date, when it is required and when the rows were pulled, as Excel's own dates", () => {
+    const db = openDb(":memory:");
+    createFw(db, { ...fw("1", "X", [drawn(singmar, "1 length")]), requiredBy: "2026-12-28", requiredTime: "12:00" });
+    expect(rowsOf(db).every((r) => r["FW date"] === 46381 && r["Required by"] === 46384 && r["Required time"] === 0.5 && r["Last refreshed"] === 46386.5)).toBe(true);
+  });
+
+  it("leaves a date blank when it isn't set or isn't one", () => {
+    for (const v of ["", undefined, null, "soon", "2026-13-40", "2026-02-30", "2027-02-29", "0026-12-28", "1999-12-31"]) expect(excelDay(v)).toBeNull();
+    for (const v of ["", undefined, null, "noon", "25:00"]) expect(excelTime(v)).toBeNull();
+    expect(excelTime("00:00")).toBe(0);
+    expect([excelDay("2000-01-01"), excelDay("2028-02-29"), excelDay("2099-12-31")]).toEqual([36526, 46812, 73050]);
+  });
+
+  it("says when the rows were pulled even on an FW it can't read", () => {
+    const db = openDb(":memory:");
+    createFw(db, fw("1", "X", []));
+    db.update(fwVersions).set({ data: "{}" }).run();
+    expect(rowsOf(db)[0]).toMatchObject({ "FW date": null, "Last refreshed": excelMoment(NOW) });
+  });
+
+  it("flags a date that can't be right, such as a year typed as 26, and shades the row", () => {
+    const db = openDb(":memory:");
+    const slings = [drawn(singmar, "1 length"), { description: "Tag only", quantity: "1" }, { description: "", quantity: "1" }];
+    createFw(db, { ...fw("1", "X", slings), requiredBy: "0026-12-28" });
+    const rows = rowsOf(db);
+    expect(new Set(rows.map((r) => r["Required by"]))).toEqual(new Set([null]));
+    expect(rows.map((r) => r.Flag)).toEqual([
+      "Check Required by date", "Check Required by date", "Check Required by date",
+      "Typed line only: no materials listed, check Required by date", "No finished drawing, check Required by date",
+    ]);
+    expect(rowLooks(materialRows(db, NOW)).every((l) => l.warn)).toBe(true);
+    createFw(db, { ...fw("2", "Y", [drawn(singmar, "")]), date: "0026-12-28", requiredBy: "0026-12-28" });
+    expect(rowsOf(db)[0]!.Flag).toBe("No sling quantity (counted as 1), check Required by date, check FW date");
+  });
+
+  it("calls a Guided drawing that isn't finished unfinished, even with words typed beside it", () => {
+    const db = openDb(":memory:");
+    createFw(db, fw("1", "X", [{ ...drawn(singmar, "1 length"), description: "As sample", drawing: { source: "guided", spec: singmar, graph: layout(singmar), finished: false } }]));
+    expect(rowsOf(db).map((r) => r.Flag)).toEqual(["No finished drawing"]);
+  });
+
+  it("doesn't call a sling that is only typed words unfinished", () => {
+    const db = openDb(":memory:");
+    createFw(db, fw("1", "X", [{ description: "Tag only, 5T", quantity: "1" }, { description: "  ", quantity: "1", drawing: null }]));
+    expect(rowsOf(db).map((r) => r.Flag)).toEqual(["Typed line only: no materials listed", "No finished drawing"]);
+  });
+});
+
+describe("how the rows look", () => {
+  it("shades what needs checking, not a typed-only sling, and marks where each FW starts", () => {
+    const db = openDb(":memory:");
+    createFw(db, fw("1", "X", [{ description: "Tag only", quantity: "1" }, { description: "", quantity: "1" }]));
+    createFw(db, fw("2", "Y", [drawn(singmar, "")]));
+    const plain = { warn: false, first: false };
+    expect(rowLooks(materialRows(db, NOW))).toEqual([
+      { warn: true, first: true }, { warn: true, first: false }, { warn: true, first: false }, // no sling quantity
+      { ...plain, first: true }, { ...plain, warn: true },
+    ]);
+  });
+});
+
 describe("the page and workbook Excel reads", () => {
   const app = () => {
     const db = openDb(":memory:");
-    createFw(db, fw("11/2208", "=1+1 <b>A&B</b>", [drawn(singmar, "2 lengths")]));
+    createFw(db, { ...fw("11/2208", "=1+1 <b>A&B</b>", [drawn(singmar, "2 lengths")]), requiredTime: "12:00" });
     return api(db);
   };
 
@@ -147,9 +212,13 @@ describe("the page and workbook Excel reads", () => {
     expect(res.headers.get("content-type")).toContain("text/html");
     expect(res.headers.get("cache-control")).toBe("no-store");
     const html = await res.text();
-    expect(html).toContain(`<td style='mso-number-format:"\\@"'>11/2208</td>`);
-    expect(html).toContain(`<td style='mso-number-format:"\\@"'>=1+1 &lt;b&gt;A&amp;B&lt;/b&gt;</td>`);
-    expect(html).toContain("<td>8</td>");
+    const first = "background:#ffffff;border-top:1.0pt solid #59626e";
+    expect(html).toContain(`<td style='mso-number-format:"\\@";${first}'>11/2208</td>`);
+    expect(html).toContain(`<td style='mso-number-format:"\\@";${first}'>=1+1 &lt;b&gt;A&amp;B&lt;/b&gt;</td>`);
+    expect(html).toContain(`<td style='${first}'>8</td>`);
+    expect(html).toContain(`<td style='mso-number-format:"dd\\/mm\\/yyyy";${first}'>46381</td>`);
+    expect(html).toContain(`<td style='mso-number-format:"hh\\:mm";${first}'>0.5</td>`);
+    expect(html).toContain(`<td style='mso-number-format:"dd\\/mm\\/yyyy hh\\:mm";${first}'>`);
   });
 
   it("downloads a workbook linked to the address it was opened from, with today's rows in it", async () => {

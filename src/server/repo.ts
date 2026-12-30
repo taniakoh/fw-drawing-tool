@@ -1,8 +1,8 @@
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import { and, desc, eq, like, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, like, or, sql, type SQL } from "drizzle-orm";
 import { ADDED_COLUMNS, CREATE_SQL, fwPrints, fws, fwVersions, meta, partEntries, partLog } from "./schema.js";
-import { copyOfFw, localDay, type FwData, type FwDetail, type FwListRow, type FwSummary } from "../shared/fw.js";
+import { copyOfFw, localDay, slingsInWords, type FwData, type FwDetail, type FwListRow, type FwSort, type FwSummary } from "../shared/fw.js";
 import { checkChange, seedEntries, TOP_UPS, type PartChange, type PartEntry, type PartListKey, type PartListsData, type Shape, type Unit } from "../shared/parts.js";
 
 export type Db = BetterSQLite3Database;
@@ -65,20 +65,38 @@ function summary(row: typeof fws.$inferSelect): FwSummary {
   };
 }
 
-/** The FWs that match, last saved first; at most `limit` of them when one is given. */
-export function listFws(db: Db, q = "", limit?: number): FwListRow[] {
+const REQUIRED_BY = sql<string>`coalesce(json_extract(${fwVersions.data}, '$.requiredBy'), '')`;
+
+/** The orders in `FwSort`, as SQL. The demo's are in src/client/localApi.ts. */
+function orderOf(sort: FwSort, today: string): SQL[] {
+  const customer = sql`trim(${fws.customer}) COLLATE NOCASE`;
+  switch (sort) {
+    case "saved": return [];
+    case "savedOldest": return [asc(fws.updatedAt), asc(fws.id)];
+    case "due": return [sql`${REQUIRED_BY} = ''`, sql`${REQUIRED_BY} < ${today}`, sql`CASE WHEN ${REQUIRED_BY} >= ${today} THEN ${REQUIRED_BY} END`, desc(REQUIRED_BY)];
+    case "dueLatest": return [desc(REQUIRED_BY)];
+    case "customer": return [sql`trim(${fws.customer}) = ''`, asc(customer)];
+    case "customerZa": return [desc(customer)];
+  }
+}
+
+/** The FWs that match, last saved first unless `sort` says otherwise; at most `limit` of them when one is given. */
+export function listFws(db: Db, q = "", limit?: number, sort: FwSort = "saved", today = localDay()): FwListRow[] {
   const term = `%${q.trim()}%`;
   const where = q.trim() ? or(like(fws.doNo, term), like(fws.customer, term)) : undefined;
   const rows = db
-    .select({ fw: fws, requiredBy: sql<string | null>`json_extract(${fwVersions.data}, '$.requiredBy')` })
+    .select({ fw: fws, data: fwVersions.data })
     .from(fws)
     .leftJoin(fwVersions, and(eq(fwVersions.fwId, fws.id), eq(fwVersions.version, fws.currentVersion)))
     .where(where)
     // the id settles FWs saved in the same moment, so a longer list never reorders the rows already shown
-    .orderBy(desc(fws.updatedAt), desc(fws.id))
+    .orderBy(...orderOf(sort, today), desc(fws.updatedAt), desc(fws.id))
     .limit(limit ?? -1)
     .all();
-  return rows.map((r) => ({ ...summary(r.fw), requiredBy: r.requiredBy ?? "" }));
+  return rows.map((r) => {
+    const data = r.data ? (JSON.parse(r.data) as FwData) : null;
+    return { ...summary(r.fw), requiredBy: data?.requiredBy ?? "", slings: slingsInWords(data?.slings ?? []) };
+  });
 }
 
 export function getFw(db: Db, id: number): FwDetail | null {

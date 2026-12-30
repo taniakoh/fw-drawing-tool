@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The demo keeps its part lists in the browser: they get the same one-time top-ups as the server's database.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { emptyFw, type FwSort } from "../shared/fw";
 import { visibleLists, type PartEntry } from "../shared/parts";
 
 const KEY = "fw-demo-parts-v1";
@@ -47,5 +48,32 @@ describe("Part lists in the demo", () => {
     const d = await (await openDemo()).parts();
     expect(visibleLists(d.entries).constructions).toHaveLength(16);
     expect(d.log).toEqual([]);
+  });
+});
+
+describe("The FW list in the demo", () => {
+  it("sorts as the server does: required next first, then past dates, blanks last", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 30, 12), toFake: ["Date"] });
+    try {
+      const demo = await openDemo();
+      for (const f of await demo.list("", 100, "saved")) await demo.remove(f.id);
+      const add = (doNo: string, customer: string, requiredBy: string) => {
+        vi.advanceTimersByTime(1000);
+        return demo.create({ ...emptyFw("2026-12-30"), doNo, customer, requiredBy });
+      };
+      await add("past", "beta", "2026-12-01");
+      await add("blank", "", "");
+      await add("later", "Alpha", "2027-02-01");
+      await add("today", "Gamma", "2026-12-30");
+      await add("older", "alpha", "2026-11-01");
+      const order = async (sort: FwSort, limit = 100) => (await demo.list("", limit, sort)).map((s) => s.doNo);
+      expect(await order("saved")).toEqual(["older", "today", "later", "blank", "past"]);
+      expect(await order("savedOldest")).toEqual(["past", "blank", "later", "today", "older"]);
+      expect(await order("due")).toEqual(["today", "later", "past", "older", "blank"]);
+      expect(await order("due", 2)).toEqual(["today", "later"]);
+      expect(await order("dueLatest")).toEqual(["later", "today", "past", "older", "blank"]);
+      expect(await order("customer")).toEqual(["older", "later", "past", "today", "blank"]);
+      expect(await order("customerZa")).toEqual(["today", "past", "older", "later", "blank"]);
+    } finally { vi.useRealTimers(); }
   });
 });

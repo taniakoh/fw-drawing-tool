@@ -489,7 +489,7 @@ describe("When the server doesn't answer", () => {
   it("shows 50 FWs at first, says so, and Show more adds the rest; a new search starts at 50 again", async () => {
     const user = userEvent.setup();
     for (let i = 2; i <= 60; i++) fws.set(i, detail(i, { ...emptyFw("2026-11-30"), doNo: `D${i}`, customer: "SMS" }));
-    const list = vi.spyOn(api, "list").mockImplementation(async (_q, limit) => [...fws.values()].slice(0, limit).map((f) => ({ ...f, requiredBy: "2026-09-17" })));
+    const list = vi.spyOn(api, "list").mockImplementation(async (_q, limit) => [...fws.values()].slice(0, limit).map((f) => ({ ...f, requiredBy: "2026-09-17", slings: "4-leg wire" })));
     start("/");
     expect((await screen.findAllByText("17/09/2026"))).toHaveLength(50);
     expect(screen.getByText("Showing the 50 most recently saved")).toBeTruthy();
@@ -498,7 +498,30 @@ describe("When the server doesn't answer", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     await user.type(screen.getByRole("searchbox"), "S");
     expect(await screen.findByRole("button", { name: "Show more" })).toBeTruthy();
-    expect(list).toHaveBeenLastCalledWith("S", 51);
+    expect(list).toHaveBeenLastCalledWith("S", 51, "saved");
+    list.mockRestore();
+  });
+
+  it("sorts by a heading, turns it round, then goes back; the order is kept after opening an FW", async () => {
+    const user = userEvent.setup();
+    const list = vi.spyOn(api, "list");
+    start("/");
+    const heading = (name: string) => screen.findByRole("columnheader", { name });
+    const press = async () => user.click(within(await heading("Required by")).getByRole("button"));
+    await press();
+    expect((await heading("Required by")).getAttribute("aria-sort")).toBe("ascending");
+    expect(screen.getByText("Required next first, then past dates")).toBeTruthy();
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith("", 51, "due"));
+    await press();
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith("", 51, "dueLatest"));
+
+    await user.click(await screen.findByRole("link", { name: "09/0974" }));
+    await screen.findByRole("heading", { name: /D\/O 09\/0974/ });
+    await back();
+    expect((await heading("Required by")).getAttribute("aria-sort")).toBe("descending");
+    await press();
+    expect((await heading("Last saved")).getAttribute("aria-sort")).toBe("descending");
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith("", 51, "saved"));
     list.mockRestore();
   });
 

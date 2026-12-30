@@ -7,7 +7,33 @@ import { crc32 } from "node:zlib";
  */
 
 export type Cell = string | number | null;
-export interface Column { name: string; width: number; numeric?: boolean }
+/** What a column holds: text unless it says otherwise. Dates and times are Excel's own numbers (`excelDay`, `excelTime`), shown as dates. */
+export type Kind = "text" | "number" | "date" | "time" | "moment";
+export interface Column { name: string; width: number; kind?: Kind }
+
+/** How Excel shows each kind. Text keeps "11/2208" from being read as a date. */
+export const FORMAT: Record<Kind, string> = { text: "@", number: "General", date: "dd/mm/yyyy", time: "hh:mm", moment: "dd/mm/yyyy hh:mm" };
+
+const DAY_MS = 86_400_000;
+/** 1 January 1970 as Excel counts days. */
+const EPOCH = 25_569;
+/**
+ * "2026-09-17" as Excel counts days, or null if it isn't a day in the 2000s: a date box takes a year typed as "26" for
+ * the year 26, which Excel can't show, and `Date` turns 30 February into 2 March.
+ */
+export function excelDay(day: unknown): number | null {
+  if (typeof day !== "string" || !/^20\d{2}-\d{2}-\d{2}$/.test(day)) return null;
+  const d = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(day) ? d.getTime() / DAY_MS + EPOCH : null;
+}
+/** "14:30" as Excel counts times, a part of a day, or null if it isn't a time. */
+export function excelTime(time: unknown): number | null {
+  const m = typeof time === "string" ? /^([01]\d|2[0-3]):([0-5]\d)/.exec(time) : null;
+  return m && (Number(m[1]) * 60 + Number(m[2])) / 1440;
+}
+/** A moment to the minute, by this computer's own clock. */
+export const excelMoment = (d: Date) =>
+  Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()) / DAY_MS + EPOCH;
 
 /** How often an open workbook asks for the latest rows. */
 export const REFRESH_MINUTES = 5;
@@ -30,8 +56,32 @@ const rels = (list: [id: string, type: string, target: string][]) =>
   xml(`<Relationships xmlns="${PKG}/relationships">${list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${REL}/${type}" Target="${target}"/>`).join("")}</Relationships>`);
 const override = ([part, type]: [string, string]) => `<Override PartName="/xl/${part}.xml" ContentType="${TYPE}.${type}+xml"/>`;
 
-/** Cell styles, by their place in styles.xml. Text keeps "11/2208" from being read as a date. */
-const STYLE = { plain: 0, head: 1, text: 2 };
+/** How a row looks: `warn` has something to check, `first` starts a new group and gets a stronger line above it. */
+export interface Look { warn: boolean; first: boolean }
+/** The sheet's colours, as in the app (DESIGN.md). The file and the page it pulls both use them, so a refresh doesn't change the look. */
+export const COLOR = { head: "#003da5", headInk: "#ffffff", plain: "#ffffff", warn: "#fff4d6", line: "#e1e4e9", groupLine: "#59626e" };
+const argb = (hex: string) => `FF${hex.slice(1).toUpperCase()}`;
+
+/** Cell styles, by their place in styles.xml: three fixed ones, a bare one for each kind, then each kind in each look. */
+const STYLE = { none: 0, title: 1, head: 2 };
+const KINDS: Kind[] = ["number", "text", "date", "time", "moment"];
+const FORMAT_ID: Record<Kind, number> = { number: 0, text: 49, date: 164, time: 165, moment: 166 };
+const LOOKS: Look[] = [{ warn: false, first: false }, { warn: false, first: true }, { warn: true, first: false }, { warn: true, first: true }];
+const styleOf = ({ kind = "text" }: Column, look?: Look) =>
+  3 + KINDS.indexOf(kind) + (look ? KINDS.length * (1 + LOOKS.findIndex((l) => l.warn === look.warn && l.first === look.first)) : 0);
+const solid = (hex: string) => `<fill><patternFill patternType="solid"><fgColor rgb="${argb(hex)}"/></patternFill></fill>`;
+const lineAbove = (weight: string, hex: string) => `<border><top style="${weight}"><color rgb="${argb(hex)}"/></top></border>`;
+const STYLES = [
+  `<numFmts count="3">${(["date", "time", "moment"] as const).map((k) => `<numFmt numFmtId="${FORMAT_ID[k]}" formatCode="${FORMAT[k]}"/>`).join("")}</numFmts>`,
+  `<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="${argb(COLOR.headInk)}"/><name val="Calibri"/></font></fonts>`,
+  `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${solid(COLOR.head)}${solid(COLOR.plain)}${solid(COLOR.warn)}</fills>`,
+  `<borders count="3"><border/>${lineAbove("thin", COLOR.line)}${lineAbove("medium", COLOR.groupLine)}</borders>`,
+  `<cellStyleXfs count="1"><xf/></cellStyleXfs>`,
+  `<cellXfs count="${3 + KINDS.length * (1 + LOOKS.length)}"><xf/><xf fontId="1" applyFont="1"/><xf fontId="2" fillId="2" applyFont="1" applyFill="1"/>`,
+  ...KINDS.map((k) => `<xf numFmtId="${FORMAT_ID[k]}" applyNumberFormat="1"/>`),
+  ...LOOKS.flatMap((l) => KINDS.map((k) => `<xf numFmtId="${FORMAT_ID[k]}" fillId="${l.warn ? 4 : 3}" borderId="${l.first ? 2 : 1}" applyNumberFormat="1" applyFill="1" applyBorder="1"/>`)),
+  `</cellXfs>`,
+].join("");
 const cell = (v: Cell, style: number) => {
   if (v === null || v === "") return `<c s="${style}"/>`;
   if (typeof v === "number") return `<c s="${style}"><v>${v}</v></c>`;
@@ -41,9 +91,11 @@ const row = (cells: string[]) => `<row>${cells.join("")}</row>`;
 /** "A" for column 1; a linked sheet has fewer than 26 columns. */
 const letter = (n: number) => String.fromCharCode(64 + n);
 
-export function linkedWorkbook({ url, columns, rows, about }: { url: string; columns: Column[]; rows: Cell[][]; about: string[] }): Buffer {
-  const styleOf = (c: Column) => (c.numeric ? STYLE.plain : STYLE.text);
-  const sheet = [columns.map((c) => cell(c.name, STYLE.head)), ...rows.map((r) => r.map((v, i) => cell(v, styleOf(columns[i]!))))];
+/** A line on the About sheet: plain words, or a title in bold. */
+export type AboutLine = string | { title: string };
+
+export function linkedWorkbook({ url, columns, rows, looks, about }: { url: string; columns: Column[]; rows: Cell[][]; looks: Look[]; about: AboutLine[] }): Buffer {
+  const sheet = [columns.map((c) => cell(c.name, STYLE.head)), ...rows.map((r, n) => r.map((v, i) => cell(v, styleOf(columns[i]!, looks[n]))))];
   const cols = columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width}" style="${styleOf(c)}" customWidth="1"/>`).join("");
   const range = `${LINKED_SHEET}!$A$1:$${letter(columns.length)}$${sheet.length}`;
   const overrides: [string, string][] = [
@@ -57,12 +109,12 @@ export function linkedWorkbook({ url, columns, rows, about }: { url: string; col
     ["xl/_rels/workbook.xml.rels", rels([["rId1", "worksheet", "worksheets/sheet1.xml"], ["rId2", "worksheet", "worksheets/sheet2.xml"], ["rId3", "styles", "styles.xml"], ["rId4", "connections", "connections.xml"]])],
     ["xl/worksheets/sheet1.xml", xml(`<worksheet xmlns="${NS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${sheet.map(row).join("")}</sheetData></worksheet>`)],
     ["xl/worksheets/_rels/sheet1.xml.rels", rels([["rId1", "queryTable", "../queryTables/queryTable1.xml"]])],
-    ["xl/worksheets/sheet2.xml", xml(`<worksheet xmlns="${NS}"><cols><col min="1" max="1" width="110" customWidth="1"/></cols><sheetData>${about.map((t, i) => row([cell(t, i === 0 ? STYLE.head : STYLE.text)])).join("")}</sheetData></worksheet>`)],
+    ["xl/worksheets/sheet2.xml", xml(`<worksheet xmlns="${NS}"><cols><col min="1" max="1" width="110" customWidth="1"/></cols><sheetData>${about.map((t) => row([typeof t === "string" ? cell(t, STYLE.none) : cell(t.title, STYLE.title)])).join("")}</sheetData></worksheet>`)],
     // overwriteClear: a refresh writes over the old rows and clears any left over, so formulas on other sheets keep their references
     ["xl/queryTables/queryTable1.xml", xml(`<queryTable xmlns="${NS}" name="${QUERY}" growShrinkType="overwriteClear" refreshOnLoad="1" adjustColumnWidth="0" connectionId="1"/>`)],
     // textDates: a D/O No. like "11/2208" stays as written
     ["xl/connections.xml", xml(`<connections xmlns="${NS}"><connection id="1" name="FW materials" description="Materials of every saved FW, from the FW tool" type="4" refreshedVersion="8" background="1" refreshOnLoad="1" interval="${REFRESH_MINUTES}" saveData="1"><webPr parsePre="1" consecutive="1" xl2000="1" textDates="1" url="${escapeXml(url)}" htmlTables="1" htmlFormat="all"/></connection></connections>`)],
-    ["xl/styles.xml", xml(`<styleSheet xmlns="${NS}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="49" applyNumberFormat="1"/></cellXfs></styleSheet>`)],
+    ["xl/styles.xml", xml(`<styleSheet xmlns="${NS}">${STYLES}</styleSheet>`)],
   ]);
 }
 

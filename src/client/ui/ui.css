@@ -245,10 +245,24 @@
   .list-hint { margin: 0; text-align: right; font-size: var(--t-label); }
   @media (max-width: 600px) { .list-hint { text-align: left; } }
   input.search { max-width: 560px; min-height: 42px; font-size: var(--t-body); margin: 16px 0; border-radius: var(--r-control); padding: 0 14px; }
-  table.list { background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: var(--r-card); border-collapse: separate; border-spacing: 0; overflow: hidden; }
-  table.list th { background: var(--cc-card); color: var(--cc-ink-2); font-size: var(--t-caps); font-weight: 600; padding: 14px 16px; border-bottom: 1.5px solid var(--cc-line); letter-spacing: 0.06em; }
+  table.list { background: var(--cc-card); border: 1px solid var(--cc-line); border-radius: var(--r-card); border-collapse: separate; border-spacing: 0; overflow: clip; }
+  /* the headings stay in view down a long list ("clip" above, as "hidden" would hold them to the table) */
+  table.list th { position: sticky; top: 0; z-index: 1; background: var(--cc-card); color: var(--cc-ink-2); font-size: var(--t-caps); font-weight: 600; padding: 14px 16px; border-bottom: 1.5px solid var(--cc-line); letter-spacing: 0.06em; }
   table.list td { padding: 12px 16px; border-bottom: 1px solid var(--cc-line); font-variant-numeric: tabular-nums; }
-  table.list td:last-child { white-space: nowrap; }
+  table.list td:last-child, table.list th { white-space: nowrap; }
+  table.list th:has(.list__sort) { padding: 0; }
+  .list__sort { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+  .list__sort .ui-icon { flex: none; }
+  .list__sort:focus-visible { outline: 2px solid var(--cc-blue); outline-offset: -4px; }
+  th[aria-sort] .list__sort { color: var(--cc-blue); }
+  /* typed text can be long: three lines, and the rest in its title */
+  td.list__slings { color: var(--cc-ink-2); font-size: var(--t-control); }
+  td.list__slings span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 46ch; overflow-wrap: anywhere; }
+  td.list__wide { white-space: nowrap; }
+  /* a tablet held upright gives the version's room to the slings */
+  @media (max-width: 900px) { table.list .list__version { display: none; } }
+  /* a phone, or a very narrow window, has no room for the slings and last saved either */
+  @media (max-width: 700px) { table.list :is(.list__slings, .list__wide) { display: none; } }
   table.list tbody tr:last-child td { border-bottom: 0; }
   /* the row's ⋮ menu: a 40px button in a narrow last column, padded so rows keep their height */
   table.list .list__actions { width: 56px; padding: 4px 8px; text-align: right; }
@@ -299,7 +313,9 @@
   .newer-note__text { margin: 0 0 8px; }
   .newer-note__ways { flex-wrap: wrap; gap: 8px; }
   .menu-hint { margin: 6px 4px 2px; font-size: var(--t-label); color: var(--cc-warn-ink); }
-  .list-find { display: grid; max-width: 560px; margin: 16px 0; }
+  .list-tools { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; margin: 16px 0; }
+  .list-find { display: grid; flex: 1 1 280px; max-width: 560px; }
+  .list-order { margin: 0; font-size: var(--t-label); }
   .list-find input.search { margin: 0; }
   .list-failed { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .list-failed p { margin: 0; }
@@ -470,9 +486,10 @@
     h1 { font-size: 20px; }
     .fw-bar .staging, .fw-bar__cust { display: none; }
     .fw-bar__do { flex-shrink: 1; min-width: 5em; overflow: hidden; text-overflow: ellipsis; }
-    /* a phone has no room for the version and last saved */
-    table.list :is(th, td):is(:nth-child(4), :nth-child(5)) { display: none; }
-    table.list th, table.list td { padding: 14px 12px; }
+    table.list th, table.list td { padding: 14px 8px; }
+    table.list th { letter-spacing: 0; white-space: normal; }
+    table.list .list__actions { width: 40px; padding: 4px 0; }
+    .list__sort { gap: 4px; padding: 0 8px; text-align: left; }
   }
 }
 
@@ -548,6 +565,7 @@
   .ui-btn--danger-solid:hover:not(:disabled) { background: var(--cc-danger-deep); border-color: var(--cc-danger-deep); }
   .ui-btn--quiet:hover:not(:disabled) { background: none; text-decoration: underline; }
   .ui-iconbtn:hover:not(:disabled) { border-color: var(--cc-blue); background: var(--cc-pale); }
+  .list__sort:hover { color: var(--cc-blue); }
   .ui-rowmenu:hover { border-color: transparent; color: var(--cc-blue); }
   table.list tbody tr:hover .ui-rowmenu { color: var(--cc-blue); }
   .ui-chip:hover { border-color: var(--cc-blue); }
