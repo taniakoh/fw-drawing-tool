@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advice, description, end, isGuidedLine, lengthsFromGraph, lineAfterLengths, parseEyeSize, layout, materials, newSpec, SAMPLE_SPECS, withClutch, withEyeSize, withFitting, withLegs, withMaterial, withRopeSize, withTerm, type Spec } from "./sling.js";
+import { advice, quantityIn, withQuantity, description, end, isGuidedLine, lengthsFromGraph, lineAfterLengths, parseEyeSize, layout, materials, newSpec, SAMPLE_SPECS, withClutch, withEyeSize, withFitting, withLegs, withMaterial, withRopeSize, withTerm, type Spec } from "./sling.js";
 
 const singmar: Spec = {
   legs: 1,
@@ -353,4 +353,20 @@ describe("a rope or chain with no size", () => {
     expect(isGuidedLine(description(toChain).replace("?mm", "0mm"), toChain)).toBe(true);
     expect(isGuidedLine("4-leg chain sling", toChain)).toBe(false);
   });
+});
+
+describe("the quantity as typed is the real one (#133)", () => {
+  const s = SAMPLE_SPECS.altechA; // "2 sets"
+
+  it("reads the answers' quantity from the text, and changes nothing when they agree", () => {
+    expect(withQuantity(s, "2 sets")).toBe(s);
+    expect(withQuantity(s, "5 lengths")).toMatchObject({ qty: "5", unit: "lengths" });
+    expect(withQuantity(s, "5")).toMatchObject({ qty: "5", unit: "sets" });
+    expect(withQuantity(s, "as needed")).toMatchObject({ qty: "", unit: "sets" });
+  });
+
+  it.each([
+    ["5 sets", "lengths", "5 lengths"], ["1 set", "lengths", "1 length"], ["2 Lengths", "sets", "2 sets"], ["5", "sets", "5 sets"], ["2sets", "lengths", "2lengths"],
+    ["2 sets + 1 spare", "lengths", "2 lengths + 1 spare"], ["as needed", "sets", "as needed"], ["to be settled", "lengths", "to be settled"], ["", "sets", ""],
+  ] as const)("counts %j in %s: %j", (text, unit, after) => expect(quantityIn(text, unit)).toBe(after));
 });

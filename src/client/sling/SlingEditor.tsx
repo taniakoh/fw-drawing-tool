@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, isGuidedLine, isPerLeg, layout, layoutAgain, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, TERM_LABEL, tagStamps,
+  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, isGuidedLine, isPerLeg, layout, layoutAgain, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, quantityIn, withQuantity, TERM_LABEL, tagStamps,
   WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withPerLeg, withRope, withRopeSize, withTerm,
   type Advice, type End, type EndQuestion, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
@@ -33,9 +33,7 @@ const stepName = (id: StepId, s: Spec) => (id === "join" && s.legs === 1 ? "Top"
 
 /** The answers Guided starts from: the usual defaults, with any quantity already typed ("2 sets"). */
 function startSpec(quantity: string): Spec {
-  const s = newSpec();
-  const n = parseInt(quantity, 10);
-  return Number.isNaN(n) ? s : { ...s, qty: String(n), unit: /set/i.test(quantity) ? "sets" : "lengths" };
+  return withQuantity(newSpec(), quantity);
 }
 
 /** The questions for these answers: multi-leg slings ask what joins the legs; chain asks its top fitting, a shortening clutch and bottom fittings;
@@ -353,7 +351,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   /** Guided is open on a finished sling ("Change answers"). The sling stays finished meanwhile, each answer saved straight
    *  into it, so a Save or Print before "Finish drawing" still has the drawing (the printed FW leaves out an unfinished one). */
   const [changing, setChanging] = useState(false);
-  const spec = drawing ? drawing.spec ?? null : startSpec(sling.quantity);
+  const spec = !drawing ? startSpec(sling.quantity) : drawing.spec ? withQuantity(drawing.spec, sling.quantity) : null;
   const steps = spec ? stepsFor(spec) : [];
   const step = Math.max(0, steps.indexOf(stepId));
   /** Whether Guided may write the description: only while it is empty or still what Guided wrote from these answers. A typed one is kept (#95). */
@@ -403,7 +401,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     if (drawing.source === "custom") {
       const ok = await confirm({
         title: "Change answers?",
-        body: "The drawing is redrawn from your answers. Changes you made in Custom are lost.",
+        body: "The drawing is redrawn from your answers. The quantity stays, and so do lengths if the legs are the same. Other changes you made in Custom are lost.",
         confirm: "Discard Custom changes",
         danger: true,
       });
@@ -561,7 +559,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
               <h2 className="guided__q">How many legs?</h2>
               <Choices count={5}>
                 {[1, 2, 3, 4].map((n) => (
-                  <ChoiceCard key={n} selected={!usual && spec.legs === n} onSelect={() => { const s = withLegs(spec, n); answerAndAdvance(s, { quantity: qtyText(s.qty, s.unit) }); }} title={`${n} ${n === 1 ? "leg" : "legs"}`} glyph={legsGlyph(n)} />
+                  <ChoiceCard key={n} selected={!usual && spec.legs === n} onSelect={() => { const s = withLegs(spec, n); answerAndAdvance(s, s.unit === spec.unit ? {} : { quantity: quantityIn(sling.quantity, s.unit) }); }} title={`${n} ${n === 1 ? "leg" : "legs"}`} glyph={legsGlyph(n)} />
                 ))}
                 {/* anything Guided doesn't ask about: draw it by hand */}
                 <ChoiceCard onSelect={() => void otherShape()} title="Other shape" hint="Draw in Custom" plainHint
@@ -702,7 +700,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
                 <input aria-label="Quantity" type="number" min={1} value={Number.isNaN(qty) ? "" : qty} autoFocus
                   onChange={(e) => setSpec({ ...spec, qty: e.target.value }, { quantity: qtyText(e.target.value, spec.unit) })} />
                 <select aria-label="Counted in" title="Counted in" value={spec.unit}
-                  onChange={(e) => { const unit = e.target.value as Spec["unit"]; setSpec({ ...spec, unit }, { quantity: qtyText(spec.qty, unit) }); }}>
+                  onChange={(e) => { const unit = e.target.value as Spec["unit"]; setSpec({ ...spec, unit }, { quantity: quantityIn(sling.quantity, unit) }); }}>
                   <option value="lengths">lengths</option>
                   <option value="sets">sets</option>
                 </select>
@@ -746,7 +744,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
           {!full && children}
           <MaterialsList graph={drawing.graph} quantity={sling.quantity}
             qtyField={<QtyField spec={drawing.source === "guided" ? spec : null} quantity={sling.quantity}
-              onSpec={(s) => setSpec(s, { quantity: qtyText(s.qty, s.unit) })} onText={(q) => onChange({ ...sling, quantity: q })} />} />
+              onSpec={(s) => setSpec(s, { quantity: s.unit === spec?.unit ? qtyText(s.qty, s.unit) : quantityIn(sling.quantity, s.unit) })} onText={(q) => onChange({ ...sling, quantity: q })} />} />
           <RuleNotes label="Notes" notes={notes} onFix={applyFix} onGoto={gotoFor} />
         </div>
       </div>

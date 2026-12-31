@@ -829,6 +829,22 @@ export function newSpec(): Spec {
 
 /** "2 lengths", "1 length", "4 sets", "1 set". */
 export const qtyText = (qty: string, unit: Spec["unit"]) => (qty.trim() ? `${qty.trim()} ${qty.trim() === "1" ? unit.replace(/s$/, "") : unit}` : "");
+/** "sets" or "lengths" as a word in a quantity someone typed ("2sets" too, but not "settled"). */
+const UNIT_WORD = /(?<![a-z])(set|length)s?(?![a-z])/i;
+/** A quantity counted in another unit: "5 sets" in lengths is "5 lengths". Anything else typed with it stays, and so does text with no number ("as needed"). */
+export const quantityIn = (quantity: string, unit: Spec["unit"]): string =>
+  /^\s*\d+\s*$/.test(quantity) ? qtyText(quantity, unit)
+    : quantity.replace(UNIT_WORD, /^\s*1(?![.\d])/.test(quantity) ? unit.replace(/s$/, "") : unit);
+/**
+ * Guided answers with the sling's quantity as it is written now. The text is the real one: Custom changes it alone, so the
+ * copy in the answers can be out of date, also on FWs saved before (#133).
+ */
+export function withQuantity(s: Spec, quantity: string): Spec {
+  if (quantity === qtyText(s.qty, s.unit)) return s;
+  const n = parseInt(quantity, 10);
+  const word = UNIT_WORD.exec(quantity)?.[1]?.toLowerCase();
+  return { ...s, qty: Number.isNaN(n) ? "" : String(n), unit: word === "set" ? "sets" : word === "length" ? "lengths" : s.unit };
+}
 
 /** The usual head for a leg count: none for 1, a masterlink for 2, a masterlink assembly for 3 or 4. */
 const usualHead = (n: number): Spec["head"] => (n === 1 ? "none" : n === 2 ? "masterlink" : "assembly");
