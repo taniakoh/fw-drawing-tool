@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advice, quantityIn, withQuantity, description, end, isGuidedLine, lengthsFromGraph, lineAfterLengths, parseEyeSize, layout, materials, newSpec, SAMPLE_SPECS, withClutch, withEyeSize, withFitting, withLegs, withMaterial, withRopeSize, withTerm, type Spec } from "./sling.js";
+import { advice, description, end, parseEyeSize, layout, materials, newSpec, SAMPLE_SPECS, withClutch, withEyeSize, withFitting, withLegs, withMaterial, withRopeSize, withTerm, type Spec } from "./sling.js";
 
 const singmar: Spec = {
   legs: 1,
@@ -155,16 +155,6 @@ describe("lengths print as entered", () => {
     expect(materials(layout(legs2), "1 set")[0]!.qty).toBe("0.3 m total");
     expect(materials(layout({ ...legs2, lengths: [1.1, 2.2] }), "3 sets")[0]!.qty).toBe("9.9 m total");
   });
-
-  it("still knows a line saved when lengths were rounded to 10 cm as Guided's own", () => {
-    const from: Spec = { ...SAMPLE_SPECS.singmar, lengths: [10.75] }, to: Spec = { ...from, lengths: [12.25] };
-    const saved = description(from).replace("10.75 mtr", "10.8 mtr");
-    expect(lineAfterLengths(saved, from, to)).toBe(description(to));
-    expect(lineAfterLengths("Spare rope, 10.8 mtr", from, to)).toBe("Spare rope, 12.25 mtr");
-    const savedUneven = description(uneven).replace("10.75", "10.8").replace("12.25", "12.3");
-    const next: Spec = { ...uneven, lengths: [12.5, 10.5, 10.75, 13] };
-    expect(lineAfterLengths(savedUneven, uneven, next)).toBe(description(next));
-  });
 });
 
 describe("alloy chain (#46)", () => {
@@ -269,38 +259,6 @@ describe("eye sizes on soft eyes (#51)", () => {
   });
 });
 
-describe("a Guided sling's lengths changed in Custom", () => {
-  const altech = SAMPLE_SPECS.altechB;
-  const stretched = (g: ReturnType<typeof layout>, m: number, only?: string) =>
-    ({ ...g, legs: g.legs.map((l) => (!only || l.id === only ? { ...l, length: m } : l)) });
-
-  it("follows the drawing's lengths, per leg once they differ", () => {
-    const g = layout(altech);
-    expect(lengthsFromGraph(altech, g)).toBeNull();
-    const all = lengthsFromGraph(altech, stretched(g, 10.5))!;
-    expect(all.lengths.slice(0, 4)).toEqual([10.5, 10.5, 10.5, 10.5]);
-    expect(all.lengthsPerLeg).toBeFalsy();
-    const one = lengthsFromGraph(altech, stretched(g, 8, "l2"))!;
-    expect(one.lengths.slice(0, 4)).toEqual([6, 8, 6, 6]);
-    expect(one.lengthsPerLeg).toBe(true);
-  });
-
-  it("leaves the lengths alone once a leg was added or removed", () => {
-    const g = layout(altech);
-    expect(lengthsFromGraph(altech, { ...g, legs: g.legs.slice(0, 3) })).toBeNull();
-  });
-
-  it("rewrites the printed line Guided wrote, and swaps the length in a typed one", () => {
-    const to = lengthsFromGraph(altech, stretched(layout(altech), 10.5))!;
-    expect(lineAfterLengths(description(altech), altech, to)).toBe(description(to));
-    expect(lineAfterLengths("4-leg 16mm alloy chain, clevis hook, 6 mtr", altech, to)).toBe("4-leg 16mm alloy chain, clevis hook, 10.5 mtr");
-    // said twice, not at all, or only inside another number: left to the requestor
-    expect(lineAfterLengths("6 mtr, cut to 6 mtr", altech, to)).toBe("6 mtr, cut to 6 mtr");
-    expect(lineAfterLengths("4-leg chain sling", altech, to)).toBe("4-leg chain sling");
-    expect(lineAfterLengths("4-leg chain, 16 mtr", altech, to)).toBe("4-leg chain, 16 mtr");
-  });
-});
-
 describe("a rope or chain with no size", () => {
   const toChain = withMaterial(SAMPLE_SPECS.altechA, "chain");
   const toWire = withMaterial(SAMPLE_SPECS.altechB, "wire");
@@ -348,25 +306,7 @@ describe("a rope or chain with no size", () => {
     expect(texts).toContain("Join the chain to the masterlink assembly with a hammerlock. Add hammerlock");
   });
 
-  it("writes ? in the printed line, and still knows a line Guided wrote with 0mm", () => {
+  it("writes ? in the printed line", () => {
     expect(description(toChain)).toMatch(/^4-leg \?mm alloy chain, /);
-    expect(isGuidedLine(description(toChain).replace("?mm", "0mm"), toChain)).toBe(true);
-    expect(isGuidedLine("4-leg chain sling", toChain)).toBe(false);
   });
-});
-
-describe("the quantity as typed is the real one (#133)", () => {
-  const s = SAMPLE_SPECS.altechA; // "2 sets"
-
-  it("reads the answers' quantity from the text, and changes nothing when they agree", () => {
-    expect(withQuantity(s, "2 sets")).toBe(s);
-    expect(withQuantity(s, "5 lengths")).toMatchObject({ qty: "5", unit: "lengths" });
-    expect(withQuantity(s, "5")).toMatchObject({ qty: "5", unit: "sets" });
-    expect(withQuantity(s, "as needed")).toMatchObject({ qty: "", unit: "sets" });
-  });
-
-  it.each([
-    ["5 sets", "lengths", "5 lengths"], ["1 set", "lengths", "1 length"], ["2 Lengths", "sets", "2 sets"], ["5", "sets", "5 sets"], ["2sets", "lengths", "2lengths"],
-    ["2 sets + 1 spare", "lengths", "2 lengths + 1 spare"], ["as needed", "sets", "as needed"], ["to be settled", "lengths", "to be settled"], ["", "sets", ""],
-  ] as const)("counts %j in %s: %j", (text, unit, after) => expect(quantityIn(text, unit)).toBe(after));
 });

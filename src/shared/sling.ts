@@ -827,25 +827,6 @@ export function newSpec(): Spec {
   };
 }
 
-/** "2 lengths", "1 length", "4 sets", "1 set". */
-export const qtyText = (qty: string, unit: Spec["unit"]) => (qty.trim() ? `${qty.trim()} ${qty.trim() === "1" ? unit.replace(/s$/, "") : unit}` : "");
-/** "sets" or "lengths" as a word in a quantity someone typed ("2sets" too, but not "settled"). */
-const UNIT_WORD = /(?<![a-z])(set|length)s?(?![a-z])/i;
-/** A quantity counted in another unit: "5 sets" in lengths is "5 lengths". Anything else typed with it stays, and so does text with no number ("as needed"). */
-export const quantityIn = (quantity: string, unit: Spec["unit"]): string =>
-  /^\s*\d+\s*$/.test(quantity) ? qtyText(quantity, unit)
-    : quantity.replace(UNIT_WORD, /^\s*1(?![.\d])/.test(quantity) ? unit.replace(/s$/, "") : unit);
-/**
- * Guided answers with the sling's quantity as it is written now. The text is the real one: Custom changes it alone, so the
- * copy in the answers can be out of date, also on FWs saved before (#133).
- */
-export function withQuantity(s: Spec, quantity: string): Spec {
-  if (quantity === qtyText(s.qty, s.unit)) return s;
-  const n = parseInt(quantity, 10);
-  const word = UNIT_WORD.exec(quantity)?.[1]?.toLowerCase();
-  return { ...s, qty: Number.isNaN(n) ? "" : String(n), unit: word === "set" ? "sets" : word === "length" ? "lengths" : s.unit };
-}
-
 /** The usual head for a leg count: none for 1, a masterlink for 2, a masterlink assembly for 3 or 4. */
 const usualHead = (n: number): Spec["head"] => (n === 1 ? "none" : n === 2 ? "masterlink" : "assembly");
 
@@ -1075,54 +1056,8 @@ function clutchTexts(s: Spec): string[] {
   });
   return groups.map((g) => `${g.from === g.to ? `leg ${g.from + 1}` : `legs ${g.from + 1}-${g.to + 1}`} ${g.t}`);
 }
-const mtr = (m: number) => `${exact(m)} mtr`;
-/** How the description wrote a length until Dec 2026, rounded to 10 cm. Only for knowing a line saved back then. */
-const roundedMtr = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} mtr`;
-
-/**
- * A Guided sling's lengths after Custom changed its drawing's (dragging or typing a length): Guided leg i is drawn as
- * leg `l{i+1}`. Null when no length changed, or when the drawing no longer has the sling's legs (one added or removed).
- */
-export function lengthsFromGraph(s: Spec, g: Graph): Spec | null {
-  const drawn = Array.from({ length: s.legs }, (_, i) => g.legs.find((l) => l.id === `l${i + 1}`)?.length);
-  if (g.legs.length !== s.legs || drawn.some((m) => m === undefined)) return null;
-  const lens = drawn as number[];
-  if (lens.every((m, i) => m === (s.lengthsPerLeg ? s.lengths[i] : s.lengths[0]))) return null;
-  const perLeg = lens.some((m) => m !== lens[0]);
-  return { ...s, lengths: [...lens, ...s.lengths.slice(s.legs)], lengthsPerLeg: perLeg || undefined };
-}
-
-/**
- * The printed line once Custom changed a Guided sling's lengths (`from` to `to`). Text Guided wrote is written again.
- * A typed line is kept as typed, except that its one mention of the old length ("6 mtr") becomes the new one, when
- * every leg had one length and still has; a line that says it twice, or not at all, is left for the requestor.
- */
-export function lineAfterLengths(text: string, from: Spec, to: Spec): string {
-  if (isGuidedLine(text, from)) return description(to);
-  const one = (x: Spec) => {
-    const lens = x.lengths.slice(0, x.lengthsPerLeg ? x.legs : 1);
-    return lens.length && lens.every((m) => m === lens[0]) && lens[0]! > 0 ? lens[0]! : null;
-  };
-  const was = one(from), now = one(to);
-  if (was === null || now === null) return text;
-  const old = text.includes(mtr(was)) ? mtr(was) : roundedMtr(was);
-  const at = text.indexOf(old);
-  // just once, and as a whole number: "16 mtr" isn't "6 mtr"
-  if (at < 0 || text.indexOf(old, at + 1) >= 0 || /[\d.]/.test(text[at - 1] ?? "")) return text;
-  return text.slice(0, at) + mtr(now) + text.slice(at + old.length);
-}
-
-/**
- * Whether a sling's line is still the one Guided wrote from these answers: as written now, with lengths rounded as
- * before, with a missing size as "0mm" as before, or with "Alloy chain" as before 8 Dec 2026. Capitals and spaces
- * around it don't make it the requestor's own.
- */
-export const isGuidedLine = (text: string, s: Spec): boolean => {
-  const plain = (t: string) => t.trim().toLowerCase();
-  return [description(s), describe(s, roundedMtr)].some((line) =>
-    plain(line) === plain(text) || (!s.rope.size && plain(line.replace("?mm", "0mm")) === plain(text)));
-};
-
+/** A length as the description line writes it: "10.75 mtr". */
+export const mtr = (m: number) => `${exact(m)} mtr`;
 /** The kind of sling a drawing shows, as it heads the drawing on the printed FW: "2-legged chain sling". Custom can mix the two. */
 export const slingKind = (g: Graph) => {
   const has = (m: RopeSpec["material"]) => g.legs.some((l) => l.rope.material === m);
@@ -1132,7 +1067,8 @@ export const slingKind = (g: Graph) => {
 /** The FW description line from the Guided answers, in the words requestors write on the paper form. */
 export const description = (s: Spec): string => describe(s, mtr);
 
-function describe(s: Spec, lengthText: (m: number) => string): string {
+/** The same line with its lengths written another way: how FWs were saved before (see slingDraft.ts). */
+export function describe(s: Spec, lengthText: (m: number) => string): string {
   const isWire = s.rope.material === "wire";
   const bottoms = s.bottoms.slice(0, s.legs);
   const out = [`${s.legs > 1 ? `${s.legs}-leg ` : ""}${ropeShort(s.rope)}`];

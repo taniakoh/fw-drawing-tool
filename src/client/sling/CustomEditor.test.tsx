@@ -199,18 +199,6 @@ describe("Custom drawing", () => {
     expect(screen.getByRole("heading", { name: "How do you want to draw this sling?" })).toBeTruthy();
   });
 
-  it.each([
-    ["Guided's own line", description(SAMPLE_SPECS.singmar), ""],
-    ["a line the requestor typed", "Tag in red", "Tag in red"],
-  ])("Start again: %s", async (_, before, after) => {
-    const user = userEvent.setup();
-    render(<Harness start={{ ...finishedGuided(), description: before }} />);
-    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
-    await user.click(screen.getByRole("button", { name: "Start again" }));
-    await user.click(await screen.findByRole("button", { name: "Clear drawing" }));
-    expect(latest).toMatchObject({ drawing: null, description: after, quantity: "2 lengths" });
-  });
-
   it("clears the line Guided wrote when a finished sling goes to Other shape, so it can't print beside the new drawing (#95)", async () => {
     const user = userEvent.setup();
     render(<Harness start={{ ...finishedGuided(), description: description(SAMPLE_SPECS.singmar) }} />);

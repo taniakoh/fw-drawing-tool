@@ -372,28 +372,6 @@ describe("Change answers", () => {
     expect(screen.getByTestId("description").textContent).toBe(description({ ...singmar, lengths: singmar.lengths.map(() => 5) }));
   });
 
-  it("keeps a description Guided wrote up to date when it was saved with its length rounded", async () => {
-    const user = userEvent.setup();
-    const spec = { ...SAMPLE_SPECS.singmar, lengths: [10.75] };
-    const saved = description(spec).replace(/[\d.]+ mtr$/, "10.8 mtr");
-    render(<Harness start={{ description: saved, quantity: "2 lengths", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
-    await user.click(screen.getByRole("button", { name: "Change answers" }));
-    await user.click(screen.getByRole("button", { name: "Step 7: Length" }));
-    await user.clear(screen.getByLabelText("Finished length in metres"));
-    await user.type(screen.getByLabelText("Finished length in metres"), "5");
-    expect(screen.getByTestId("description").textContent).toMatch(/, 5 mtr$/);
-  });
-
-  it("keeps a description Guided wrote up to date when a stray space was typed after it (#95)", async () => {
-    const user = userEvent.setup();
-    const spec = SAMPLE_SPECS.singmar;
-    render(<Harness start={{ description: `${description(spec)} `, quantity: "2 lengths", drawing: { source: "guided", spec, graph: layout(spec), finished: true } }} />);
-    await user.click(screen.getByRole("button", { name: "Change answers" }));
-    await user.click(screen.getByRole("button", { name: /^Step 3:/ }));
-    await pick(user, "Size", "24");
-    expect(screen.getByTestId("description").textContent).toMatch(/^24mm /);
-  });
-
   it("keeps a line typed after Finish through Start again and a second Finish (#95)", async () => {
     const user = userEvent.setup();
     const spec = SAMPLE_SPECS.singmar;
@@ -415,20 +393,6 @@ describe("Change answers", () => {
     await nextUntil(user, "Finish");
     await user.click(screen.getByRole("button", { name: "Finish drawing" }));
     expect(screen.getByTestId("description").textContent).toBe("Tag in red");
-  });
-
-  it("keeps a hand-written description while answers change", async () => {
-    const user = userEvent.setup();
-    const singmar = SAMPLE_SPECS.singmar;
-    render(<Harness start={{ description: "Spare for Jurong yard", quantity: "2 lengths", drawing: { source: "guided", spec: singmar, graph: layout(singmar), finished: true } }} />);
-    await user.click(screen.getByRole("button", { name: "Change answers" }));
-    await user.click(screen.getByRole("button", { name: "Step 7: Length" }));
-    await user.clear(screen.getByLabelText("Finished length in metres"));
-    await user.type(screen.getByLabelText("Finished length in metres"), "5");
-    expect(screen.getByTestId("description").textContent).toBe("Spare for Jurong yard");
-    await user.click(screen.getByRole("button", { name: "Step 8: Quantity" }));
-    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
-    expect(screen.getByTestId("description").textContent).toBe("Spare for Jurong yard");
   });
 
   it("doesn't ask for a sling drawn only in Guided", async () => {
@@ -462,19 +426,11 @@ describe("The quantity typed in Custom, after Change answers (#133)", () => {
     await user.click(screen.getByRole("button", { name: "Step 1: Legs" }));
   };
 
-  it.each([
-    ["5 sets", "4 legs", "5 sets"],
-    ["5 sets", "3 legs", "5 sets"],
-    ["5 sets", "1 leg", "5 lengths"],
-    ["1 set", "1 leg", "1 length"],
-    ["5", "4 legs", "5"],
-    ["as needed", "4 legs", "as needed"],
-    ["as needed", "1 leg", "as needed"],
-  ])("%s, picking %s: %s", async (quantity, legs, after) => {
+  it("stays when the same legs are picked", async () => {
     const user = userEvent.setup();
-    await changeAnswers(user, typed(quantity));
-    await user.click(screen.getByRole("button", { name: legs }));
-    expect(stampsOf()).toContain(`Qty ${after}`);
+    await changeAnswers(user, typed("5 sets"));
+    await user.click(screen.getByRole("button", { name: "4 legs" }));
+    expect(stampsOf()).toContain("Qty 5 sets");
   });
 
   it("stays when the unit is changed on the Materials list", async () => {
@@ -551,26 +507,6 @@ describe("Finished sling", () => {
     render(<Harness start={done({ quantity: "2 lengths", drawing: { source: "guided", spec: s, graph: layout(s), finished: true } })} />);
     await user.click(screen.getByRole("button", { name: "Go to Length" }));
     expect(screen.getByLabelText("Finished length in metres")).toBeTruthy();
-  });
-
-  it("keeps a description written before the sling was drawn", async () => {
-    const user = userEvent.setup();
-    render(<Harness start={{ description: "20mm (6x24 FC) galv, thimble eye both ends, 4 mtr", quantity: "2 lengths" }} />);
-    await pickGuided(user);
-    await user.click(screen.getByRole("button", { name: "1 leg" }));
-    await user.click(screen.getByRole("button", { name: /Wire rope/ }));
-    await nextUntil(user, "Finish");
-    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
-    expect(screen.getByTestId("description").textContent).toBe("20mm (6x24 FC) galv, thimble eye both ends, 4 mtr");
-  });
-
-  it("keeps a hand-written description when Guided finishes again", async () => {
-    const user = userEvent.setup();
-    render(<Harness start={done({ quantity: "2 lengths", description: "Per customer drawing 4471" })} />);
-    await user.click(screen.getByRole("button", { name: "Change answers" }));
-    await user.click(screen.getByRole("button", { name: "Step 8: Quantity" }));
-    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
-    expect(screen.getByTestId("description").textContent).toBe("Per customer drawing 4471");
   });
 });
 
