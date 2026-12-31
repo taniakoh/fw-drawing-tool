@@ -313,7 +313,7 @@ describe("Change answers", () => {
     render(<Harness start={custom} />);
     await user.click(screen.getByRole("button", { name: "Change answers" }));
     const dialog = screen.getByRole("alertdialog");
-    expect(within(dialog).getByText(/Changes you made in Custom are lost/)).toBeTruthy();
+    expect(within(dialog).getByText(/The quantity stays, and so do lengths if the legs are the same\. Other changes you made in Custom are lost\./)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.getByRole("button", { name: "Change answers" })).toBeTruthy();
@@ -448,6 +448,42 @@ describe("Change answers", () => {
     for (const b of within(screen.getByRole("list", { name: "Steps" })).getAllByRole("button")) expect(b).toHaveProperty("disabled", false);
     await user.click(screen.getByRole("button", { name: "Step 9: Quantity" }));
     expect(screen.getByRole("button", { name: "Finish drawing" })).toBeTruthy();
+  });
+});
+
+describe("The quantity typed in Custom, after Change answers (#133)", () => {
+  const altech = SAMPLE_SPECS.altechA; // 4 legs, "2 sets" in its answers
+  const typed = (quantity: string, spec: Spec = altech): SlingDraft =>
+    ({ description: "", quantity, drawing: { source: "custom", spec, graph: layout(spec), finished: true } });
+  const changeAnswers = async (user: User, start: SlingDraft) => {
+    render(<Harness start={start} />);
+    await user.click(screen.getByRole("button", { name: "Change answers" }));
+    await user.click(await screen.findByRole("button", { name: "Discard Custom changes" }));
+    await user.click(screen.getByRole("button", { name: "Step 1: Legs" }));
+  };
+
+  it.each([
+    ["5 sets", "4 legs", "5 sets"],
+    ["5 sets", "3 legs", "5 sets"],
+    ["5 sets", "1 leg", "5 lengths"],
+    ["1 set", "1 leg", "1 length"],
+    ["5", "4 legs", "5"],
+    ["as needed", "4 legs", "as needed"],
+    ["as needed", "1 leg", "as needed"],
+  ])("%s, picking %s: %s", async (quantity, legs, after) => {
+    const user = userEvent.setup();
+    await changeAnswers(user, typed(quantity));
+    await user.click(screen.getByRole("button", { name: legs }));
+    expect(stampsOf()).toContain(`Qty ${after}`);
+  });
+
+  it("stays when the unit is changed on the Materials list", async () => {
+    const user = userEvent.setup();
+    await changeAnswers(user, typed("5 sets"));
+    await nextUntil(user, "Finish");
+    await user.click(screen.getByRole("button", { name: "Finish drawing" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Counted in" }), "lengths");
+    expect(stampsOf()).toContain("Qty 5 lengths");
   });
 });
 
