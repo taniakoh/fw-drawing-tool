@@ -17,7 +17,7 @@ import { envLabel, materialsFile } from "./env";
 import { PartListsProvider } from "./parts";
 import { PartListsPage } from "./PartListsPage";
 import { drawingStamps, missingDetails } from "../shared/sling";
-import { emptyFw, localDay, MAX_SLINGS, slingLetter, unfinishedSlings, type FwData, type FwDetail, type FwListRow, type FwSort, type FwSummary } from "../shared/fw";
+import { emptyFw, isDrawn, localDay, MAX_SLINGS, slingLetter, unfinishedSlings, type FwData, type FwDetail, type FwListRow, type FwSort, type FwSummary } from "../shared/fw";
 import { setQuantity, writeLine } from "../shared/slingDraft";
 
 const fmtStamp = (iso: string) =>
@@ -653,11 +653,11 @@ export function SlingStrip({ slings, current, onSelect, onAdd, onCopy, onRemove 
       <p className="sling-strip__label" id="sling-strip-label">Slings on this FW <span>{slings.length} {slings.length === 1 ? "sling" : "slings"}</span></p>
       <div className="sling-strip__row">
       {slings.map((s, i) => {
-        const status = s.drawing?.finished ? "Drawn" : s.drawing ? "In progress" : "Not drawn";
+        const status = isDrawn(s) ? "Drawn" : s.drawing ? "In progress" : "Not drawn";
         const missing = status === "Drawn" ? missingOn(s) : 0;
-        const line = s.drawing?.finished ? drawingStamps(s.drawing, s.quantity).join(" · ") : s.description.trim() || (s.drawing ? (s.drawing.source === "custom" ? "Drawing in Custom" : "Answering questions") : "No details yet");
+        const line = s.drawing && isDrawn(s) ? drawingStamps(s.drawing, s.quantity).join(" · ") : s.description.trim() || (s.drawing ? (s.drawing.source === "custom" ? "Drawing in Custom" : "Answering questions") : "No details yet");
         // the same Wire / Chain tag as the sling's header, once it's drawn
-        const item = s.drawing?.finished ? s.drawing.graph.legs[0]?.rope.material ?? null : null;
+        const item = isDrawn(s) ? s.drawing?.graph.legs[0]?.rope.material ?? null : null;
         return (
           <div key={i} className="sling-slot">
           <button type="button" className={`sling-card${i === current ? " is-on" : ""}`} aria-current={i === current ? "true" : undefined} onClick={() => onSelect(i)}>
@@ -668,7 +668,7 @@ export function SlingStrip({ slings, current, onSelect, onAdd, onCopy, onRemove 
               {status !== "Drawn" && <span className={`sling-card__status is-${status === "In progress" ? "wip" : "none"}`}>{status}</span>}
               {missing > 0 && <span className="sling-card__status is-wip">{missing} missing</span>}
             </span>
-            {s.drawing?.finished && s.drawing.graph.legs.length
+            {s.drawing && isDrawn(s)
               ? <span className="sling-card__line" title={line}><CardFacts drawing={s.drawing} quantity={s.quantity} /></span>
               : <span className="sling-card__line" title={line}>{line}</span>}
           </button>

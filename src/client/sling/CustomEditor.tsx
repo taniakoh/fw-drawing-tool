@@ -8,7 +8,7 @@ import {
   type LengthHandle, type Point, type Room, type Target, type View,
 } from "../../shared/custom";
 import {
-  anchorPoint, CHAIN_START, parseEyeSize, FITTING_LABEL, flagRope, toScale, withFinish, NODE_LABEL, offered, TERM_LABEL, TERM_LEN, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
+  anchorPoint, CHAIN_START, clutchOnLeg, parseEyeSize, FITTING_LABEL, flagRope, toScale, withFinish, NODE_LABEL, offered, TERM_LABEL, TERM_LEN, variantPartOf, withEyeSize, withFitting, withTerm, WIRE_TERMS,
   type Clutch, type End, type FittingKind, type Graph, type Leg, type Material, type NodeKind, type RopeSpec, type TermKind,
 } from "../../shared/sling";
 import { Button, IconButton } from "../ui/controls";
@@ -1102,14 +1102,15 @@ function RopeFields({ rope, onChange }: { rope: RopeSpec; onChange: (r: RopeSpec
 /** A chain leg's shortening clutch (#56): on or off, and its size from the Shortening clutch sizes list. */
 function ClutchFields({ leg, onChange }: { leg: Leg; onChange: (c: Clutch | undefined) => void }) {
   const c = leg.clutch;
+  const { lists } = usePartLists();
   return (
     <fieldset className="cust__end">
       <legend>Shortening clutch</legend>
       <label className="cust__check">
-        <input type="checkbox" checked={!!c} onChange={(x) => onChange(x.target.checked ? { size: String(leg.rope.size) } : undefined)} />
+        <input type="checkbox" checked={!!c} onChange={(x) => onChange(x.target.checked ? clutchOnLeg(leg, lists).clutch : undefined)} />
         On this leg
       </label>
-      {c && <PartPicker list="clutchSizes" label="Clutch size" value={c.size} notStock={c.notStock} placeholder={String(leg.rope.size)}
+      {c && <PartPicker list="clutchSizes" label="Clutch size" value={c.size} notStock={c.notStock} placeholder={String(leg.rope.size || "")}
         onChange={(v, n) => onChange(n ? { size: v, notStock: true } : { size: v })} />}
     </fieldset>
   );

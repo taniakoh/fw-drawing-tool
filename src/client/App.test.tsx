@@ -862,6 +862,16 @@ describe("Slings that aren't finished, at Print", () => {
     expect(note()).toBe("Slings B and C aren't finished, so their drawings won't print.");
   });
 
+  it("shows a Custom drawing with no leg as in progress on the strip, though Done was pressed", async () => {
+    withSlings([{ description: "", quantity: "2 sets", drawing: { source: "custom", spec: null, graph: { nodes: [], legs: [] }, finished: true } }, drawn(true)]);
+    start("/fw/1");
+    await opened();
+    const strip = within(screen.getByRole("navigation", { name: /^Slings on this FW/ }));
+    expect(strip.getByRole("button", { name: /^Sling A/ }).textContent).toBe("Sling AIn progressDrawing in Custom");
+    expect(strip.getByRole("button", { name: /^Sling B/ }).textContent).not.toContain("In progress");
+    expect(note()).toBe("Sling A isn't finished, so its drawing won't print.");
+  });
+
   it("says nothing when every drawing prints, or a sling is only typed text", async () => {
     withSlings([drawn(true), { description: "2 pcs shackle 4.75T", quantity: "2 lengths" }]);
     start("/fw/1");

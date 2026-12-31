@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { slingLetter, type FwData, type SlingDraft } from "../shared/fw.js";
+import { isDrawn, slingLetter, type FwData, type SlingDraft } from "../shared/fw.js";
 import { materialItems, slingCount, type MaterialItem } from "../shared/sling.js";
 import { COLOR, escapeXml, excelDay, excelMoment, excelTime, FORMAT, linkedWorkbook, REFRESH_MINUTES, type Cell, type Column, type Kind, type Look } from "./linkedWorkbook.js";
 import type { Db } from "./repo.js";
@@ -26,12 +26,10 @@ export const MATERIAL_COLUMNS: Column[] = [
 const TYPED_ONLY = "Typed line only: no materials listed";
 
 /** What to look at before drawing the item from stock: "Not on list, no size". */
-function flagOf(m: MaterialItem, { drawing, quantity }: SlingDraft): string {
-  // a drawing needs a leg to be one: without it the app says the sling isn't finished, and it doesn't print
-  const finished = drawing?.finished && drawing.graph.legs.length > 0;
+function flagOf(m: MaterialItem, sling: SlingDraft): string {
   const flags = [
-    !finished && "drawing not finished", m.notStock && "not on list", m.noType && "no type", m.size === "" && "no size", m.noLength && "no length",
-    slingCount(quantity) === null && "no sling quantity (counted as 1)",
+    !isDrawn(sling) && "drawing not finished", m.notStock && "not on list", m.noType && "no type", m.size === "" && "no size", m.noLength && "no length",
+    slingCount(sling.quantity) === null && "no sling quantity (counted as 1)",
   ].filter(Boolean).join(", ");
   return flags.charAt(0).toUpperCase() + flags.slice(1);
 }
