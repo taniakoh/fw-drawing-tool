@@ -1,7 +1,8 @@
 // The printed FW: one A4 page laid out like C&C's paper form (Form 2026/10, "Rev 4").
 // Print only. The screen editor never prints; this sheet is all the printer sees.
 import { TEST_TICKS, type FwData, type SlingDraft } from "../../shared/fw";
-import { isGuidedLine, slingKind } from "../../shared/sling";
+import { slingKind } from "../../shared/sling";
+import { isGuidedLine } from "../../shared/slingDraft";
 import { SlingSvg } from "../sling/SlingSvg";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import "./print.css";

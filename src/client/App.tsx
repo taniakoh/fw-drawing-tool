@@ -18,6 +18,7 @@ import { PartListsProvider } from "./parts";
 import { PartListsPage } from "./PartListsPage";
 import { drawingStamps, missingDetails } from "../shared/sling";
 import { emptyFw, localDay, MAX_SLINGS, slingLetter, unfinishedSlings, type FwData, type FwDetail, type FwListRow, type FwSort, type FwSummary } from "../shared/fw";
+import { setQuantity, writeLine } from "../shared/slingDraft";
 
 const fmtStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -319,13 +320,9 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
     setData((d) => ({ ...d, [k]: v }));
     setDirty(true);
   };
-  // these two never change, so a SlingSlot redraws only when its own sling does
+  // this never changes, so a SlingSlot redraws only when its own sling does
   const setSlingDraft = useCallback((i: number, next: FwData["slings"][number]) => {
     setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? next : s)) }));
-    setDirty(true);
-  }, []);
-  const setSling = useCallback((i: number, k: "description" | "quantity", v: string) => {
-    setData((d) => ({ ...d, slings: d.slings.map((s, j) => (j === i ? { ...s, [k]: v } : s)) }));
     setDirty(true);
   }, []);
 
@@ -483,7 +480,7 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
           <div className="body">
             <div className="drawing">
               {data.slings.map((s, i) => (
-                <SlingSlot key={i} i={i} sling={s} active={i === cur} onDraft={setSlingDraft} onField={setSling}
+                <SlingSlot key={i} i={i} sling={s} active={i === cur} onDraft={setSlingDraft}
                   keepWith={dirty ? (fw ? "Save" : "Create FW") : null} />
               ))}
             </div>
@@ -501,10 +498,9 @@ function FwEditor({ id, onSaved, onBack, onUnsavedChange }: { id?: number; onSav
 
 /** One sling in the editor. Every sling stays mounted (switching keeps where you were in it), but typing in one, or in
  *  the FW's own fields, redraws only what changed. `keepWith`: the button that keeps unsaved work, if there is any. */
-const SlingSlot = memo(function SlingSlot({ i, sling, active, onDraft, onField, keepWith }: {
+const SlingSlot = memo(function SlingSlot({ i, sling, active, onDraft, keepWith }: {
   i: number; sling: FwData["slings"][number]; active: boolean; keepWith: string | null;
   onDraft: (i: number, next: FwData["slings"][number]) => void;
-  onField: (i: number, k: "description" | "quantity", v: string) => void;
 }) {
   return (
     <div className={`sling${active ? " is-active" : ""}`}>
@@ -516,7 +512,7 @@ const SlingSlot = memo(function SlingSlot({ i, sling, active, onDraft, onField, 
         </div>
       )}>
         <SlingEditor label={`Sling ${slingLetter(i)}`} sling={sling} active={active} onChange={(next) => onDraft(i, next)}>
-          <PrintedLine sling={sling} onDescription={(v) => onField(i, "description", v)} onQuantity={(v) => onField(i, "quantity", v)} />
+          <PrintedLine sling={sling} onDescription={(v) => onDraft(i, writeLine(sling, v))} onQuantity={(v) => onDraft(i, setQuantity(sling, v))} />
         </SlingEditor>
       </ErrorBoundary>
     </div>

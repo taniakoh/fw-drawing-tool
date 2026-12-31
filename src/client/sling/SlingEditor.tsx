@@ -3,17 +3,17 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SlingDraft } from "../../shared/fw";
 import {
-  advice, fixGraph, fixSpec, CHAIN_BOTTOMS, CHAIN_TOPS, description, drawingStamps, FITTING_LABEL, flagRope, isGuidedLine, isPerLeg, layout, layoutAgain, lengthsFromGraph, lineAfterLengths, offered, variantPartOf, withFitting, materials, NODE_LABEL, newSpec, qtyText, quantityIn, withQuantity, TERM_LABEL, tagStamps,
+  advice, CHAIN_BOTTOMS, CHAIN_TOPS, drawingStamps, FITTING_LABEL, flagRope, isPerLeg, layout, offered, variantPartOf, withFitting, materials, NODE_LABEL, TERM_LABEL, tagStamps,
   WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withPerLeg, withRope, withRopeSize, withTerm,
   type Advice, type End, type EndQuestion, type Fix, type FittingKind, type Graph, type NodeKind, type Spec, type TermKind,
 } from "../../shared/sling";
+import * as draft from "../../shared/slingDraft";
 import { useConfirm } from "../ui/aria";
 import { Icon } from "../ui/Icon";
 import { useScreenEscape } from "../ui/escape";
 import { Button, ChoiceCard, Note, SlingTag, StepRail, type Stamp } from "../ui/controls";
 import { ChainBody, CLUTCH_LEN, ClutchGlyph, FittingGlyph, NodeGlyph, SlingSvg, steadyViewBox, TermGlyph } from "./SlingSvg";
 import { CustomEditor, EyeSizeInput } from "./CustomEditor";
-import { EMPTY_GRAPH } from "../../shared/custom";
 import { PartPicker, usePartLists } from "../parts";
 import { ClipCount, ClipFields, FittingSizePicker, TypePicker } from "./FittingPickers";
 import { ropeSizeList } from "../../shared/parts";
@@ -30,11 +30,6 @@ const STEP_NAME: Record<StepId, string> = {
 };
 /** A 1-leg chain has no masterlink step, so its top fitting is simply "Top". */
 const stepName = (id: StepId, s: Spec) => (id === "join" && s.legs === 1 ? "Top" : STEP_NAME[id]);
-
-/** The answers Guided starts from: the usual defaults, with any quantity already typed ("2 sets"). */
-function startSpec(quantity: string): Spec {
-  return withQuantity(newSpec(), quantity);
-}
 
 /** The questions for these answers: multi-leg slings ask what joins the legs; chain asks its top fitting, a shortening clutch and bottom fittings;
  *  wire asks each end on its own step, then add-ons. */
@@ -257,16 +252,21 @@ function RuleNotes({ notes, onFix, onGoto, label }: {
 }
 
 /** How many to build, edited on the finished sling (Guided asks it as its last question). */
-function QtyField({ spec, quantity, onSpec, onText }: { spec: Spec | null; quantity: string; onSpec: (s: Spec) => void; onText: (q: string) => void }) {
-  if (!spec) {
-    return <label className="materials__qty-field">Quantity<input aria-label="Quantity" value={quantity} placeholder="2 lengths" onChange={(e) => onText(e.target.value)} /></label>;
+function QtyField({ unit, quantity, onQuantity }: {
+  /** What a Guided sling is counted in; null in Custom, where the quantity is any text. */
+  unit: Spec["unit"] | null;
+  quantity: string;
+  onQuantity: (to: Parameters<typeof draft.setQuantity>[1]) => void;
+}) {
+  if (!unit) {
+    return <label className="materials__qty-field">Quantity<input aria-label="Quantity" value={quantity} placeholder="2 lengths" onChange={(e) => onQuantity(e.target.value)} /></label>;
   }
   const n = parseInt(quantity, 10);
   return (
     <div className="materials__qty-field" role="group" aria-label="Quantity">
       <span aria-hidden="true">Quantity</span>
-      <input aria-label="Quantity" type="number" min={1} value={Number.isNaN(n) ? "" : n} onChange={(e) => onSpec({ ...spec, qty: e.target.value })} />
-      <select aria-label="Counted in" value={spec.unit} onChange={(e) => onSpec({ ...spec, unit: e.target.value as Spec["unit"] })}>
+      <input aria-label="Quantity" type="number" min={1} value={Number.isNaN(n) ? "" : n} onChange={(e) => onQuantity({ qty: e.target.value })} />
+      <select aria-label="Counted in" value={unit} onChange={(e) => onQuantity({ unit: e.target.value as Spec["unit"] })}>
         <option value="lengths">lengths</option>
         <option value="sets">sets</option>
       </select>
@@ -293,6 +293,27 @@ export function MaterialsList({ graph, quantity, qtyField, label = "Materials" }
     </section>
   );
 }
+
+/** Where the requestor is in one sling. None of it is saved. */
+interface Place {
+  /** A sling with no drawing first asks how to draw it. Picking Guided saves nothing: the first answer does. */
+  method: "guided" | null;
+  /** Custom is open on a finished drawing ("Edit in Custom"). An unfinished Custom drawing is always open. */
+  editing: boolean;
+  /** Guided is open on a finished sling ("Change answers"). The sling stays finished meanwhile, each answer saved straight
+   *  into it, so a Save or Print before "Finish drawing" still has the drawing (the printed FW leaves out an unfinished one). */
+  changing: boolean;
+  /** The Guided question open. */
+  stepId: StepId;
+  /** The furthest step reached: steps up to here are ticked and can be jumped to. Change answers opens them all. */
+  reached: number;
+  /** Questions answered on purpose (a card picked or a field changed), so their answer no longer shows as "Usual". */
+  picked: ReadonlySet<StepId>;
+  /** Questions where Next was pressed while they had notes: their notes now show. */
+  tried: ReadonlySet<StepId>;
+}
+/** A sling not started: Guided opens on its first question, with nothing answered yet. */
+const START: Place = { method: null, editing: false, changing: false, stepId: "legs", reached: 0, picked: new Set(), tried: new Set() };
 
 export function SlingEditor({ label, sling, onChange, actions, children, active = true }: {
   label: string;
@@ -336,64 +357,37 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   // Esc leaves full screen, unless something inside used it first: Custom cancelling a part being placed or letting
   // go of a part, a confirm dialog closing, or a part list closing.
   useScreenEscape(() => setFull(false), { enabled: full });
-  const [stepId, setStepId] = useState<StepId>("legs");
-  /** The furthest step reached: steps up to here are ticked and can be jumped to. Change answers opens them all. */
-  const [reached, setReached] = useState(0);
+  const [place, setPlace] = useState(START);
+  const { method, editing, changing, stepId, reached, picked, tried } = place;
+  const moveTo = (to: Partial<Place>) => setPlace((p) => ({ ...p, ...to }));
   const drawing = sling.drawing ?? null;
-  /** Questions answered on purpose (a card picked or a field changed), so their answer no longer shows as "Usual". */
-  const [picked, setPicked] = useState<ReadonlySet<StepId>>(new Set());
-  /** Questions where Next was pressed while they had notes: their notes now show. */
-  const [tried, setTried] = useState<ReadonlySet<StepId>>(new Set());
-  /** A sling with no drawing first asks how to draw it. Picking Guided saves nothing: the first answer does. */
-  const [method, setMethod] = useState<"guided" | null>(null);
-  /** Custom is open on a finished drawing ("Edit in Custom"). An unfinished Custom drawing is always open. */
-  const [editing, setEditing] = useState(false);
-  /** Guided is open on a finished sling ("Change answers"). The sling stays finished meanwhile, each answer saved straight
-   *  into it, so a Save or Print before "Finish drawing" still has the drawing (the printed FW leaves out an unfinished one). */
-  const [changing, setChanging] = useState(false);
-  const spec = !drawing ? startSpec(sling.quantity) : drawing.spec ? withQuantity(drawing.spec, sling.quantity) : null;
+  const spec = draft.answersOf(sling);
   const steps = spec ? stepsFor(spec) : [];
   const step = Math.max(0, steps.indexOf(stepId));
-  /** Whether Guided may write the description: only while it is empty or still what Guided wrote from these answers. A typed one is kept (#95). */
-  const autoDesc = !sling.description.trim() || (!!drawing?.spec && isGuidedLine(sling.description, drawing.spec));
   const reachedIdx = Math.max(step, reached);
   const cur = steps[step];
 
-  const save = (s: Spec, finished: boolean, extra: Partial<SlingDraft> = {}) =>
-    onChange({ ...sling, ...extra, drawing: { source: "guided", spec: s, graph: layoutAgain(drawing?.source === "guided" ? drawing.graph : undefined, s), finished } });
   const { lists } = usePartLists();
-  const setSpec = (s: Spec, extra: Partial<SlingDraft> = {}) => {
-    if (cur && !picked.has(cur)) setPicked(new Set(picked).add(cur));
-    // While changing a finished sling, a description Guided wrote follows the answers, as Finish would leave it
-    const desc = changing && autoDesc && !("description" in extra) ? { description: description(s) } : {};
-    save(s, drawing?.finished ?? false, { ...desc, ...extra });
-  };
-  const goTo = (id: StepId, s: Spec) => {
-    setStepId(id);
-    setReached((r) => Math.max(r, stepsFor(s).indexOf(id)));
+  const setSpec = (s: Spec) => {
+    if (cur && !picked.has(cur)) moveTo({ picked: new Set(picked).add(cur) });
+    onChange(draft.answer(sling, s));
   };
   /** Move on from the current question; the questions that follow depend on the answers so far. */
   const advance = (s: Spec) => {
     const next = stepsFor(s);
-    goTo(next[Math.min(next.indexOf(steps[step]!) + 1, next.length - 1)]!, s);
+    const i = Math.min(next.indexOf(steps[step]!) + 1, next.length - 1);
+    setPlace((p) => ({ ...p, stepId: next[i]!, reached: Math.max(p.reached, i) }));
   };
-  const answerAndAdvance = (s: Spec, extra: Partial<SlingDraft> = {}) => { setSpec(s, extra); advance(s); };
+  const answerAndAdvance = (s: Spec) => { setSpec(s); advance(s); };
   const notes = drawing ? advice(drawing.graph, sling.quantity) : [];
-  /** Apply a note's Fix. A description still as Guided wrote it is rewritten to match. */
   const applyFix = (fix: Fix) => {
-    if (!drawing) return;
-    if (drawing.source === "custom" || !spec) {
-      onChange({ ...sling, drawing: { ...drawing, graph: fixGraph(drawing.graph, fix) } });
-      return;
-    }
-    const fixed = fixSpec(spec, fix);
-    const autoText = drawing.finished && isGuidedLine(sling.description, spec);
-    setSpec(fixed, autoText ? { description: description(fixed) } : {});
+    // in Guided, taking the Fix answers the question it is on
+    if (cur && drawing?.source === "guided" && !picked.has(cur)) moveTo({ picked: new Set(picked).add(cur) });
+    onChange(draft.applyFix(sling, fix, changing));
   };
   const finish = () => {
-    if (!spec) return;
-    save(spec, true, autoDesc ? { description: description(spec) } : {});
-    setChanging(false);
+    onChange(draft.finishGuided(sling));
+    moveTo({ changing: false });
   };
   /** Reopen Guided without starting over: every step stays ticked and clickable. Lands on `at`, else the first open Check's step, else Legs. */
   const changeAnswers = async (at?: StepId) => {
@@ -410,12 +404,9 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const chain = spec.rope.material === "chain";
     const check = notes.find((n) => n.level === "warn" && n.about !== "quantity");
     // Every answer was given, so none shows as "Usual"
-    setPicked(new Set(stepsFor(spec)));
-    setStepId(at ?? (check ? stepOf(check, chain) : "legs"));
-    setReached(stepsFor(spec).length - 1);
-    // Custom changes are given up for the answers' drawing; the sling stays finished (see `changing`)
-    if (drawing.source === "custom") save(spec, true);
-    setChanging(true);
+    moveTo({ changing: true, picked: new Set(stepsFor(spec)), stepId: at ?? (check ? stepOf(check, chain) : "legs"), reached: stepsFor(spec).length - 1 });
+    // Only Custom changes are given up: a sling still as Guided drew it isn't changed by looking at its answers
+    if (drawing.source === "custom") onChange(draft.changeAnswers(sling));
   };
   /** A finished sling's Check links to its question; quantity is edited right on the Materials list instead. */
   const gotoFor = (a: Advice) => {
@@ -424,13 +415,10 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     return { name: stepName(id, spec), go: () => void changeAnswers(id) };
   };
 
-  /** Dropping the drawing drops the line Guided wrote for it too, or it would print beside the next drawing (#95). A typed line stays. */
-  const lineDropped: Partial<SlingDraft> = drawing?.spec && isGuidedLine(sling.description, drawing.spec) ? { description: "" } : {};
   /** A blank Custom drawing: from the start screen, or Guided's "Other shape". */
   const startCustom = () => {
-    onChange({ ...sling, ...lineDropped, drawing: { source: "custom", spec: null, graph: EMPTY_GRAPH, finished: false } });
-    setEditing(true);
-    setChanging(false);
+    onChange(draft.startCustom(sling));
+    moveTo({ editing: true, changing: false });
   };
   /** Guided's "Other shape": answers past Legs would be lost, so it asks first. */
   const otherShape = async () => {
@@ -442,19 +430,12 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   };
   /** "Edit in Custom": the finished drawing opens as it is, every part movable and editable, and stays finished.
    *  A Guided drawing becomes a Custom one at the first change, so just looking changes nothing. */
-  const editInCustom = () => setEditing(true);
+  const editInCustom = () => moveTo({ editing: true });
   const startAgain = async () => {
     const ok = await confirm({ title: `Start ${label} again?`, body: "The drawing is cleared and you choose Guided or Custom again. Saved versions keep it.", confirm: "Clear drawing", danger: true });
     if (!ok) return;
-    onChange({ ...sling, ...lineDropped, drawing: null });
-    // Guided starts from its first question, with nothing answered yet
-    setStepId("legs");
-    setReached(0);
-    setPicked(new Set());
-    setTried(new Set());
-    setMethod(null);
-    setEditing(false);
-    setChanging(false);
+    onChange(draft.clearDrawing(sling));
+    setPlace(START);
   };
 
   // Stamp only what has been answered: size once past the Size step, legs once past Legs; going back keeps them.
@@ -484,7 +465,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
       <div className="sling-start">
         <h3 className="panel__title">How do you want to draw this sling?</h3>
         <div className="sling-start__options">
-          <ChoiceCard onSelect={() => setMethod("guided")} title="Guided"
+          <ChoiceCard onSelect={() => moveTo({ method: "guided" })} title="Guided"
             description="Answer a few questions and the drawing builds itself. For 1 to 4 leg slings."
             glyph={<Icon name="guided" size={36} className="sling-icon" />} />
           <ChoiceCard onSelect={startCustom} title="Custom"
@@ -496,14 +477,9 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   } else if (drawing && ((drawing.source === "custom" && !drawing.finished) || (drawing.finished && editing))) {
     body = (
       <CustomEditor graph={drawing.graph} label={label} active={active} full={full}
-        onGraph={(graph) => {
-          // A Guided sling's lengths follow the drawing, and so does the length in its printed line
-          const followed = drawing.spec ? lengthsFromGraph(drawing.spec, graph) : null;
-          const text = followed ? { description: lineAfterLengths(sling.description, drawing.spec!, followed) } : {};
-          onChange({ ...sling, ...text, drawing: { ...drawing, source: "custom", graph, ...(followed ? { spec: followed } : {}) } });
-        }}
+        onGraph={(graph) => onChange(draft.editInCustom(sling, graph))}
         onStartAgain={() => void startAgain()}
-        onDone={() => { onChange({ ...sling, drawing: { ...drawing, finished: true } }); setEditing(false); }}
+        onDone={() => { onChange(draft.finishCustom(sling)); moveTo({ editing: false }); }}
         doneLabel="Done" />
     );
   } else if ((!drawing || (drawing.source === "guided" && (!drawing.finished || changing))) && spec) {
@@ -538,7 +514,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
     const last = step === steps.length - 1;
     /** Next (or Finish): the first press on a question with Check or Suggestion notes shows them and stays; the next press goes on. */
     const go = () => {
-      if (holdFor) { setTried(new Set(tried).add(cur)); return; }
+      if (holdFor) { moveTo({ tried: new Set(tried).add(cur) }); return; }
       if (last) finish(); else advance(spec);
     };
     /** The drawing shows once legs are answered: on "Wire rope or chain?" it draws that many legs as wire rope until
@@ -552,14 +528,14 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
       <div className={`guided${preview ? "" : " guided--solo"}`}>
         {/* the step after this one does what Next does (notes first, if any); the rest jump straight there */}
         <StepRail steps={steps.map((s) => stepName(s, spec))} current={step} reached={reached} canNext={canGo}
-          onJump={(i) => (i === step + 1 && canGo ? go() : setStepId(steps[i]!))} />
+          onJump={(i) => (i === step + 1 && canGo ? go() : moveTo({ stepId: steps[i]! }))} />
         <div className="guided__body">
           <form id={formId} className="guided__question" noValidate onSubmit={(e) => { e.preventDefault(); if (canGo) go(); }}>
             {cur === "legs" && (<>
               <h2 className="guided__q">How many legs?</h2>
               <Choices count={5}>
                 {[1, 2, 3, 4].map((n) => (
-                  <ChoiceCard key={n} selected={!usual && spec.legs === n} onSelect={() => { const s = withLegs(spec, n); answerAndAdvance(s, s.unit === spec.unit ? {} : { quantity: quantityIn(sling.quantity, s.unit) }); }} title={`${n} ${n === 1 ? "leg" : "legs"}`} glyph={legsGlyph(n)} />
+                  <ChoiceCard key={n} selected={!usual && spec.legs === n} onSelect={() => answerAndAdvance(withLegs(spec, n))} title={`${n} ${n === 1 ? "leg" : "legs"}`} glyph={legsGlyph(n)} />
                 ))}
                 {/* anything Guided doesn't ask about: draw it by hand */}
                 <ChoiceCard onSelect={() => void otherShape()} title="Other shape" hint="Draw in Custom" plainHint
@@ -698,9 +674,9 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
               <h2 className="guided__q">How many?</h2>
               <label className="guided__big">
                 <input aria-label="Quantity" type="number" min={1} value={Number.isNaN(qty) ? "" : qty} autoFocus
-                  onChange={(e) => setSpec({ ...spec, qty: e.target.value }, { quantity: qtyText(e.target.value, spec.unit) })} />
+                  onChange={(e) => setSpec({ ...spec, qty: e.target.value })} />
                 <select aria-label="Counted in" title="Counted in" value={spec.unit}
-                  onChange={(e) => { const unit = e.target.value as Spec["unit"]; setSpec({ ...spec, unit }, { quantity: quantityIn(sling.quantity, unit) }); }}>
+                  onChange={(e) => setSpec({ ...spec, unit: e.target.value as Spec["unit"] })}>
                   <option value="lengths">lengths</option>
                   <option value="sets">sets</option>
                 </select>
@@ -714,7 +690,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
         {active && createPortal(
           <nav className="guided__nav no-print" aria-label={`${label} steps`}>
             <div className="guided__nav-in">
-              {step > 0 && <Button size="big" icon="back" onClick={() => setStepId(steps[step - 1]!)}>Back: {stepName(steps[step - 1]!, spec)}</Button>}
+              {step > 0 && <Button size="big" icon="back" onClick={() => moveTo({ stepId: steps[step - 1]! })}>Back: {stepName(steps[step - 1]!, spec)}</Button>}
               {/* Legs and Wire or chain move on when picked; Next shows there only when coming back to them. */}
               {needSize && <span className="guided__nav-wait">Pick a size to go on</span>}
               {canGo && (
@@ -743,8 +719,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
           </div>
           {!full && children}
           <MaterialsList graph={drawing.graph} quantity={sling.quantity}
-            qtyField={<QtyField spec={drawing.source === "guided" ? spec : null} quantity={sling.quantity}
-              onSpec={(s) => setSpec(s, { quantity: s.unit === spec?.unit ? qtyText(s.qty, s.unit) : quantityIn(sling.quantity, s.unit) })} onText={(q) => onChange({ ...sling, quantity: q })} />} />
+            qtyField={<QtyField unit={drawing.source === "guided" && spec ? spec.unit : null} quantity={sling.quantity} onQuantity={(to) => onChange(draft.setQuantity(sling, to))} />} />
           <RuleNotes label="Notes" notes={notes} onFix={applyFix} onGoto={gotoFor} />
         </div>
       </div>
