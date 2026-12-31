@@ -1,7 +1,7 @@
 // One sling on the FW: choose Guided or Custom, answer Guided one question at a time or draw in Custom, then see the finished drawing and materials.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { SlingDraft } from "../../shared/fw";
+import { isDrawn, type SlingDraft } from "../../shared/fw";
 import {
   advice, CHAIN_BOTTOMS, CHAIN_TOPS, drawingStamps, FITTING_LABEL, flagRope, isPerLeg, layout, offered, variantPartOf, withFitting, materials, NODE_LABEL, TERM_LABEL, tagStamps,
   WIRE_ADDONS, WIRE_TERMS, withClutch, withClutchSize, withEyeSize, withFinish, withLegs, withMaterial, withPerLeg, withRope, withRopeSize, withTerm,
@@ -727,7 +727,7 @@ export function SlingEditor({ label, sling, onChange, actions, children, active 
   }
 
   return (
-    <SlingTag label={label} item={item} stamps={stamps} done={!!drawing?.finished} missing={notes.filter((n) => n.missing).length}
+    <SlingTag label={label} item={item} stamps={stamps} done={isDrawn(sling)} missing={notes.filter((n) => n.missing).length}
       onMissing={doneView ? () => tagEl?.querySelector(".rule-notes")?.scrollIntoView?.({ block: "center" }) : undefined} className={full ? "is-full" : undefined} showLabel tagRef={setTagEl}
       actions={<>
         {actions}

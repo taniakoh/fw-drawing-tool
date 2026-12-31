@@ -208,6 +208,18 @@ describe("Custom drawing", () => {
     expect(latest).toMatchObject({ description: "", drawing: { source: "custom", spec: null } });
   });
 
+  it("isn't shown as drawn while it has no leg, even after Done", async () => {
+    const user = userEvent.setup();
+    render(<Harness start={{ description: "", quantity: "2 sets" }} />);
+    await user.click(screen.getByRole("button", { name: /Custom/ }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.getByRole("button", { name: "Edit in Custom" })).toBeTruthy();
+    expect(screen.queryByText("Drawn")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    await place(user, "Wire rope");
+    expect(document.querySelector(".ui-tag__done")).not.toBeNull();
+  });
+
   it("opens from Guided's Other shape", async () => {
     const user = userEvent.setup();
     render(<Harness />);
@@ -511,6 +523,24 @@ describe("clipped eyes in Custom (#55)", () => {
 });
 
 describe("shortening clutches in Custom (#56)", () => {
+  it.each([
+    [32, { size: "32", notStock: true }], // no 32mm on the list
+    [13, { size: "13" }],
+    [0, { size: "" }], // no chain size picked yet
+  ])("ticked in the panel on %imm chain, is checked against the list like one dropped on the leg", async (size, clutch) => {
+    const user = userEvent.setup();
+    const spec: Spec = { ...SAMPLE_SPECS.altechB, rope: { ...SAMPLE_SPECS.altechB.rope, size } };
+    render(<Harness start={finishedGuided(spec, "1 set")} />);
+    await user.click(screen.getByRole("button", { name: "Edit in Custom" }));
+    screen.getByRole("button", { name: /^Leg 1(,|$)/ }).focus();
+    await user.keyboard("{Enter}");
+    const box = () => within(details()!).getByLabelText("On this leg");
+    await user.click(box());
+    expect(latest.drawing!.graph.legs[0]!.clutch).toEqual(clutch);
+    await user.click(box());
+    expect(latest.drawing!.graph.legs[0]!.clutch).toBeUndefined();
+  });
+
   it("goes on a chain leg at the chain's size, and is listed", async () => {
     const user = userEvent.setup();
     render(<Harness start={{ description: "", quantity: "1" }} />);

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { copyOfFw, emptyFw, localDay, slingsInWords, type SlingDraft } from "./fw";
-import { layout, SAMPLE_SPECS, type Spec } from "./sling";
+import { layout, SAMPLE_SPECS, type Leg, type Spec } from "./sling";
 
 const tz = process.env.TZ;
 afterEach(() => { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; });
@@ -29,6 +29,13 @@ describe("What is on an FW, in words", () => {
     expect(slingsInWords([drawn(SAMPLE_SPECS.altechA)])).toBe("4-leg wire");
     expect(slingsInWords([drawn(SAMPLE_SPECS.altechA), drawn(SAMPLE_SPECS.altechB)])).toBe("2 slings: 4-leg wire, 4-leg chain");
     expect(slingsInWords([drawn(SAMPLE_SPECS.altechA, false)])).toBe("4-leg wire (in progress)");
+  });
+  it("names both materials when Custom mixed them, whichever leg came first", () => {
+    const [wire, chain] = [layout(SAMPLE_SPECS.altechA), layout(SAMPLE_SPECS.altechB)].map((g) => g.legs[0]!) as [Leg, Leg];
+    const mixed = (...legs: Leg[]): SlingDraft => ({ description: "", quantity: "", drawing: { source: "custom", spec: null, graph: { nodes: [], legs }, finished: true } });
+    expect(slingsInWords([mixed(wire, chain)])).toBe("2-leg wire and chain");
+    expect(slingsInWords([mixed(chain, wire, wire)])).toBe("3-leg wire and chain");
+    expect(slingsInWords([mixed(chain, chain)])).toBe("2-leg chain");
   });
   it("falls back to what was typed, and says when there is nothing yet", () => {
     expect(slingsInWords([{ description: " 16mm tag line ", quantity: "" }, { description: "", quantity: "" }])).toBe("2 slings: 16mm tag line, not drawn yet");

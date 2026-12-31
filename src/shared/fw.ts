@@ -24,6 +24,9 @@ export interface SlingDraft {
 /** The letter a sling goes by, from its place on the FW: 0 is "A". */
 export const slingLetter = (i: number) => String.fromCharCode(65 + i);
 
+/** Whether a sling is drawn: finished, with a leg to show for it. Custom can be marked Done with nothing drawn, which prints nothing. */
+export const isDrawn = ({ drawing }: SlingDraft): boolean => !!drawing?.finished && drawing.graph.legs.length > 0;
+
 /**
  * The slings whose drawing doesn't print, by their place on the FW: the printed page leaves out a Guided drawing until
  * it is finished, and one with nothing drawn. A sling that is only typed text has no drawing to miss.
@@ -94,13 +97,15 @@ export interface FwListRow extends FwSummary {
 export const FW_SORTS = ["saved", "savedOldest", "due", "dueLatest", "customer", "customerZa"] as const;
 export type FwSort = (typeof FW_SORTS)[number];
 
-/** What is on an FW, for its row on the list: "2 slings: 4-leg wire, 4-leg chain"; one sling goes without the count. */
+/** What is on an FW, for its row on the list: "2 slings: 4-leg wire, 4-leg chain", or "2-leg wire and chain" when
+ *  Custom mixed them; one sling goes without the count. */
 export function slingsInWords(slings: SlingDraft[]): string {
   const unfinished = unfinishedSlings(slings);
   const words = slings.map((s, i) => {
     const legs = s.drawing?.graph.legs ?? [];
     if (!legs.length) return s.description.trim() || "not drawn yet";
-    return `${legs.length}-leg ${legs[0]!.rope.material}${unfinished.includes(i) ? " (in progress)" : ""}`;
+    const both = legs.some((l) => l.rope.material !== legs[0]!.rope.material);
+    return `${legs.length}-leg ${both ? "wire and chain" : legs[0]!.rope.material}${unfinished.includes(i) ? " (in progress)" : ""}`;
   }).join(", ");
   return slings.length > 1 ? `${slings.length} slings: ${words}` : words.charAt(0).toUpperCase() + words.slice(1);
 }
